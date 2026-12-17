@@ -30,7 +30,7 @@ describe("firebase mailer", () => {
   beforeEach(() => {
     vi.stubEnv("FIREBASE_API_KEY", "test-key");
     vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(40));
-    vi.stubEnv("DATABASE_URL", process.env.DATABASE_URL ?? "postgres://u:p@localhost/db");
+    vi.stubEnv("DATABASE_URL", process.env.DATABASE_URL || "postgres://u:p@localhost/db");
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://refract.test");
     calls.length = 0;
     existing = false;
