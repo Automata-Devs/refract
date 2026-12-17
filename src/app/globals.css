@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+/*
+ * Refract design tokens. Dark-first: graphite surfaces, one signal accent ("lumen"),
+ * and glass used selectively for panes that sit over a scene.
+ */
+@theme static {
+  --color-ink-950: #07080a;
+  --color-ink-900: #0c0e11;
+  --color-ink-850: #111418;
+  --color-ink-800: #161a1f;
+  --color-ink-700: #21262d;
+  --color-ink-600: #2f353e;
+  --color-ink-500: #4b535e;
+  --color-ink-400: #7c8490;
+  --color-ink-300: #a9afb8;
+  --color-ink-200: #d3d6db;
+  --color-ink-100: #ebecee;
+  --color-paper: #f5f4f0;
+
+  --color-lumen: #d4ff4f;
+  --color-lumen-dim: #a9cc3c;
+  --color-signal: #ff6b4a;
+  --color-success: #5ee6a0;
+  --color-danger: #ff5c6c;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+
+  --radius-pane: 1.375rem;
+  --radius-control: 0.875rem;
+
+  --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-drift: drift 28s var(--ease-out-quint) infinite alternate;
+  --animate-rise: rise 0.7s var(--ease-out-quint) both;
+
+  @keyframes drift {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+      transform: translate3d(6%, -4%, 0) scale(1.12);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --accent: var(--color-lumen);
+  }
+
+  html {
+    background: var(--color-ink-950);
+    color: var(--color-ink-100);
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 35%, transparent);
+    color: white;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /*
+   * Glass pane: translucent fill, inner top highlight, faint spectral edge and a specular glow
+   * that follows the pointer (--mx/--my are set by <PointerLight />). Text on glass always sits
+   * on at least 55% effective darkness so contrast holds over any background.
+   */
+  .glass {
+    --glass-tint: 255 255 255;
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(
+        28rem circle at var(--mx, 50%) var(--my, -20%),
+        rgb(var(--glass-tint) / 0.09),
+        transparent 45%
+      ),
+      linear-gradient(180deg, rgb(var(--glass-tint) / 0.085), rgb(var(--glass-tint) / 0.03)),
+      rgb(12 14 17 / 0.55);
+    border: 1px solid rgb(var(--glass-tint) / 0.09);
+    box-shadow:
+      inset 0 1px 0 rgb(var(--glass-tint) / 0.16),
+      inset 0 -1px 0 rgb(var(--glass-tint) / 0.03),
+      0 1px 2px rgb(0 0 0 / 0.4),
+      0 24px 48px -24px rgb(0 0 0 / 0.7);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+  }
+
+  /* Hairline prism: a barely-there spectrum along the top edge, the brand's signature detail. */
+  .glass-prism::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 120 120 / 0.7) 20%,
+      rgb(255 230 120 / 0.7) 35%,
+      rgb(140 255 170 / 0.7) 50%,
+      rgb(120 200 255 / 0.7) 65%,
+      rgb(190 140 255 / 0.7) 80%,
+      transparent
+    );
+    filter: blur(0.3px);
+    pointer-events: none;
+  }
+
+  /* Soft glow under the hairline so it reads as light, not a stroke. */
+  .glass-prism::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 2.5rem;
+    background: radial-gradient(ellipse at top, rgb(255 255 255 / 0.07), transparent 70%);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  @supports not (backdrop-filter: blur(1px)) {
+    .glass {
+      background: rgb(22 26 31 / 0.96);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: rgb(22 26 31 / 0.97);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
