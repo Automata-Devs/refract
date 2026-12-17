@@ -5,7 +5,11 @@ import { cache } from "react";
 import { auth } from "./auth";
 
 /** Session for the current request, deduplicated across a single render. */
-export const getSession = cache(async () => auth().api.getSession({ headers: await headers() }));
+export const getSession = cache(async () => {
+  // Read headers before touching auth/env so Next.js treats every caller as request-time only.
+  const requestHeaders = await headers();
+  return auth().api.getSession({ headers: requestHeaders });
+});
 
 /** Every protected page and action calls this; the proxy's cookie check is only a fast path. */
 export async function requireUser() {
