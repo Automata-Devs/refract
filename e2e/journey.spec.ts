@@ -75,10 +75,48 @@ test("register → verify → build page → publish → visit → click → del
   await links.getByRole("button", { name: "Add link" }).click();
   await expect(links.getByText("This kind of link isn't allowed")).toBeVisible();
 
-  await page.getByRole("button", { name: "Move Second link up" }).click();
+  // Keyboard drag-and-drop: pick up, move up, drop.
+  const handle = page.getByRole("button", { name: "Reorder Second link" });
+  await handle.focus();
+  await page.keyboard.press("Space");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByText("Second link is over First link.")).toBeAttached();
+  await page.keyboard.press("Space");
   await expect(
     page.getByRole("list", { name: "Your links" }).getByRole("listitem").first(),
   ).toContainText("Second link");
+
+  // Section header, then feature a link.
+  await page.getByRole("button", { name: "Add section header" }).click();
+  await page.getByLabel("Header text").fill("Elsewhere");
+  await page.getByRole("button", { name: "Add header" }).click();
+  await expect(page.getByRole("list", { name: "Your links" }).getByRole("listitem")).toHaveCount(3);
+  await page.getByRole("button", { name: "Edit First link" }).click();
+  await page.getByRole("switch", { name: /Feature this link/ }).check({ force: true });
+  await page
+    .getByRole("region", { name: "Links" })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(page.getByLabel("Featured")).toBeVisible();
+
+  // Avatar: the browser re-encodes, the server validates and stores it.
+  await page.getByLabel("Avatar image").setInputFiles("e2e/fixtures/avatar.png");
+  const avatar = page.getByRole("img", { name: "Your avatar" });
+  await expect(avatar).toBeVisible();
+  const avatarSrc = (await avatar.getAttribute("src"))!;
+  const media = await request.get(avatarSrc);
+  expect(media.status()).toBe(200);
+  expect(media.headers()["content-type"]).toMatch(/^image\/(webp|jpeg)$/);
+  expect(media.headers()["content-security-policy"]).toContain("sandbox");
+
+  // Appearance: preview updates before saving; the public page only after.
+  await page.getByRole("tab", { name: "Appearance" }).click();
+  await page.getByRole("button", { name: /Paper/ }).click();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await page.getByRole("button", { name: "Save appearance" }).click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await page.getByRole("tab", { name: "Content" }).click();
 
   // Draft pages are not public.
   expect((await request.get(`/${username}`)).status()).toBe(404);
@@ -96,7 +134,11 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("E2E Tester");
   await expect(page.getByText("Testing <b>everything</b>")).toBeVisible(); // rendered as text, not HTML
   const items = page.getByRole("list", { name: "Links" }).getByRole("link");
-  await expect(items).toHaveText([/Second link/, /First link/]);
+  await expect(items).toHaveText([/Second link/, /Featured\s*First link/]);
+  await expect(page.getByRole("list", { name: "Links" })).toContainText("Elsewhere");
+  // Light "Paper" theme was saved.
+  await expect(page.locator("main").locator("..")).toHaveCSS("color-scheme", "light");
+  expect((await request.get(avatarSrc)).status()).toBe(200);
 
   const href = await items.first().getAttribute("href");
   const click = await request.get(href!, { maxRedirects: 0 });
@@ -121,6 +163,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page).toHaveURL(/\/login\?notice=deleted/);
   expect((await request.get(`/${username}`)).status()).toBe(404);
   expect((await request.get(href!, { maxRedirects: 0 })).status()).toBe(404);
+  expect((await request.get(avatarSrc)).status()).toBe(404); // media is deleted with the account
 });
 
 test("password reset flow", async ({ page }, info) => {

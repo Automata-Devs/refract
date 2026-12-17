@@ -89,4 +89,54 @@ describe.skipIf(!hasDb)("profile data access", async () => {
       await profiles.addLink(bob.id, { title: "x", url: "https://example.com/" }, 0),
     ).toMatchObject({ ok: false });
   });
+
+  it("blocks another user from changing a link's settings, a header or a theme", async () => {
+    const header = await profiles.addHeader(alice.id, { title: "Music" }, 50);
+    expect(header.ok).toBe(true);
+    const headerId = header.ok ? header.id : "";
+    await profiles.updateLinkSettings(bob.id, aliceLink, {
+      featured: true,
+      startsAt: null,
+      endsAt: "2000-01-01T00:00:00.000Z",
+    });
+    await profiles.updateHeader(bob.id, headerId, { title: "pwned" });
+    const rows = await db()
+      .select()
+      .from(block)
+      .where(inArray(block.id, [aliceLink, headerId]));
+    expect(rows.find((r) => r.id === aliceLink)).toMatchObject({ featured: false, endsAt: null });
+    expect(rows.find((r) => r.id === headerId)).toMatchObject({ type: "header", title: "Music" });
+    await profiles.deleteLink(alice.id, headerId);
+  });
+
+  it("hides scheduled links outside their window", async () => {
+    await profiles.setPublished(alice.id, true);
+    await profiles.setLinkVisible(alice.id, aliceLink, true);
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    await profiles.updateLinkSettings(alice.id, aliceLink, {
+      featured: true,
+      startsAt: future,
+      endsAt: null,
+    });
+    expect((await profiles.getPublicProfile(alice.username))?.blocks).toHaveLength(0);
+    expect(await profiles.getLinkTarget(aliceLink)).toBeNull();
+    await profiles.updateLinkSettings(alice.id, aliceLink, {
+      featured: true,
+      startsAt: null,
+      endsAt: future,
+    });
+    expect((await profiles.getPublicProfile(alice.username))?.blocks[0]).toMatchObject({
+      featured: true,
+    });
+    await profiles.setPublished(alice.id, false);
+  });
+
+  it("swaps avatars and reports the previous key for cleanup", async () => {
+    const a = "av-00000000-0000-4000-8000-000000000001.webp";
+    const b = "av-00000000-0000-4000-8000-000000000002.webp";
+    expect(await profiles.setAvatar(alice.id, a)).toBeNull();
+    expect(await profiles.setAvatar(alice.id, b)).toBe(a);
+    expect(await profiles.mediaKeysOf(alice.id)).toEqual([b]);
+    expect(await profiles.mediaKeysOf(bob.id)).toEqual([]);
+  });
 });

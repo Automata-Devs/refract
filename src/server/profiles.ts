@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, gt, isNull, lte, max, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, profile, user } from "@/db/schema";
-import { defaultTheme } from "@/lib/validation/theme";
+import { defaultTheme, type Theme } from "@/lib/validation/theme";
 
 /*
  * All profile data access lives here. Every mutation takes the acting user's id and scopes its
@@ -154,9 +154,33 @@ export async function setPublished(userId: string, published: boolean) {
   await db().update(profile).set({ published }).where(eq(profile.userId, userId));
 }
 
-export async function addLink(
+export async function saveTheme(userId: string, theme: Theme) {
+  await db().update(profile).set({ theme }).where(eq(profile.userId, userId));
+}
+
+/** Points the profile at a new avatar and returns the previous key so the caller can delete it. */
+export async function setAvatar(userId: string, avatarKey: string | null) {
+  const [old] = await db()
+    .select({ avatarKey: profile.avatarKey })
+    .from(profile)
+    .where(eq(profile.userId, userId))
+    .limit(1);
+  await db().update(profile).set({ avatarKey }).where(eq(profile.userId, userId));
+  return old?.avatarKey ?? null;
+}
+
+/** All media keys a user owns, for cleanup on account deletion. */
+export async function mediaKeysOf(userId: string) {
+  const rows = await db()
+    .select({ avatarKey: profile.avatarKey, bannerKey: profile.bannerKey })
+    .from(profile)
+    .where(eq(profile.userId, userId));
+  return rows.flatMap((r) => [r.avatarKey, r.bannerKey]).filter((k): k is string => !!k);
+}
+
+async function insertBlock(
   userId: string,
-  data: { title: string; url: string },
+  values: { type: "link" | "header"; title: string; url?: string },
   maxBlocks: number,
 ) {
   const profileId = await ownedProfileId(userId);
@@ -166,18 +190,19 @@ export async function addLink(
     .from(block)
     .where(eq(block.profileId, profileId));
   if (count >= maxBlocks)
-    return { ok: false as const, error: `Your plan allows up to ${maxBlocks} links` };
-  await db()
+    return { ok: false as const, error: `Your plan allows up to ${maxBlocks} blocks` };
+  const [row] = await db()
     .insert(block)
-    .values({
-      profileId,
-      type: "link",
-      title: data.title,
-      url: data.url,
-      position: (top ?? -1) + 1,
-    });
-  return { ok: true as const };
+    .values({ profileId, ...values, position: (top ?? -1) + 1 })
+    .returning({ id: block.id });
+  return { ok: true as const, id: row.id };
 }
+
+export const addLink = (userId: string, data: { title: string; url: string }, maxBlocks: number) =>
+  insertBlock(userId, { type: "link", ...data }, maxBlocks);
+
+export const addHeader = (userId: string, data: { title: string }, maxBlocks: number) =>
+  insertBlock(userId, { type: "header", ...data }, maxBlocks);
 
 const ownsBlock = (userId: string, blockId: string) =>
   and(
@@ -195,6 +220,28 @@ export async function updateLink(
     .update(block)
     .set({ ...data, safety: "unchecked", safetyCheckedAt: null })
     .where(ownsBlock(userId, blockId));
+}
+
+export async function updateHeader(userId: string, blockId: string, data: { title: string }) {
+  await db()
+    .update(block)
+    .set(data)
+    .where(and(ownsBlock(userId, blockId), eq(block.type, "header")));
+}
+
+export async function updateLinkSettings(
+  userId: string,
+  blockId: string,
+  data: { featured: boolean; startsAt: string | null; endsAt: string | null },
+) {
+  await db()
+    .update(block)
+    .set({
+      featured: data.featured,
+      startsAt: data.startsAt ? new Date(data.startsAt) : null,
+      endsAt: data.endsAt ? new Date(data.endsAt) : null,
+    })
+    .where(and(ownsBlock(userId, blockId), eq(block.type, "link")));
 }
 
 export async function setLinkVisible(userId: string, blockId: string, visible: boolean) {

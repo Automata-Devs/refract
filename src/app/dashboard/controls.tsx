@@ -1,0 +1,126 @@
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
+
+/** A row of mutually exclusive options, announced as a radio group. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: ReactNode }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex flex-wrap gap-1 rounded-(--radius-control) border border-white/10 bg-ink-900/60 p-1"
+    >
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "rounded-[calc(var(--radius-control)-4px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
+            o.value === value &&
+              "bg-white/10 text-ink-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Native colour picker plus a hex field; the hex field only commits valid colours. */
+export function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-ink-200">
+        {label}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={`${label} picker`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="size-11 shrink-0 cursor-pointer rounded-(--radius-control) border border-white/10 bg-ink-900/70 p-1.5 [&::-moz-color-swatch]:rounded-md [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+        />
+        <Input
+          id={id}
+          value={text ?? value}
+          maxLength={7}
+          spellCheck={false}
+          autoCapitalize="none"
+          className="font-mono"
+          onFocus={() => setText(value)}
+          onBlur={() => setText(null)}
+          onChange={(e) => {
+            const v = e.target.value.trim();
+            setText(v);
+            if (HEX.test(v)) onChange(v.toLowerCase());
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function Switch({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4">
+      <span>
+        <span className="block text-sm font-medium text-ink-200">{label}</span>
+        {description ? <span className="block text-sm text-ink-400">{description}</span> : null}
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className="relative h-6 w-10 shrink-0 rounded-full bg-white/10 transition-colors peer-checked:bg-(--accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--accent)/30 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-ink-100 after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-ink-950"
+      />
+    </label>
+  );
+}
+
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return <h3 className="text-xs font-medium tracking-wider text-ink-500 uppercase">{children}</h3>;
+}

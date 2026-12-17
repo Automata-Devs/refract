@@ -30,3 +30,19 @@ export const linkInputSchema = z.object({
 });
 
 export const idSchema = z.uuid();
+
+export const headerInputSchema = z.object({
+  title: z
+    .string()
+    .transform(clean)
+    .pipe(z.string().trim().min(1, "Add a title").max(LINK_TITLE_MAX)),
+});
+
+const when = z.iso.datetime({ offset: true }).nullable();
+
+export const linkSettingsSchema = z
+  .object({ featured: z.boolean(), startsAt: when, endsAt: when })
+  .refine((s) => !s.startsAt || !s.endsAt || new Date(s.endsAt) > new Date(s.startsAt), {
+    message: "The end must be after the start",
+    path: ["endsAt"],
+  });

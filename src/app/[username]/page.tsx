@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Logo } from "@/components/logo";
 import { ProfileView } from "@/components/profile/profile-view";
-import { Scene } from "@/components/scene";
+import { ProfileBackground } from "@/components/profile/profile-background";
 import { site } from "@/config/site";
+import { themeVars } from "@/lib/themes";
+import { readTheme } from "@/lib/validation/theme";
 import { usernameSchema } from "@/lib/validation/username";
 import { getPublicProfile } from "@/server/profiles";
 
@@ -36,19 +38,20 @@ export async function generateMetadata({ params }: PageProps<"/[username]">): Pr
 export default async function PublicProfile({ params }: PageProps<"/[username]">) {
   const p = await load((await params).username);
   if (!p) notFound();
+  const theme = readTheme(p.theme);
   return (
-    <>
-      <Scene />
+    <div style={themeVars(theme)} className="flex flex-1 flex-col">
+      <ProfileBackground theme={theme} />
       <main className="flex flex-1 flex-col items-center px-4 pt-10 pb-12 sm:pt-16">
-        <ProfileView data={p} className="animate-rise" />
+        <ProfileView data={{ ...p, theme }} />
         <Link
           href="/"
-          className="mt-10 opacity-60 transition-opacity hover:opacity-100"
+          className="mt-10 rounded-full border border-(--p-border) bg-(--p-surface) px-3.5 py-2 opacity-80 backdrop-blur-md transition-opacity hover:opacity-100"
           aria-label={`Made with ${site.name}`}
         >
-          <Logo className="[&_span]:text-base" />
+          <Logo className="text-(--p-text) [&_span]:text-sm" />
         </Link>
       </main>
-    </>
+    </div>
   );
 }

@@ -7,7 +7,8 @@ import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/use
 import { db } from "@/db";
 import { env } from "@/lib/env";
 import { sendEmail } from "./email";
-import { createProfileForUser } from "./profiles";
+import { deleteMedia } from "./media";
+import { createProfileForUser, mediaKeysOf } from "./profiles";
 import { authEmails } from "./auth-emails";
 
 function createAuth() {
@@ -64,7 +65,13 @@ function createAuth() {
       // No cookie cache: revoked sessions (password reset, "sign out other devices") must end immediately.
     },
     user: {
-      deleteUser: { enabled: true },
+      deleteUser: {
+        enabled: true,
+        // Media lives outside Postgres, so the cascade can't reach it.
+        beforeDelete: async (user) => {
+          await Promise.all((await mediaKeysOf(user.id)).map(deleteMedia));
+        },
+      },
       additionalFields: {
         plan: { type: "string", defaultValue: "free", input: false },
       },

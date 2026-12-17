@@ -53,3 +53,5 @@ next-env.d.ts
 /playwright-report/
 /playwright/.cache/
 /.outbox/
+/cloudflare-env.d.ts
+/.media/

@@ -1,48 +1,48 @@
-import { ProfileView } from "@/components/profile/profile-view";
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
+import { readTheme } from "@/lib/validation/theme";
 import { getOwnProfile } from "@/server/profiles";
 import { requireUser } from "@/server/session";
-import { LinkManager } from "./link-manager";
-import { ProfileDetailsForm } from "./profile-details-form";
+import type { EditorBlock } from "./blocks-editor";
+import { Editor } from "./editor";
 import { PublishToggle } from "./publish-toggle";
 
 export default async function DashboardPage() {
   const user = await requireUser();
   const profile = (await getOwnProfile(user.id))!;
-  const liveBlocks = profile.blocks.filter((b) => b.visible);
+  const blocks: EditorBlock[] = profile.blocks
+    .filter((b) => b.type === "link" || b.type === "header")
+    .map((b) => ({
+      id: b.id,
+      type: b.type as EditorBlock["type"],
+      title: b.title,
+      url: b.url ?? "",
+      visible: b.visible,
+      featured: b.featured,
+      startsAt: b.startsAt?.toISOString() ?? null,
+      endsAt: b.endsAt?.toISOString() ?? null,
+    }));
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-display text-4xl tracking-tight">Your page</h1>
-            <p className="mt-1 text-sm text-ink-400">
-              Edit your details and links. Changes go live instantly once published.
-            </p>
-          </div>
-          <PublishToggle published={profile.published} slug={profile.slug} />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl tracking-tight">Your page</h1>
+          <p className="mt-1 text-sm text-ink-400">
+            Edit your page and see it change live. Saved changes go out instantly once published.
+          </p>
         </div>
-        <ProfileDetailsForm
-          initial={{ displayName: profile.displayName, bio: profile.bio }}
-          limits={{ displayName: DISPLAY_NAME_MAX, bio: BIO_MAX }}
-        />
-        <LinkManager
-          version={profile.blocks
-            .map((b) => `${b.id}:${b.position}:${b.visible}:${b.updatedAt.getTime()}`)
-            .join("|")}
-          links={profile.blocks
-            .filter((b) => b.type === "link")
-            .map((b) => ({ id: b.id, title: b.title, url: b.url ?? "", visible: b.visible }))}
-        />
+        <PublishToggle published={profile.published} slug={profile.slug} />
       </div>
-      <aside className="hidden lg:block" aria-label="Preview">
-        <div className="sticky top-24">
-          <p className="mb-3 font-mono text-xs tracking-wider text-ink-500 uppercase">Preview</p>
-          <div className="max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-[2rem] border border-white/10 bg-ink-950/60 p-3">
-            <ProfileView preview data={{ ...profile, blocks: liveBlocks }} />
-          </div>
-        </div>
-      </aside>
+      <Editor
+        slug={profile.slug}
+        avatarKey={profile.avatarKey}
+        details={{ displayName: profile.displayName, bio: profile.bio }}
+        theme={readTheme(profile.theme)}
+        blocks={blocks}
+        version={profile.blocks
+          .map((b) => `${b.id}:${b.updatedAt.getTime()}:${b.position}`)
+          .join("|")}
+        limits={{ displayName: DISPLAY_NAME_MAX, bio: BIO_MAX }}
+      />
     </div>
   );
 }

@@ -23,7 +23,11 @@ export default defineConfig({
   webServer: {
     // EMAIL_OUTBOX writes emails to .outbox/ so tests can follow verification and reset links.
     command: `npm run build && npx next start -p ${PORT}`,
-    env: { NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`, EMAIL_OUTBOX: "1" },
+    env: {
+      NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
+      EMAIL_OUTBOX: "1",
+      MEDIA_FS_FALLBACK: "1",
+    },
     port: PORT,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,

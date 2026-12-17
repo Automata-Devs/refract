@@ -4,7 +4,17 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { limit, type Plan } from "@/config/plans";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
-import { idSchema, linkInputSchema, profileDetailsSchema } from "@/lib/validation/profile";
+import {
+  headerInputSchema,
+  idSchema,
+  linkInputSchema,
+  linkSettingsSchema,
+  profileDetailsSchema,
+} from "@/lib/validation/profile";
+import { themeSchema } from "@/lib/validation/theme";
+import { imageInfo, stripJpegMetadata } from "@/lib/image";
+import { audit, recentActions } from "@/server/audit";
+import { deleteMedia, newAvatarKey, putMedia } from "@/server/media";
 import * as profiles from "@/server/profiles";
 import { requireUser } from "@/server/session";
 
@@ -41,6 +51,71 @@ export async function addLink(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fromZodError(parsed.error);
   const result = await profiles.addLink(user.id, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
+}
+
+export async function addHeader(input: unknown): Promise<ActionResult> {
+  const { user, slug, plan } = await owner();
+  const parsed = headerInputSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const result = await profiles.addHeader(user.id, parsed.data, limit(plan, "blocks"));
+  return result.ok ? done(slug) : { ok: false, error: result.error };
+}
+
+export async function updateHeader(id: unknown, input: unknown): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const parsed = headerInputSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  await profiles.updateHeader(user.id, idSchema.parse(id), parsed.data);
+  return done(slug);
+}
+
+export async function updateLinkSettings(id: unknown, input: unknown): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const parsed = linkSettingsSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  await profiles.updateLinkSettings(user.id, idSchema.parse(id), parsed.data);
+  return done(slug);
+}
+
+export async function saveTheme(input: unknown): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const parsed = themeSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, error: "That theme isn't valid. Refresh and try again." };
+  await profiles.saveTheme(user.id, parsed.data);
+  return done(slug);
+}
+
+const AVATAR_MAX_BYTES = 300 * 1024;
+const AVATAR_DAILY_LIMIT = 20;
+
+/** Accepts only the small WebP/JPEG the browser produced; anything else is refused before storage. */
+export async function uploadAvatar(form: FormData): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const file = form.get("avatar");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image" };
+  if (file.size > AVATAR_MAX_BYTES) return { ok: false, error: "That image is too large" };
+  if ((await recentActions(user.id, "avatar.upload", 86_400_000)) >= AVATAR_DAILY_LIMIT) {
+    return { ok: false, error: "You've changed your avatar a lot today. Try again tomorrow." };
+  }
+  const raw = new Uint8Array(await file.arrayBuffer());
+  const info = imageInfo(raw);
+  if (!info || info.width > 1024 || info.height > 1024) {
+    return { ok: false, error: "That image couldn't be processed. Try a JPG or PNG." };
+  }
+  const bytes = stripJpegMetadata(raw);
+  const key = newAvatarKey(info.type);
+  await putMedia(key, bytes);
+  const old = await profiles.setAvatar(user.id, key);
+  await deleteMedia(old);
+  await audit(user.id, "avatar.upload", { type: "media", id: key }, { bytes: bytes.length });
+  return done(slug);
+}
+
+export async function removeAvatar(): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  await deleteMedia(await profiles.setAvatar(user.id, null));
+  return done(slug);
 }
 
 export async function updateLink(id: unknown, input: unknown): Promise<ActionResult> {
