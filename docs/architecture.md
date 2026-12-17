@@ -9,7 +9,7 @@ src/
   config/         site metadata and plan entitlements (the only place plans are defined)
   db/             Drizzle client and schema (auth.ts is generated, app.ts is ours)
   lib/            framework-agnostic helpers; lib/validation holds shared Zod schemas
-  server/         server-only services: auth, email, and later analytics, safety, moderation
+  server/         server-only services: auth, email, analytics, moderation, data export
 drizzle/          SQL migrations (generated, committed)
 e2e/              Playwright tests
 scripts/          tooling helpers
@@ -31,7 +31,7 @@ scripts/          tooling helpers
 | **Plans as entitlements**               | Features call `can(plan, "customDomain")`, never `plan === "pro"`, so billing can be added without touching features.                                                                                                                                                                                                                                       |
 | **Cookieless analytics**                | Visitor hash = SHA-256(random daily salt, IP, UA, profile). The salt lives only in KV for two days, so hashes can't be linked across days or pages or reversed later. Views come from a beacon (skips prefetches and crawlers), owners' own visits and repeats within 30 minutes are ignored, and events are deleted once the plan's history window passes. |
 | **Click-to-load embeds**                | YouTube (nocookie domain) and Spotify iframes load only after the visitor presses play, so a profile never shares visitor data with third parties by default. The iframe URL is rebuilt from a parsed id.                                                                                                                                                   |
-| **Moderation built in**                 | `report` implements DSA notice-and-action, `profile.suspendedAt` hides pages without deleting data, and `audit_log` records security events.                                                                                                                                                                                                                |
+| **Moderation built in**                 | `report` implements DSA notice-and-action, `profile.suspendedAt` hides pages without deleting data, and `audit_log` records security events. See [moderation.md](moderation.md).                                                                                                                                                                            |
 
 ## Security baseline
 

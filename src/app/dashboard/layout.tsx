@@ -5,6 +5,7 @@ import { Logo } from "@/components/logo";
 import { Scene } from "@/components/scene";
 import { getOwnProfile } from "@/server/profiles";
 import { requireUser } from "@/server/session";
+import { ModerationNotices } from "./moderation-notices";
 import { DashboardNav } from "./nav";
 import { SignOutButton } from "./sign-out-button";
 
@@ -24,6 +25,14 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           </Link>
           <DashboardNav />
           <div className="ml-auto flex items-center gap-1">
+            {user.role === "admin" ? (
+              <Link
+                href="/admin"
+                className="rounded-lg px-3 py-2 text-sm text-ink-300 hover:bg-white/5 hover:text-ink-100"
+              >
+                Moderation
+              </Link>
+            ) : null}
             <Link
               href={`/${profile.slug}`}
               target="_blank"
@@ -35,7 +44,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           </div>
         </div>
       </header>
-      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</div>
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        <ModerationNotices userId={user.id} />
+        {children}
+      </div>
     </>
   );
 }

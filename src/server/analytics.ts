@@ -15,7 +15,7 @@ import { kv } from "./kv";
 
 let saltCache: { day: string; salt: string } | null = null;
 
-async function dailySalt() {
+export async function dailySalt() {
   const day = new Date().toISOString().slice(0, 10);
   if (saltCache?.day === day) return saltCache.salt;
   const store = await kv("CACHE");
@@ -89,16 +89,28 @@ export async function recordEvent({ type, headers, profileId, ownerId, blockId, 
   return true;
 }
 
-/** Deletes events older than the owner's plan keeps them. Runs opportunistically. */
+/**
+ * Enforces the retention periods promised in the privacy policy. Runs opportunistically (about
+ * one request in a hundred records an event), which is plenty at this scale and needs no cron.
+ */
 export async function purgeExpired() {
   const days = sql.join(
     PLANS.map((p) => sql`when ${p} then ${limit(p, "analyticsDays")}`),
     sql` `,
   );
-  await db().execute(sql`
-    delete from event e using profile p, "user" u
-    where e.profile_id = p.id and p.user_id = u.id
-      and e.created_at < now() - make_interval(days => (case u.plan ${days} else 30 end)::int)`);
+  await db().batch([
+    db().execute(sql`
+      delete from event e using profile p, "user" u
+      where e.profile_id = p.id and p.user_id = u.id
+        and e.created_at < now() - make_interval(days => (case u.plan ${days} else 30 end)::int)`),
+    db().execute(sql`delete from session where expires_at < now()`),
+    db().execute(sql`delete from verification where expires_at < now()`),
+    db().execute(sql`delete from rate_limit where last_request < ${Date.now() - 86_400_000}`),
+    db().execute(
+      sql`delete from report where status <> 'open' and handled_at < now() - interval '12 months'`,
+    ),
+    db().execute(sql`delete from audit_log where created_at < now() - interval '12 months'`),
+  ]);
 }
 
 export type Stats = Awaited<ReturnType<typeof getStats>>;

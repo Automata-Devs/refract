@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./auth";
 
@@ -17,4 +17,11 @@ export async function requireUser() {
   if (!session) redirect("/login");
   if (session.user.banned) redirect("/login?error=suspended");
   return session.user;
+}
+
+/** Admin-only pages and actions. Non-admins get a plain 404 so the area isn't advertised. */
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "admin") notFound();
+  return user;
 }

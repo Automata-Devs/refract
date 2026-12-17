@@ -1,0 +1,194 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContactLine, LegalPage } from "@/components/legal-page";
+import { legal } from "@/config/legal";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "What Refract collects, why, how long it is kept and your rights.",
+  alternates: { canonical: "/privacy" },
+};
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      title="Privacy policy"
+      intro={
+        <p>
+          Refract is built to collect as little as possible. Visitors to Refract pages are never
+          tracked with cookies, and we never store their IP addresses. This policy explains what we
+          do process, why, and what you can ask of us.
+        </p>
+      }
+    >
+      <h2>Who is responsible</h2>
+      <p>
+        Refract is operated by <strong>{legal.operator}</strong>, the controller for the personal
+        data described here. You can reach us <ContactLine />.
+      </p>
+
+      <h2>What we process and why</h2>
+      <table
+        style={
+          {
+            "--c1": '"Data"',
+            "--c2": '"Purpose"',
+            "--c3": '"Legal basis"',
+            "--c4": '"Kept for"',
+          } as React.CSSProperties
+        }
+      >
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Purpose</th>
+            <th>Legal basis (GDPR)</th>
+            <th>Kept for</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Email address, username, password (stored only as a salted hash)</td>
+            <td>Creating and securing your account, sign-in, verification and password resets</td>
+            <td>Contract (art. 6(1)(b))</td>
+            <td>Until you delete your account</td>
+          </tr>
+          <tr>
+            <td>
+              Sign-in sessions, including the IP address and browser of the device that signed in
+            </td>
+            <td>Keeping you signed in, letting you sign out other devices, detecting abuse</td>
+            <td>Contract; legitimate interest in security (art. 6(1)(f))</td>
+            <td>Until you sign out or the session expires (at most 30 days)</td>
+          </tr>
+          <tr>
+            <td>
+              Accounts you link (Google or Discord, when offered): provider account ID and the
+              tokens they issue
+            </td>
+            <td>Signing you in with that provider</td>
+            <td>Contract</td>
+            <td>Until you unlink it or delete your account</td>
+          </tr>
+          <tr>
+            <td>Your page: display name, bio, avatar, links, icons, embeds and appearance</td>
+            <td>Publishing your page. This content is public once you publish.</td>
+            <td>Contract</td>
+            <td>Until you remove it or delete your account</td>
+          </tr>
+          <tr>
+            <td>
+              Page analytics: a visit or click, the day, the referring website (domain only),
+              country, device type and a pseudonymous visitor code
+            </td>
+            <td>Showing you how your page performs</td>
+            <td>Legitimate interest (art. 6(1)(f))</td>
+            <td>As long as your plan shows history (30 days on the free plan)</td>
+          </tr>
+          <tr>
+            <td>Short-lived request counters keyed to an IP address</td>
+            <td>Limiting sign-in attempts, sign-ups and reports to stop abuse</td>
+            <td>Legitimate interest in security</td>
+            <td>Up to one day</td>
+          </tr>
+          <tr>
+            <td>Reports and messages you send us, and the email address you give, if any</td>
+            <td>Handling notices about illegal content and answering questions</td>
+            <td>Legal obligation (Digital Services Act); legitimate interest</td>
+            <td>Up to 12 months after the report is handled</td>
+          </tr>
+          <tr>
+            <td>Security log: actions such as avatar uploads and moderation decisions</td>
+            <td>Investigating abuse and keeping a record of our decisions</td>
+            <td>Legitimate interest; legal obligation</td>
+            <td>12 months</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>How visitor analytics stay anonymous</h3>
+      <p>
+        When someone views a Refract page or clicks a link on it, we combine their IP address and
+        browser with a random value that changes every day, and keep only a scrambled code. The
+        random value is discarded after a day, so the code can&apos;t be turned back into an IP
+        address and can&apos;t be used to recognise the same person on another day or on another
+        page. We don&apos;t use cookies or similar storage for this, and we don&apos;t count bots,
+        link previews or page owners viewing their own page.
+      </p>
+
+      <h2>Who else processes data</h2>
+      <p>
+        We use these service providers. Each may only use the data to provide its service to us.
+      </p>
+      <ul>
+        <li>
+          <strong>Cloudflare</strong> hosts the website and stores avatars. All traffic passes
+          through its network.
+        </li>
+        <li>
+          <strong>Neon</strong> hosts our database in Frankfurt, Germany, on Amazon Web Services.
+        </li>
+        <li>
+          <strong>Google Firebase</strong> delivers verification and password-reset emails. To do
+          this it receives your email address and keeps a technical copy of it, which we delete when
+          you delete your account.
+        </li>
+        <li>
+          <strong>Google and Discord</strong>, only if you choose to sign in with them.
+        </li>
+      </ul>
+      <p>
+        Some of these providers are based in, or may process data in, the United States. Where that
+        happens, transfers rely on the EU–US Data Privacy Framework or the European
+        Commission&apos;s standard contractual clauses.
+      </p>
+      <p>
+        Pages can include YouTube or Spotify players. Nothing is loaded from those services until a
+        visitor presses play; from then on, their own privacy policies apply.
+      </p>
+      <p>We don&apos;t sell personal data and we don&apos;t show ads.</p>
+
+      <h2>Your rights</h2>
+      <p>You can ask us to:</p>
+      <ul>
+        <li>give you a copy of your data (you can also download it yourself in Settings);</li>
+        <li>correct it (most of it you can edit yourself);</li>
+        <li>delete it (you can delete your account yourself in Settings);</li>
+        <li>restrict or object to processing based on our legitimate interests;</li>
+        <li>hand your data over in a machine-readable format.</li>
+      </ul>
+      <p>
+        Contact us <ContactLine /> to use these rights. We reply within one month. Because visitor
+        analytics are anonymous after a day, we generally can&apos;t link them to a person, so we
+        can&apos;t retrieve or delete them for an individual visitor.
+      </p>
+      <p>
+        You can also complain to a data protection authority, such as the{" "}
+        <a href={legal.supervisoryAuthority.url} rel="noopener noreferrer" target="_blank">
+          {legal.supervisoryAuthority.name}
+        </a>{" "}
+        or the authority where you live.
+      </p>
+
+      <h2>Age</h2>
+      <p>
+        Refract is for people aged {legal.minimumAge} and over. If you believe a younger child has
+        an account, please let us know and we&apos;ll remove it.
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        Passwords are hashed, connections are encrypted, and access to the database is limited to
+        what the app needs. Avatars are re-encoded and stripped of location data before we store
+        them. If you find a security problem, please report it as described in our security policy.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If we change this policy in a way that matters to you, we&apos;ll tell you in your dashboard
+        before the change takes effect. See also our <Link href="/cookies">cookie statement</Link>{" "}
+        and <Link href="/terms">terms</Link>.
+      </p>
+    </LegalPage>
+  );
+}

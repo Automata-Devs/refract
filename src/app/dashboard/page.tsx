@@ -21,6 +21,7 @@ export default async function DashboardPage() {
       featured: b.featured,
       startsAt: b.startsAt?.toISOString() ?? null,
       endsAt: b.endsAt?.toISOString() ?? null,
+      flagged: b.safety === "flagged",
     }));
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">

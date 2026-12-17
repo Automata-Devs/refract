@@ -140,7 +140,9 @@ export async function updateLink(id: unknown, input: unknown): Promise<ActionRes
   const { user, slug } = await owner();
   const parsed = linkInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  await profiles.updateLink(user.id, idSchema.parse(id), parsed.data);
+  if (!(await profiles.updateLink(user.id, idSchema.parse(id), parsed.data))) {
+    return { ok: false, error: "This link was disabled by moderation and can't be edited." };
+  }
   return done(slug);
 }
 

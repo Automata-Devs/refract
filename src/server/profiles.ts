@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gt, inArray, isNull, lte, max, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
@@ -87,6 +87,7 @@ export async function getPublicProfile(slug: string) {
       and(
         eq(block.profileId, row.profile.id),
         eq(block.visible, true),
+        ne(block.safety, "flagged"),
         or(isNull(block.startsAt), lte(block.startsAt, now)),
         or(isNull(block.endsAt), gt(block.endsAt, now)),
       ),
@@ -247,11 +248,14 @@ export async function updateLink(
   blockId: string,
   data: { title: string; url: string },
 ) {
-  // A changed URL must be re-checked by the link-safety scanner.
-  await db()
+  // A changed URL must be re-checked by the link-safety scanner, but a link disabled by
+  // moderation stays disabled: editing it must not be a way around the decision.
+  const rows = await db()
     .update(block)
     .set({ ...data, safety: "unchecked", safetyCheckedAt: null })
-    .where(ownsBlock(userId, blockId));
+    .where(and(ownsBlock(userId, blockId), ne(block.safety, "flagged")))
+    .returning({ id: block.id });
+  return rows.length > 0;
 }
 
 export async function updateHeader(userId: string, blockId: string, data: { title: string }) {

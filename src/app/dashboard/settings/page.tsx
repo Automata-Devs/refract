@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { hasPassword } from "@/server/account";
 import { requireUser } from "@/server/session";
@@ -51,6 +52,18 @@ export default async function SettingsPage() {
       ) : null}
       <Section title="Sessions" description="Lost a device or used a shared computer?">
         <SignOutOthers />
+      </Section>
+      <Section
+        title="Your data"
+        description="A copy of everything we hold about you, as a JSON file."
+      >
+        <a
+          href="/dashboard/settings/export"
+          download
+          className={buttonClass({ variant: "glass", size: "sm" })}
+        >
+          Download my data
+        </a>
       </Section>
       <Section
         title="Delete account"

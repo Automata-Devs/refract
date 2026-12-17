@@ -59,6 +59,8 @@ export type EditorBlock = {
   featured: boolean;
   startsAt: string | null;
   endsAt: string | null;
+  /** Disabled by moderation: hidden from the public page and not editable. */
+  flagged?: boolean;
 };
 
 /** ISO → value for <input type="datetime-local"> in the visitor's own time zone. */
@@ -413,6 +415,11 @@ function SortableBlock({
                     />
                   ) : null}
                   <span className="truncate">{block.title}</span>
+                  {block.flagged ? (
+                    <span className="shrink-0 rounded-full border border-danger/30 bg-danger/10 px-2 py-0.5 text-[0.6875rem] text-[#ffc2c8]">
+                      Disabled by moderation
+                    </span>
+                  ) : null}
                 </p>
                 <p className="truncate font-mono text-xs text-ink-500">{block.url}</p>
               </>
@@ -421,7 +428,7 @@ function SortableBlock({
           <IconButton label={block.visible ? `Hide ${name}` : `Show ${name}`} onClick={onToggle}>
             {block.visible ? <Eye /> : <EyeOff />}
           </IconButton>
-          {isEmbed ? null : (
+          {isEmbed || block.flagged ? null : (
             <IconButton label={`Edit ${name}`} onClick={() => onEdit(true)}>
               <Pencil />
             </IconButton>

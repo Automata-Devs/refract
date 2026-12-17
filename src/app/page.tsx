@@ -98,7 +98,20 @@ export default function Home() {
       <footer className="border-t border-white/[0.06]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 text-sm text-ink-500 sm:px-8">
           <span>© Refract</span>
-          <span className="font-mono text-xs">Made in the Netherlands</span>
+          <nav aria-label="Legal" className="flex gap-4">
+            <Link href="/terms" className="hover:text-ink-200">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-ink-200">
+              Privacy
+            </Link>
+            <Link href="/cookies" className="hover:text-ink-200">
+              Cookies
+            </Link>
+            <Link href="/contact" className="hover:text-ink-200">
+              Contact
+            </Link>
+          </nav>
         </div>
       </footer>
     </>

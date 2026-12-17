@@ -1,0 +1,109 @@
+import "server-only";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { db } from "@/db";
+import { account, auditLog, block, event, profile, report, session, user } from "@/db/schema";
+
+/**
+ * Everything we hold about a user (GDPR art. 15 and 20), as plain JSON. Secrets are left out:
+ * session tokens, password hashes and OAuth tokens. Analytics are aggregated per day because the
+ * raw rows carry only a pseudonymous daily hash that means nothing outside our system.
+ */
+export async function exportUserData(userId: string) {
+  const [u] = await db()
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      username: user.username,
+      plan: user.plan,
+      createdAt: user.createdAt,
+    })
+    .from(user)
+    .where(eq(user.id, userId));
+  const profiles = await db().select().from(profile).where(eq(profile.userId, userId));
+  const profileIds = profiles.map((p) => p.id);
+  const ofProfiles = (col: AnyPgColumn) =>
+    profileIds.length ? inArray(col, profileIds) : sql`false`;
+
+  const [accounts, sessions, blocks, analytics, decisions, activity] = await Promise.all([
+    db()
+      .select({ provider: account.providerId, createdAt: account.createdAt })
+      .from(account)
+      .where(eq(account.userId, userId)),
+    db()
+      .select({
+        createdAt: session.createdAt,
+        expiresAt: session.expiresAt,
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+      })
+      .from(session)
+      .where(eq(session.userId, userId)),
+    db()
+      .select({
+        id: block.id,
+        profileId: block.profileId,
+        type: block.type,
+        title: block.title,
+        url: block.url,
+        data: block.data,
+        visible: block.visible,
+        featured: block.featured,
+        startsAt: block.startsAt,
+        endsAt: block.endsAt,
+        position: block.position,
+        createdAt: block.createdAt,
+      })
+      .from(block)
+      .where(ofProfiles(block.profileId))
+      .orderBy(asc(block.position)),
+    db()
+      .select({
+        day: sql<string>`to_char(${event.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+        type: event.type,
+        count: count(),
+      })
+      .from(event)
+      .where(ofProfiles(event.profileId))
+      .groupBy(sql`1`, event.type)
+      .orderBy(sql`1`),
+    db()
+      .select({
+        reference: report.id,
+        status: report.status,
+        decision: report.decision,
+        handledAt: report.handledAt,
+      })
+      .from(report)
+      .where(and(ofProfiles(report.profileId), inArray(report.status, ["actioned", "dismissed"]))),
+    db()
+      .select({ action: auditLog.action, createdAt: auditLog.createdAt })
+      .from(auditLog)
+      .where(eq(auditLog.actorId, userId))
+      .orderBy(asc(auditLog.createdAt)),
+  ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    user: u ?? null,
+    linkedAccounts: accounts,
+    sessions,
+    profiles: profiles.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      displayName: p.displayName,
+      bio: p.bio,
+      theme: p.theme,
+      avatarKey: p.avatarKey,
+      published: p.published,
+      suspended: p.suspendedAt !== null,
+      createdAt: p.createdAt,
+    })),
+    blocks,
+    analyticsDaily: analytics,
+    moderationDecisions: decisions,
+    securityLog: activity,
+  };
+}

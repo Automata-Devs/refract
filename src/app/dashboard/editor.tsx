@@ -70,7 +70,7 @@ export function Editor(props: Props) {
     ...details,
     theme,
     avatarKey: props.avatarKey,
-    blocks: blocks.filter((b) => b.visible),
+    blocks: blocks.filter((b) => b.visible && !b.flagged),
   };
 
   const tabs = [

@@ -212,6 +212,31 @@ test("register → verify → build page → publish → visit → click → del
   expect(click.status()).toBe(302);
   expect(click.headers().location).toBe("https://example.com/");
 
+  // A visitor reports the page from its footer.
+  const reporter = await browser.newPage();
+  await reporter.goto(`/${username}`);
+  await reporter.getByRole("link", { name: "Report" }).click();
+  await expect(reporter.getByRole("heading", { name: "Report a page" })).toBeVisible();
+  await reporter.getByLabel("Spam").check();
+  await reporter.getByLabel("What's wrong, and why?").fill("Just an end-to-end test report.");
+  await reporter.getByRole("button", { name: "Send report" }).click();
+  await expect(reporter.getByText(/good faith/).last()).toBeVisible(); // checkbox is required
+  await reporter.getByLabel(/I believe in good faith/).check();
+  await reporter.getByRole("button", { name: "Send report" }).click();
+  await expect(reporter.getByRole("status")).toContainText("Your reference is");
+  await reporter.close();
+
+  // Moderation is hidden from normal users; their data export works.
+  expect((await page.request.get("/admin")).status()).toBe(404);
+  await page.goto("/dashboard/settings");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download my data" }).click(),
+  ]);
+  const exported = JSON.parse(await readFile(await download.path(), "utf8"));
+  expect(exported.user.username).toBe(username);
+  expect(JSON.stringify(exported)).not.toMatch(/token|password/i);
+
   // Log out and back in with the username.
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Log out" }).click();

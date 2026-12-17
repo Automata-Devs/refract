@@ -34,3 +34,18 @@ test("security headers are set", async ({ request }) => {
 test("design system page is hidden in production", async ({ request }) => {
   expect((await request.get("/design")).status()).toBe(404);
 });
+
+test("legal pages are reachable from the landing page", async ({ page }) => {
+  await page.goto("/");
+  for (const [name, heading] of [
+    ["Terms", /Terms/],
+    ["Privacy", /Privacy/],
+    ["Cookies", /Cookie/],
+  ] as const) {
+    await page.getByRole("navigation", { name: "Legal" }).getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+    await page.goBack();
+  }
+  await page.goto("/contact");
+  await expect(page.getByRole("heading", { name: "Contact us" })).toBeVisible();
+});

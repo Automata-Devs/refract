@@ -53,6 +53,16 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
         >
           <Logo className="text-(--p-text) [&_span]:text-sm" />
         </Link>
+        <nav
+          aria-label="About this page"
+          className="mt-4 flex gap-4 text-xs text-(--p-faint) [&_a]:underline-offset-2 [&_a:hover]:text-(--p-text) [&_a:hover]:underline"
+        >
+          <Link href={`/contact?profile=${p.slug}`} rel="nofollow">
+            Report
+          </Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </nav>
       </main>
     </div>
   );
