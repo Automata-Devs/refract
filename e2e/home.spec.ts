@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+test("landing page renders the hero and claim form", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/Refract/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("refracted");
+  await expect(page.getByLabel("refract.to/")).toBeVisible();
+});
+
+test("claim form carries the username to sign-up", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("refract.to/").fill("nova");
+  await page.getByRole("button", { name: "Claim" }).click();
+  await expect(page).toHaveURL(/\/signup\?username=nova$/);
+});
+
+test("no horizontal overflow", async ({ page }) => {
+  await page.goto("/");
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("security headers are set", async ({ request }) => {
+  const res = await request.get("/");
+  const headers = res.headers();
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(headers["x-powered-by"]).toBeUndefined();
+});
+
+test("design system page is hidden in production", async ({ request }) => {
+  expect((await request.get("/design")).status()).toBe(404);
+});
