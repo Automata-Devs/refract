@@ -1,0 +1,5 @@
+drizzle/
+.open-next/
+.next/
+.wrangler/
+package-lock.json
