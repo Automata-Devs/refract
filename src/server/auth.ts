@@ -7,6 +7,8 @@ import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/use
 import { db } from "@/db";
 import { env } from "@/lib/env";
 import { sendEmail } from "./email";
+import { createProfileForUser } from "./profiles";
+import { authEmails } from "./auth-emails";
 
 function createAuth() {
   const e = env();
@@ -30,29 +32,36 @@ function createAuth() {
       minPasswordLength: 10,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: async ({ user, url }) =>
-        sendEmail({
-          to: user.email,
-          subject: "Reset your Refract password",
-          text: `Reset your password: ${url}`,
-        }),
+        sendEmail({ to: user.email, ...authEmails.reset(url) }),
     },
     emailVerification: {
       sendOnSignUp: true,
+      sendOnSignIn: true,
       autoSignInAfterVerification: true,
+      expiresIn: 60 * 60 * 24,
       sendVerificationEmail: async ({ user, url }) =>
-        sendEmail({
-          to: user.email,
-          subject: "Verify your email for Refract",
-          text: `Verify your email: ${url}`,
-        }),
+        sendEmail({ to: user.email, ...authEmails.verify(url) }),
     },
     socialProviders,
+    databaseHooks: {
+      user: {
+        create: {
+          // Email sign-ups pick a username up front; OAuth users choose one in /onboarding.
+          after: async (user) => {
+            const username = (user as { username?: string | null }).username;
+            if (username)
+              await createProfileForUser({ userId: user.id, username, displayName: username });
+          },
+        },
+      },
+    },
     account: { accountLinking: { enabled: true, trustedProviders: ["google", "discord"] } },
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
-      cookieCache: { enabled: true, maxAge: 60 * 5 },
+      // No cookie cache: revoked sessions (password reset, "sign out other devices") must end immediately.
     },
     user: {
       deleteUser: { enabled: true },
