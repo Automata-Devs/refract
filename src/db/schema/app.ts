@@ -1,0 +1,154 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import type { Theme } from "@/lib/validation/theme";
+import { user } from "./auth";
+
+const id = () =>
+  text()
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+const timestamps = {
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdate(() => new Date()),
+};
+
+/**
+ * A public page. Separate from `user` so paid plans can own several profiles;
+ * the free plan is limited to one in application code (see config/plans.ts).
+ */
+export const profile = pgTable(
+  "profile",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    slug: text().notNull(),
+    displayName: text().notNull(),
+    bio: text().notNull().default(""),
+    avatarKey: text(),
+    bannerKey: text(),
+    theme: jsonb().$type<Theme>().notNull(),
+    published: boolean().notNull().default(false),
+    /** Set by moderation; hides the page without deleting the owner's data. */
+    suspendedAt: timestamp({ withTimezone: true }),
+    verifiedDomain: text(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("profile_slug_idx").on(sql`lower(${t.slug})`),
+    index("profile_user_idx").on(t.userId),
+  ],
+);
+
+export const blockType = pgEnum("block_type", ["link", "header", "text", "embed", "social"]);
+export const linkSafety = pgEnum("link_safety", ["unchecked", "safe", "flagged"]);
+
+/** Everything shown on a profile, ordered by `position`. Headers act as group titles. */
+export const block = pgTable(
+  "block",
+  {
+    id: id(),
+    profileId: text()
+      .notNull()
+      .references(() => profile.id, { onDelete: "cascade" }),
+    type: blockType().notNull(),
+    position: integer().notNull(),
+    title: text().notNull().default(""),
+    url: text(),
+    /** Type-specific settings (icon, embed provider, text body), validated per type in app code. */
+    data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    visible: boolean().notNull().default(true),
+    featured: boolean().notNull().default(false),
+    startsAt: timestamp({ withTimezone: true }),
+    endsAt: timestamp({ withTimezone: true }),
+    safety: linkSafety().notNull().default("unchecked"),
+    safetyCheckedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("block_profile_position_idx").on(t.profileId, t.position)],
+);
+
+export const eventType = pgEnum("event_type", ["view", "click"]);
+
+/**
+ * Raw analytics events, kept 90 days then rolled up. No IP addresses or cookies: `visitorHash`
+ * is a hash of IP + user agent + a salt that rotates daily, so visitors can't be tracked across days.
+ */
+export const event = pgTable(
+  "event",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    profileId: text()
+      .notNull()
+      .references(() => profile.id, { onDelete: "cascade" }),
+    blockId: text().references(() => block.id, { onDelete: "set null" }),
+    type: eventType().notNull(),
+    visitorHash: text().notNull(),
+    referrerHost: text(),
+    country: text(),
+    device: text(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("event_profile_time_idx").on(t.profileId, t.createdAt)],
+);
+
+export const reportReason = pgEnum("report_reason", [
+  "illegal",
+  "impersonation",
+  "phishing",
+  "malware",
+  "copyright",
+  "harassment",
+  "spam",
+  "other",
+]);
+export const reportStatus = pgEnum("report_status", ["open", "actioned", "dismissed"]);
+
+/** DSA art. 16 notices. `decision` doubles as the statement of reasons (art. 17) sent to the owner. */
+export const report = pgTable(
+  "report",
+  {
+    id: id(),
+    profileId: text().references(() => profile.id, { onDelete: "set null" }),
+    blockId: text().references(() => block.id, { onDelete: "set null" }),
+    reason: reportReason().notNull(),
+    details: text().notNull(),
+    reporterEmail: text(),
+    status: reportStatus().notNull().default("open"),
+    decision: text(),
+    handledBy: text().references(() => user.id, { onDelete: "set null" }),
+    handledAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("report_status_idx").on(t.status, t.createdAt)],
+);
+
+/** Security-relevant actions. Never store secrets, tokens or raw IPs here. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    actorId: text().references(() => user.id, { onDelete: "set null" }),
+    action: text().notNull(),
+    targetType: text(),
+    targetId: text(),
+    metadata: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("audit_actor_idx").on(t.actorId, t.createdAt)],
+);
