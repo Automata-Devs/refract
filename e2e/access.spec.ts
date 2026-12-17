@@ -28,3 +28,25 @@ test("forgot-password doesn't reveal whether an account exists", async ({ page, 
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByText(/If an account exists/)).toBeVisible();
 });
+
+test("email link handler only forwards to our own verify and reset endpoints", async ({
+  request,
+  baseURL,
+}) => {
+  const go = (continueUrl: string) =>
+    request.get(
+      `/auth/email-link?mode=verifyEmail&oobCode=x&continueUrl=${encodeURIComponent(continueUrl)}`,
+      {
+        maxRedirects: 0,
+      },
+    );
+  const ok = await go(`${baseURL}/api/auth/verify-email?token=abc`);
+  expect(ok.status()).toBe(307);
+  expect(ok.headers().location).toBe(`${baseURL}/api/auth/verify-email?token=abc`);
+  for (const bad of [
+    "https://evil.example/api/auth/verify-email?token=abc",
+    `${baseURL}/dashboard`,
+  ]) {
+    expect((await go(bad)).headers().location).toMatch(/\/login\?error=link$/);
+  }
+});

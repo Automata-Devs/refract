@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Log in", robots: { index: false } };
 
 const notices: Record<string, { tone: "error" | "success"; text: string }> = {
   suspended: { tone: "error", text: "This account has been suspended." },
+  link: { tone: "error", text: "That email link is invalid. Request a new one below." },
   reset: { tone: "success", text: "Password updated. Log in with your new password." },
   deleted: { tone: "success", text: "Your account and page have been deleted." },
 };

@@ -7,9 +7,18 @@ import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/use
 import { db } from "@/db";
 import { env } from "@/lib/env";
 import { sendEmail } from "./email";
+import {
+  deleteFirebaseMirror,
+  firebaseConfigured,
+  sendResetViaFirebase,
+  sendVerificationViaFirebase,
+} from "./firebase-mailer";
 import { deleteMedia } from "./media";
 import { createProfileForUser, mediaKeysOf } from "./profiles";
 import { authEmails } from "./auth-emails";
+
+/** Resend (our own templates) wins once configured; Firebase is the interim carrier. */
+const viaFirebase = () => !env().RESEND_API_KEY && firebaseConfigured();
 
 function createAuth() {
   const e = env();
@@ -35,7 +44,9 @@ function createAuth() {
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: async ({ user, url }) =>
-        sendEmail({ to: user.email, ...authEmails.reset(url) }),
+        viaFirebase()
+          ? sendResetViaFirebase(user.email, url)
+          : sendEmail({ to: user.email, ...authEmails.reset(url) }),
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -43,7 +54,9 @@ function createAuth() {
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60 * 24,
       sendVerificationEmail: async ({ user, url }) =>
-        sendEmail({ to: user.email, ...authEmails.verify(url) }),
+        viaFirebase()
+          ? sendVerificationViaFirebase(user.email, url)
+          : sendEmail({ to: user.email, ...authEmails.verify(url) }),
     },
     socialProviders,
     databaseHooks: {
@@ -70,6 +83,7 @@ function createAuth() {
         // Media lives outside Postgres, so the cascade can't reach it.
         beforeDelete: async (user) => {
           await Promise.all((await mediaKeysOf(user.id)).map(deleteMedia));
+          await deleteFirebaseMirror(user.email);
         },
       },
       additionalFields: {

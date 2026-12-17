@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const calls: { method: string; body: Record<string, unknown> }[] = [];
+let existing = false;
+
+function mockFirebase() {
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+    const method = new URL(input).pathname.split("/").pop()!;
+    const body = JSON.parse(String(init.body));
+    calls.push({ method, body });
+    const json = (status: number, data: unknown) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    if (method === "accounts:signInWithPassword") {
+      return existing
+        ? json(200, { idToken: "tok" })
+        : json(400, { error: { message: "INVALID_LOGIN_CREDENTIALS" } });
+    }
+    if (method === "accounts:signUp") {
+      existing = true;
+      return json(200, { idToken: "new-tok" });
+    }
+    return json(200, {});
+  });
+}
+
+describe("firebase mailer", () => {
+  beforeEach(() => {
+    vi.stubEnv("FIREBASE_API_KEY", "test-key");
+    vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(40));
+    vi.stubEnv("DATABASE_URL", process.env.DATABASE_URL ?? "postgres://u:p@localhost/db");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://refract.test");
+    calls.length = 0;
+    existing = false;
+    mockFirebase();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("creates the mirror user once, then sends our link as the continue URL", async () => {
+    const { sendVerificationViaFirebase } = await import("./firebase-mailer");
+    const url = "https://refract.test/api/auth/verify-email?token=abc";
+    await sendVerificationViaFirebase("a@example.test", url);
+    expect(calls.map((c) => c.method)).toEqual([
+      "accounts:signInWithPassword",
+      "accounts:signUp",
+      "accounts:sendOobCode",
+    ]);
+    expect(calls[2].body).toEqual({
+      requestType: "VERIFY_EMAIL",
+      idToken: "new-tok",
+      continueUrl: url,
+    });
+    // The derived password is stable and isn't the secret itself.
+    expect(calls[0].body.password).toBe(calls[1].body.password);
+    expect(String(calls[0].body.password)).not.toContain("xxxx");
+
+    calls.length = 0;
+    await sendVerificationViaFirebase("a@example.test", url);
+    expect(calls.map((c) => c.method)).toEqual([
+      "accounts:signInWithPassword",
+      "accounts:sendOobCode",
+    ]);
+  });
+
+  it("sends password resets by email", async () => {
+    const { sendResetViaFirebase } = await import("./firebase-mailer");
+    const url = "https://refract.test/api/auth/reset-password/tok?callbackURL=%2Freset-password";
+    await sendResetViaFirebase("b@example.test", url);
+    expect(calls.at(-1)?.body).toEqual({
+      requestType: "PASSWORD_RESET",
+      email: "b@example.test",
+      continueUrl: url,
+    });
+  });
+});
+
+describe("safeContinueUrl", async () => {
+  const { safeContinueUrl } = await import("@/lib/email-link");
+  const app = "https://refract.test";
+  it("only forwards to our verify and reset endpoints", () => {
+    expect(safeContinueUrl(`${app}/api/auth/verify-email?token=a`, app)).toBe(
+      `${app}/api/auth/verify-email?token=a`,
+    );
+    expect(
+      safeContinueUrl(`${app}/api/auth/reset-password/abc?callbackURL=%2Freset-password`, app),
+    ).not.toBeNull();
+    expect(safeContinueUrl("https://evil.example/api/auth/verify-email", app)).toBeNull();
+    expect(safeContinueUrl(`${app}/dashboard`, app)).toBeNull();
+    expect(safeContinueUrl("javascript:alert(1)", app)).toBeNull();
+    expect(safeContinueUrl(null, app)).toBeNull();
+  });
+});

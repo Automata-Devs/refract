@@ -16,6 +16,8 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   RESEND_API_KEY: optional,
+  /** Interim mail carrier for auth emails until Refract has a domain (see server/firebase-mailer.ts). */
+  FIREBASE_API_KEY: optional,
   EMAIL_FROM: z.string().default("Refract <hello@localhost>"),
   TURNSTILE_SECRET_KEY: optional,
   SAFE_BROWSING_API_KEY: optional,
