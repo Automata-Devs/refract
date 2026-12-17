@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { Glass } from "@/components/ui/glass";
+import { hasPassword } from "@/server/account";
+import { requireUser } from "@/server/session";
+import { ChangePasswordForm, DeleteAccount, SignOutOthers } from "./forms";
+
+export const metadata: Metadata = { title: "Settings" };
+
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Glass as="section" className="grid gap-4 p-5 sm:p-6 md:grid-cols-[14rem_1fr]">
+      <div>
+        <h2 className="font-medium">{title}</h2>
+        {description ? <p className="mt-1 text-sm text-ink-400">{description}</p> : null}
+      </div>
+      <div>{children}</div>
+    </Glass>
+  );
+}
+
+export default async function SettingsPage() {
+  const user = await requireUser();
+  const withPassword = await hasPassword(user.id);
+  return (
+    <div className="mx-auto grid max-w-3xl gap-6">
+      <h1 className="font-display text-4xl tracking-tight">Settings</h1>
+      <Section title="Account">
+        <dl className="grid gap-3 text-sm">
+          <div>
+            <dt className="text-ink-400">Email</dt>
+            <dd className="mt-0.5 text-ink-100">{user.email}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-400">Username</dt>
+            <dd className="mt-0.5 font-mono text-ink-100">@{user.username}</dd>
+          </div>
+        </dl>
+      </Section>
+      {withPassword ? (
+        <Section title="Password" description="Changing it signs you out everywhere else.">
+          <ChangePasswordForm />
+        </Section>
+      ) : null}
+      <Section title="Sessions" description="Lost a device or used a shared computer?">
+        <SignOutOthers />
+      </Section>
+      <Section
+        title="Delete account"
+        description="Permanently deletes your account, page, links and analytics. This can't be undone."
+      >
+        <DeleteAccount username={user.username ?? ""} needsPassword={withPassword} />
+      </Section>
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { Logo } from "@/components/logo";
+import { ProfileView } from "@/components/profile/profile-view";
+import { Scene } from "@/components/scene";
+import { site } from "@/config/site";
+import { usernameSchema } from "@/lib/validation/username";
+import { getPublicProfile } from "@/server/profiles";
+
+const load = cache(async (raw: string) => {
+  const slug = usernameSchema.safeParse(decodeURIComponent(raw));
+  return slug.success ? getPublicProfile(slug.data) : null;
+});
+
+export async function generateMetadata({ params }: PageProps<"/[username]">): Promise<Metadata> {
+  const p = await load((await params).username);
+  if (!p) return { title: "Page not found", robots: { index: false } };
+  const description = p.bio || `${p.displayName} on ${site.name}`;
+  return {
+    title: `${p.displayName} (@${p.slug})`,
+    description,
+    alternates: { canonical: `/${p.slug}` },
+    openGraph: {
+      type: "profile",
+      title: p.displayName,
+      description,
+      url: `/${p.slug}`,
+      username: p.slug,
+    },
+    twitter: { card: "summary", title: p.displayName, description },
+  };
+}
+
+export default async function PublicProfile({ params }: PageProps<"/[username]">) {
+  const p = await load((await params).username);
+  if (!p) notFound();
+  return (
+    <>
+      <Scene />
+      <main className="flex flex-1 flex-col items-center px-4 pt-10 pb-12 sm:pt-16">
+        <ProfileView data={p} className="animate-rise" />
+        <Link
+          href="/"
+          className="mt-10 opacity-60 transition-opacity hover:opacity-100"
+          aria-label={`Made with ${site.name}`}
+        >
+          <Logo className="[&_span]:text-base" />
+        </Link>
+      </main>
+    </>
+  );
+}
