@@ -26,7 +26,7 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
       EMAIL_OUTBOX: "1",
-      MEDIA_FS_FALLBACK: "1",
+      KV_FS_FALLBACK: "1",
     },
     port: PORT,
     reuseExistingServer: !process.env.CI,

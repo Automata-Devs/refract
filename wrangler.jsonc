@@ -9,8 +9,11 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   // Avatars (small re-encoded WebP). Free tier, no card needed. Move to R2 for larger media.
-  "kv_namespaces": [{ "binding": "MEDIA", "id": "1eb223d97e4742998f3c7ebe7439df7a" }],
+  "kv_namespaces": [
+    { "binding": "MEDIA", "id": "1eb223d97e4742998f3c7ebe7439df7a" },
+    { "binding": "CACHE", "id": "0a47ec5718f9465b95d1527f9dac9d53" },
+  ],
   // Non-secret production config. Local values go in `.dev.vars`; secrets via `wrangler secret put`.
-  // R2 (media uploads) is added in the phase that needs it.
+  // MEDIA holds avatars; CACHE holds short-lived values such as the daily analytics salt.
   "vars": { "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev" },
 }

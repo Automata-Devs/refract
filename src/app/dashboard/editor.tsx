@@ -13,6 +13,7 @@ import { AppearanceEditor } from "./appearance-editor";
 import { AvatarUpload } from "./avatar-upload";
 import { BlocksEditor, type EditorBlock } from "./blocks-editor";
 import { ProfileDetailsForm, type Details } from "./profile-details-form";
+import { SocialsEditor } from "./socials-editor";
 
 type Props = {
   slug: string;
@@ -59,6 +60,10 @@ export function Editor(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   const blocks = optimistic?.version === props.version ? optimistic.blocks : props.blocks;
+  const content = blocks.filter((b) => b.type !== "social");
+  const socials = blocks.filter((b) => b.type === "social");
+  const optimisticBlocks = (next: EditorBlock[]) =>
+    setOptimistic({ version: props.version, blocks: next });
   const themeDirty = !same(theme, savedTheme);
   const previewData = {
     slug: props.slug,
@@ -122,9 +127,14 @@ export function Editor(props: Props) {
               />
             }
           />
+          <SocialsEditor
+            socials={socials}
+            onOptimistic={(next) => optimisticBlocks([...content, ...next])}
+            onRollback={() => setOptimistic(null)}
+          />
           <BlocksEditor
-            blocks={blocks}
-            onOptimistic={(next) => setOptimistic({ version: props.version, blocks: next })}
+            blocks={content}
+            onOptimistic={(next) => optimisticBlocks([...next, ...socials])}
             onRollback={() => setOptimistic(null)}
           />
         </div>

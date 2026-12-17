@@ -86,8 +86,9 @@ export const block = pgTable(
 export const eventType = pgEnum("event_type", ["view", "click"]);
 
 /**
- * Raw analytics events, kept 90 days then rolled up. No IP addresses or cookies: `visitorHash`
- * is a hash of IP + user agent + a salt that rotates daily, so visitors can't be tracked across days.
+ * Analytics events, kept only as long as the owner's plan shows them (see server/analytics.ts).
+ * No IP addresses or cookies: `visitorHash` is a hash of IP + user agent + profile + a random salt
+ * that is discarded after a day, so visitors can't be tracked across days or profiles.
  */
 export const event = pgTable(
   "event",

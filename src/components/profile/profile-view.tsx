@@ -2,6 +2,8 @@ import { ArrowUpRight } from "lucide-react";
 import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
+import { EmbedBlock } from "./embed-block";
+import { SocialRow } from "./social-row";
 import type { Theme } from "@/lib/validation/theme";
 
 export type ProfileViewBlock = {
@@ -95,6 +97,7 @@ export function ProfileView({
               {data.bio}
             </p>
           ) : null}
+          <SocialRow socials={data.blocks.filter((b) => b.type === "social")} preview={preview} />
         </div>
 
         <ul className="mt-8 grid gap-2.5" aria-label="Links">
@@ -106,6 +109,13 @@ export function ProfileView({
                   className="pt-4 pb-0.5 text-center font-mono text-[0.6875rem] tracking-[0.18em] text-(--p-faint) uppercase"
                 >
                   {b.title}
+                </li>
+              );
+            }
+            if (b.type === "embed") {
+              return (
+                <li key={b.id}>
+                  <EmbedBlock url={b.url ?? ""} title={b.title} preview={preview} />
                 </li>
               );
             }
@@ -151,7 +161,7 @@ export function ProfileView({
             );
           })}
         </ul>
-        {data.blocks.length === 0 ? (
+        {data.blocks.every((b) => b.type === "social") ? (
           <p className="mt-2 text-center text-sm text-(--p-faint)">Nothing here yet.</p>
         ) : null}
       </Glass>

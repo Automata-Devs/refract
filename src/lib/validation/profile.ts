@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEmbed } from "@/lib/platforms";
 import { linkUrlSchema } from "./url";
 
 // Strip control characters that could break layouts or hide text; keep newlines in bios.
@@ -45,4 +46,29 @@ export const linkSettingsSchema = z
   .refine((s) => !s.startsAt || !s.endsAt || new Date(s.endsAt) > new Date(s.startsAt), {
     message: "The end must be after the start",
     path: ["endsAt"],
+  });
+
+export const socialInputSchema = z.object({ url: linkUrlSchema });
+
+export const embedInputSchema = z
+  .object({
+    url: linkUrlSchema,
+    title: z
+      .string()
+      .optional()
+      .default("")
+      .transform(clean)
+      .pipe(z.string().trim().max(LINK_TITLE_MAX)),
+  })
+  .transform((v, ctx) => {
+    const embed = parseEmbed(v.url);
+    if (!embed) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["url"],
+        message: "Paste a YouTube video or a Spotify track, album, playlist or episode link",
+      });
+      return z.NEVER;
+    }
+    return { ...v, embed };
   });

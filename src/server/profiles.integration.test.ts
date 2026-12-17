@@ -139,4 +139,24 @@ describe.skipIf(!hasDb)("profile data access", async () => {
     expect(await profiles.mediaKeysOf(alice.id)).toEqual([b]);
     expect(await profiles.mediaKeysOf(bob.id)).toEqual([]);
   });
+
+  it("orders social icons separately from page content", async () => {
+    const social = await profiles.addSocial(alice.id, { url: "https://github.com/alice" }, 50);
+    const embed = await profiles.addEmbed(
+      alice.id,
+      {
+        title: "",
+        url: "https://youtu.be/dQw4w9WgXcQ",
+        embed: { provider: "youtube", id: "dQw4w9WgXcQ" },
+      },
+      50,
+    );
+    if (!social.ok || !embed.ok) throw new Error("insert failed");
+    expect(await profiles.reorderLinks(alice.id, [embed.id, aliceLink])).toBe(true);
+    expect(await profiles.reorderLinks(alice.id, [social.id])).toBe(true);
+    expect(await profiles.reorderLinks(alice.id, [social.id, aliceLink, embed.id])).toBe(false);
+    expect(await profiles.reorderLinks(bob.id, [social.id])).toBe(false);
+    await profiles.deleteLink(alice.id, social.id);
+    await profiles.deleteLink(alice.id, embed.id);
+  });
 });

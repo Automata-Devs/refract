@@ -5,12 +5,13 @@ import { requireUser } from "@/server/session";
 import type { EditorBlock } from "./blocks-editor";
 import { Editor } from "./editor";
 import { PublishToggle } from "./publish-toggle";
+import { ShareButton } from "./share-button";
 
 export default async function DashboardPage() {
   const user = await requireUser();
   const profile = (await getOwnProfile(user.id))!;
   const blocks: EditorBlock[] = profile.blocks
-    .filter((b) => b.type === "link" || b.type === "header")
+    .filter((b) => b.type !== "text")
     .map((b) => ({
       id: b.id,
       type: b.type as EditorBlock["type"],
@@ -30,7 +31,10 @@ export default async function DashboardPage() {
             Edit your page and see it change live. Saved changes go out instantly once published.
           </p>
         </div>
-        <PublishToggle published={profile.published} slug={profile.slug} />
+        <div className="flex flex-wrap items-center gap-3">
+          <ShareButton slug={profile.slug} />
+          <PublishToggle published={profile.published} slug={profile.slug} />
+        </div>
       </div>
       <Editor
         slug={profile.slug}

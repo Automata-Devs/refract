@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Logo } from "@/components/logo";
 import { ProfileView } from "@/components/profile/profile-view";
+import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { site } from "@/config/site";
 import { themeVars } from "@/lib/themes";
@@ -42,6 +43,7 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
   return (
     <div style={themeVars(theme)} className="flex flex-1 flex-col">
       <ProfileBackground theme={theme} />
+      <ViewBeacon profileId={p.id} />
       <main className="flex flex-1 flex-col items-center px-4 pt-10 pb-12 sm:pt-16">
         <ProfileView data={{ ...p, theme }} />
         <Link

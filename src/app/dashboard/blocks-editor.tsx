@@ -23,6 +23,7 @@ import {
   EyeOff,
   GripVertical,
   Heading,
+  MonitorPlay,
   Pencil,
   Plus,
   Star,
@@ -37,6 +38,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
 import { LINK_TITLE_MAX } from "@/lib/validation/profile";
 import {
+  addEmbed,
   addHeader,
   addLink,
   deleteLink,
@@ -50,7 +52,7 @@ import { Switch } from "./controls";
 
 export type EditorBlock = {
   id: string;
-  type: "link" | "header";
+  type: "link" | "header" | "embed" | "social";
   title: string;
   url: string;
   visible: boolean;
@@ -70,7 +72,7 @@ const fromLocalInput = (v: FormDataEntryValue | null) =>
 
 function AddForms() {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [headerOpen, setHeaderOpen] = useState(false);
+  const [extra, setExtra] = useState<"header" | "embed" | null>(null);
   const [pending, start] = useTransition();
 
   return (
@@ -116,25 +118,77 @@ function AddForms() {
           </Button>
         </div>
       </form>
-      {headerOpen ? (
+      {extra === "header" ? (
         <HeaderForm
           submitLabel="Add header"
-          onCancel={() => setHeaderOpen(false)}
+          onCancel={() => setExtra(null)}
           onSubmit={async (v) => {
             const res = await addHeader(v);
-            if (res.ok) setHeaderOpen(false);
+            if (res.ok) setExtra(null);
             return res;
           }}
         />
+      ) : extra === "embed" ? (
+        <EmbedForm onDone={() => setExtra(null)} />
       ) : (
-        <div>
-          <Button variant="ghost" size="sm" onClick={() => setHeaderOpen(true)}>
+        <div className="flex flex-wrap gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setExtra("header")}>
             <Heading className="size-4" aria-hidden />
             Add section header
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setExtra("embed")}>
+            <MonitorPlay className="size-4" aria-hidden />
+            Add video or music
           </Button>
         </div>
       )}
     </div>
+  );
+}
+
+function EmbedForm({ onDone }: { onDone: () => void }) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+  return (
+    <form
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-start"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const values = Object.fromEntries(new FormData(e.currentTarget));
+        start(async () => {
+          const res = await addEmbed(values);
+          if (!res.ok) return setErrors(res.fields ?? { url: res.error });
+          onDone();
+        });
+      }}
+    >
+      <Field
+        label="YouTube or Spotify link"
+        name="url"
+        inputMode="url"
+        placeholder="youtube.com/watch?v=…"
+        autoCapitalize="none"
+        spellCheck={false}
+        error={errors.url}
+        required
+        autoFocus
+      />
+      <Field
+        label="Title (optional)"
+        name="title"
+        maxLength={LINK_TITLE_MAX}
+        placeholder="New trailer"
+        error={errors.title}
+      />
+      <div className="flex gap-2 sm:pt-[1.625rem]">
+        <Button type="submit" disabled={pending} className="flex-1 sm:flex-none">
+          Add embed
+        </Button>
+        <Button variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -289,6 +343,8 @@ function SortableBlock({
     isDragging,
   } = useSortable({ id: block.id, disabled: editing });
   const isHeader = block.type === "header";
+  const isEmbed = block.type === "embed";
+  const name = block.title || (isEmbed ? "embedded media" : "item");
   return (
     <li
       ref={setNodeRef}
@@ -320,7 +376,7 @@ function SortableBlock({
         <div className="flex items-center gap-1.5">
           <IconButton
             ref={setActivatorNodeRef}
-            label={`Reorder ${block.title}`}
+            label={`Reorder ${name}`}
             className="cursor-grab touch-none active:cursor-grabbing"
             {...attributes}
             {...listeners}
@@ -333,6 +389,14 @@ function SortableBlock({
                 <Heading className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />
                 {block.title}
               </p>
+            ) : isEmbed ? (
+              <>
+                <p className="flex items-center gap-1.5 truncate font-medium">
+                  <MonitorPlay className="size-3.5 shrink-0 text-ink-400" aria-label="Embed" />
+                  <span className="truncate">{block.title || "Embedded media"}</span>
+                </p>
+                <p className="truncate font-mono text-xs text-ink-500">{block.url}</p>
+              </>
             ) : (
               <>
                 <p className="flex items-center gap-1.5 truncate font-medium">
@@ -354,20 +418,15 @@ function SortableBlock({
               </>
             )}
           </div>
-          <IconButton
-            label={block.visible ? `Hide ${block.title}` : `Show ${block.title}`}
-            onClick={onToggle}
-          >
+          <IconButton label={block.visible ? `Hide ${name}` : `Show ${name}`} onClick={onToggle}>
             {block.visible ? <Eye /> : <EyeOff />}
           </IconButton>
-          <IconButton label={`Edit ${block.title}`} onClick={() => onEdit(true)}>
-            <Pencil />
-          </IconButton>
-          <IconButton
-            label={`Delete ${block.title}`}
-            className="hover:text-danger"
-            onClick={onDelete}
-          >
+          {isEmbed ? null : (
+            <IconButton label={`Edit ${name}`} onClick={() => onEdit(true)}>
+              <Pencil />
+            </IconButton>
+          )}
+          <IconButton label={`Delete ${name}`} className="hover:text-danger" onClick={onDelete}>
             <Trash2 />
           </IconButton>
         </div>
@@ -465,7 +524,7 @@ export function BlocksEditor({
                     )
                   }
                   onDelete={() => {
-                    if (!confirm(`Delete "${block.title}"?`)) return;
+                    if (!confirm(`Delete "${block.title || "this embed"}"?`)) return;
                     run(
                       blocks.filter((b) => b.id !== block.id),
                       () => deleteLink(block.id),

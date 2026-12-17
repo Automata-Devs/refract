@@ -54,4 +54,4 @@ next-env.d.ts
 /playwright/.cache/
 /.outbox/
 /cloudflare-env.d.ts
-/.media/
+/.kv/

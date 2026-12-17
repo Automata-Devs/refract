@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq, gt, isNull, lte, max, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, max, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, profile, user } from "@/db/schema";
+import type { Embed } from "@/lib/platforms";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
 
 /*
@@ -113,6 +114,7 @@ export async function getLinkTarget(blockId: string) {
       url: block.url,
       safety: block.safety,
       profileId: block.profileId,
+      ownerId: profile.userId,
       slug: profile.slug,
     })
     .from(block)
@@ -121,7 +123,7 @@ export async function getLinkTarget(blockId: string) {
     .where(
       and(
         eq(block.id, blockId),
-        eq(block.type, "link"),
+        inArray(block.type, ["link", "social"]),
         eq(block.visible, true),
         eq(profile.published, true),
         isNull(profile.suspendedAt),
@@ -132,6 +134,17 @@ export async function getLinkTarget(blockId: string) {
     )
     .limit(1);
   return row?.url ? row : null;
+}
+
+/** Owner of a live public profile, for attributing analytics. Null if the page isn't public. */
+export async function getLiveProfileOwner(profileId: string) {
+  const [row] = await db()
+    .select({ ownerId: profile.userId, banned: user.banned })
+    .from(profile)
+    .innerJoin(user, eq(user.id, profile.userId))
+    .where(and(eq(profile.id, profileId), eq(profile.published, true), isNull(profile.suspendedAt)))
+    .limit(1);
+  return row && !row.banned ? row.ownerId : null;
 }
 
 async function ownedProfileId(userId: string) {
@@ -180,7 +193,12 @@ export async function mediaKeysOf(userId: string) {
 
 async function insertBlock(
   userId: string,
-  values: { type: "link" | "header"; title: string; url?: string },
+  values: {
+    type: "link" | "header" | "social" | "embed";
+    title: string;
+    url?: string;
+    data?: Record<string, unknown>;
+  },
   maxBlocks: number,
 ) {
   const profileId = await ownedProfileId(userId);
@@ -203,6 +221,20 @@ export const addLink = (userId: string, data: { title: string; url: string }, ma
 
 export const addHeader = (userId: string, data: { title: string }, maxBlocks: number) =>
   insertBlock(userId, { type: "header", ...data }, maxBlocks);
+
+export const addSocial = (userId: string, data: { url: string }, maxBlocks: number) =>
+  insertBlock(userId, { type: "social", title: "", url: data.url }, maxBlocks);
+
+export const addEmbed = (
+  userId: string,
+  data: { title: string; url: string; embed: Embed },
+  maxBlocks: number,
+) =>
+  insertBlock(
+    userId,
+    { type: "embed", title: data.title, url: data.url, data: data.embed },
+    maxBlocks,
+  );
 
 const ownsBlock = (userId: string, blockId: string) =>
   and(
@@ -252,19 +284,23 @@ export async function deleteLink(userId: string, blockId: string) {
   await db().delete(block).where(ownsBlock(userId, blockId));
 }
 
-/** Rewrites positions in one atomic batch. `orderedIds` must be exactly the owner's block ids. */
+/**
+ * Rewrites positions in one atomic batch. Social icons and page content are ordered separately,
+ * so `orderedIds` must be exactly the owner's blocks of one of those groups.
+ */
 export async function reorderLinks(userId: string, orderedIds: string[]) {
   const profileId = await ownedProfileId(userId);
-  if (!profileId) return false;
+  if (!profileId || orderedIds.length === 0) return false;
   const current = await db()
-    .select({ id: block.id })
+    .select({ id: block.id, type: block.type })
     .from(block)
     .where(eq(block.profileId, profileId));
-  const owned = new Set(current.map((b) => b.id));
+  const isSocial = current.find((b) => b.id === orderedIds[0])?.type === "social";
+  const group = new Set(current.filter((b) => (b.type === "social") === isSocial).map((b) => b.id));
   if (
-    orderedIds.length !== owned.size ||
+    orderedIds.length !== group.size ||
     new Set(orderedIds).size !== orderedIds.length ||
-    !orderedIds.every((id) => owned.has(id))
+    !orderedIds.every((id) => group.has(id))
   ) {
     return false;
   }

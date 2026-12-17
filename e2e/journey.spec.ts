@@ -31,7 +31,9 @@ async function addLink(page: Page, title: string, url: string) {
 test("register → verify → build page → publish → visit → click → delete", async ({
   page,
   request,
+  browser,
 }, info) => {
+  test.setTimeout(120_000); // one long journey through most of the product
   const username = `e2e_${info.project.name.slice(0, 3)}_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
   const password = "correct horse battery staple";
@@ -122,6 +124,71 @@ test("register → verify → build page → publish → visit → click → del
   expect((await request.get(`/${username}`)).status()).toBe(404);
   await page.getByRole("button", { name: `Publish refract.to/${username}` }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
+
+  // Social icon and a click-to-load embed.
+  await page.getByLabel("Profile link").fill("github.com/refract-e2e");
+  await page.getByRole("button", { name: "Add icon" }).click();
+  await expect(page.getByRole("list", { name: "Your social icons" })).toContainText("GitHub");
+  await page.getByRole("button", { name: "Add video or music" }).click();
+  await page.getByLabel("YouTube or Spotify link").fill("https://example.com/not-a-video");
+  await page.getByRole("button", { name: "Add embed" }).click();
+  await expect(page.getByText(/Paste a YouTube video/)).toBeVisible();
+  await page.getByLabel("YouTube or Spotify link").fill("https://youtu.be/dQw4w9WgXcQ");
+  await page.getByLabel("Title (optional)").fill("Trailer");
+  await page.getByRole("button", { name: "Add embed" }).click();
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("Trailer");
+
+  // Share dialog renders a QR code.
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(
+    page.getByRole("img", { name: new RegExp(`QR code linking to .*/${username}$`) }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // An anonymous visitor views the page and clicks a link; the owner sees it in analytics.
+  const visitor = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  });
+  const vp = await visitor.newPage();
+  await vp.goto(`/${username}?s=qr`);
+  await expect(vp.getByRole("link", { name: "GitHub" })).toBeVisible();
+  const play = vp.getByRole("button", { name: /Trailer/ });
+  await expect(play).toContainText("Loads YouTube");
+  expect(await vp.locator("iframe").count()).toBe(0); // nothing third-party before consent
+  await play.click();
+  await expect(vp.locator("iframe")).toHaveAttribute(
+    "src",
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/,
+  );
+  const firstLink = await vp
+    .getByRole("list", { name: "Links" })
+    .getByRole("link")
+    .first()
+    .getAttribute("href");
+  expect((await visitor.request.get(firstLink!, { maxRedirects: 0 })).status()).toBe(302);
+  await visitor.close();
+
+  // The owner's own visit isn't counted.
+  await page.goto(`/${username}`);
+  await page.goto("/dashboard/analytics");
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByRole("group", { name: "Views", exact: true })).toContainText("1", {
+      timeout: 500,
+    });
+    await expect(page.getByRole("group", { name: "Link clicks", exact: true })).toContainText("1", {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Referrers" })).toContainText("QR code");
+  await expect(page.getByRole("region", { name: "Top links" })).toContainText("Second link");
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/dashboard");
 
   // The dashboard must fit a phone screen.
   await page.setViewportSize({ width: 360, height: 780 });

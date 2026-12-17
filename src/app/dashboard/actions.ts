@@ -5,11 +5,13 @@ import { z } from "zod";
 import { limit, type Plan } from "@/config/plans";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
 import {
+  embedInputSchema,
   headerInputSchema,
   idSchema,
   linkInputSchema,
   linkSettingsSchema,
   profileDetailsSchema,
+  socialInputSchema,
 } from "@/lib/validation/profile";
 import { themeSchema } from "@/lib/validation/theme";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
@@ -58,6 +60,22 @@ export async function addHeader(input: unknown): Promise<ActionResult> {
   const parsed = headerInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const result = await profiles.addHeader(user.id, parsed.data, limit(plan, "blocks"));
+  return result.ok ? done(slug) : { ok: false, error: result.error };
+}
+
+export async function addSocial(input: unknown): Promise<ActionResult> {
+  const { user, slug, plan } = await owner();
+  const parsed = socialInputSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const result = await profiles.addSocial(user.id, parsed.data, limit(plan, "blocks"));
+  return result.ok ? done(slug) : { ok: false, error: result.error };
+}
+
+export async function addEmbed(input: unknown): Promise<ActionResult> {
+  const { user, slug, plan } = await owner();
+  const parsed = embedInputSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const result = await profiles.addEmbed(user.id, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
