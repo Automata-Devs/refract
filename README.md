@@ -7,14 +7,14 @@ artists, creators and gamers: one expressive, fast and private page for everythi
 
 ## Stack
 
-| Layer    | Choice                                               |
-| -------- | ---------------------------------------------------- |
-| App      | Next.js 16 (App Router), React 19, strict TypeScript |
-| Styling  | Tailwind CSS v4 with a custom glass design system    |
-| Database | Neon Postgres (EU, Frankfurt) via Drizzle ORM        |
-| Auth     | Better Auth: email/password, Discord, Google         |
-| Hosting  | Cloudflare Workers via OpenNext, R2 for media (EU)   |
-| Testing  | Vitest (unit/integration), Playwright (end-to-end)   |
+| Layer    | Choice                                                          |
+| -------- | --------------------------------------------------------------- |
+| App      | Next.js 16 (App Router), React 19, strict TypeScript            |
+| Styling  | Tailwind CSS v4 with a custom glass design system               |
+| Database | Neon Postgres (EU, Frankfurt) via Drizzle ORM                   |
+| Auth     | Better Auth: email/password, Discord, Google                    |
+| Hosting  | Cloudflare Workers via OpenNext (Workers Builds deploys `main`) |
+| Testing  | Vitest (unit/integration), Playwright (end-to-end)              |
 
 See [docs/architecture.md](docs/architecture.md) for structure and key decisions.
 

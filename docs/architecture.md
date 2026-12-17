@@ -17,16 +17,18 @@ scripts/          tooling helpers
 
 ## Key decisions
 
-| Decision                           | Why                                                                                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Cloudflare Workers + OpenNext**  | Free tier allows commercial use, global edge, built-in rate limiting, Turnstile and R2 in one place.                                                                           |
-| **Cache Components off**           | The Cloudflare adapter doesn't fully support them yet (opennextjs-cloudflare#1318). Classic caching until it lands.                                                            |
-| **Neon over the HTTP driver**      | Stateless per request, which suits Workers. Multi-statement atomic writes use `db.batch()`.                                                                                    |
-| **Better Auth, self-hosted**       | No per-user pricing or vendor lock-in; sessions live in our database and can be revoked.                                                                                       |
-| **`profile` separate from `user`** | Paid plans can own several pages later without a schema rewrite.                                                                                                               |
-| **Plans as entitlements**          | Features call `can(plan, "customDomain")`, never `plan === "pro"`, so billing can be added without touching features.                                                          |
-| **Cookieless analytics**           | Visitor hash = hash(IP + UA + daily salt). No raw IPs are stored, visitors can't be tracked across days, and public pages need no consent banner (pending legal confirmation). |
-| **Moderation built in**            | `report` implements DSA notice-and-action, `profile.suspendedAt` hides pages without deleting data, and `audit_log` records security events.                                   |
+| Decision                                | Why                                                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Cloudflare Workers + OpenNext**       | Free tier allows commercial use, global edge, built-in rate limiting, Turnstile and R2 in one place.                                                                           |
+| **Cache Components off**                | The Cloudflare adapter doesn't fully support them yet (opennextjs-cloudflare#1318). Classic caching until it lands.                                                            |
+| **Static-assets page cache, no R2 yet** | Keeps hosting on the free plan with no card. Prerendered pages are served from Workers assets; R2 comes with media uploads.                                                    |
+| **Least-privilege DB role**             | Production connects as `refract_app` (read/write data only, no DDL). Migrations run separately with the owner role.                                                            |
+| **Neon over the HTTP driver**           | Stateless per request, which suits Workers. Multi-statement atomic writes use `db.batch()`.                                                                                    |
+| **Better Auth, self-hosted**            | No per-user pricing or vendor lock-in; sessions live in our database and can be revoked.                                                                                       |
+| **`profile` separate from `user`**      | Paid plans can own several pages later without a schema rewrite.                                                                                                               |
+| **Plans as entitlements**               | Features call `can(plan, "customDomain")`, never `plan === "pro"`, so billing can be added without touching features.                                                          |
+| **Cookieless analytics**                | Visitor hash = hash(IP + UA + daily salt). No raw IPs are stored, visitors can't be tracked across days, and public pages need no consent banner (pending legal confirmation). |
+| **Moderation built in**                 | `report` implements DSA notice-and-action, `profile.suspendedAt` hides pages without deleting data, and `audit_log` records security events.                                   |
 
 ## Security baseline
 

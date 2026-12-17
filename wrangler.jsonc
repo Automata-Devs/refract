@@ -5,17 +5,10 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "refract" }],
-  "r2_buckets": [
-    {
-      "binding": "NEXT_INC_CACHE_R2_BUCKET",
-      "bucket_name": "refract-opennext-cache",
-      "jurisdiction": "eu",
-    },
-    { "binding": "MEDIA_BUCKET", "bucket_name": "refract-media", "jurisdiction": "eu" },
-  ],
-  "images": { "binding": "IMAGES" },
+  "workers_dev": true,
+  "preview_urls": false,
   "observability": { "enabled": true },
-  // Non-secret config only. Secrets go in `.dev.vars` locally and `wrangler secret put` in production.
-  "vars": { "NEXT_PUBLIC_APP_URL": "http://localhost:3000" },
+  // Non-secret production config. Local values go in `.dev.vars`; secrets via `wrangler secret put`.
+  // R2 (media uploads) is added in the phase that needs it.
+  "vars": { "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev" },
 }
