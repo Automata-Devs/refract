@@ -1,10 +1,10 @@
 /**
  * Facts the legal pages depend on. Change them here, never in the page text.
- * `contactEmail` stays null until a public mailbox exists; the pages then point to /contact.
+ * Set `contactEmail` to null to point the pages at the /contact form only.
  */
 export const legal = {
   operator: "Automata Devs",
-  contactEmail: null as string | null,
+  contactEmail: "automatadevs@gmail.com" as string | null,
   governingLaw: "the Netherlands",
   supervisoryAuthority: {
     name: "Autoriteit Persoonsgegevens",

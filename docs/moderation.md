@@ -47,5 +47,5 @@ The privacy policy states these same periods, so keep the two in step.
 
 `/terms`, `/privacy` and `/cookies` read the operator, contact address, governing law and supervisory authority from `src/config/legal.ts`.
 
-- While `contactEmail` is `null`, the pages point to the contact form.
+- The pages show `contactEmail` next to the contact form; set it to `null` to show only the form.
 - When the text changes, update `lastUpdated`. The terms promise 30 days' notice for material changes.
