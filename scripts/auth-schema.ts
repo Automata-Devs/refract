@@ -5,12 +5,12 @@
  */
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, username } from "better-auth/plugins";
+import { admin, twoFactor, username } from "better-auth/plugins";
 
 export const auth = betterAuth({
   database: drizzleAdapter({} as never, { provider: "pg" }),
   emailAndPassword: { enabled: true },
   user: { additionalFields: { plan: { type: "string", defaultValue: "free", input: false } } },
   rateLimit: { enabled: true, storage: "database" },
-  plugins: [username(), admin()],
+  plugins: [username(), admin(), twoFactor()],
 });

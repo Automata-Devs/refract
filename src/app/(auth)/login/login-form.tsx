@@ -43,6 +43,10 @@ export function LoginForm({ next }: { next: string }) {
       setPending(false);
       return;
     }
+    if (res.data && "twoFactorRedirect" in res.data && res.data.twoFactorRedirect) {
+      router.push(`/two-factor?next=${encodeURIComponent(next)}`);
+      return;
+    }
     router.push(next);
     router.refresh();
   }

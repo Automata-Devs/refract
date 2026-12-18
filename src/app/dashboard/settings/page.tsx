@@ -5,6 +5,7 @@ import { hasPassword } from "@/server/account";
 import { requireUser } from "@/server/session";
 import { PageHeader } from "../page-header";
 import { ChangePasswordForm, DeleteAccount, SignOutOthers } from "./forms";
+import { TwoFactorSettings } from "./two-factor";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -17,10 +18,18 @@ function Section({
   description?: string;
   children: React.ReactNode;
 }) {
+  const id = `settings-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <Glass as="section" className="grid gap-4 p-4 sm:p-5 md:grid-cols-[14rem_1fr]">
+    <Glass
+      as="section"
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="grid scroll-mt-20 gap-4 p-4 sm:p-5 md:grid-cols-[14rem_1fr]"
+    >
       <div>
-        <h2 className="font-medium">{title}</h2>
+        <h2 id={`${id}-title`} className="font-medium">
+          {title}
+        </h2>
         {description ? <p className="mt-1 text-sm text-ink-400">{description}</p> : null}
       </div>
       <div>{children}</div>
@@ -55,6 +64,19 @@ export default async function SettingsPage() {
           <ChangePasswordForm />
         </Section>
       ) : null}
+      <Section
+        title="Two-step login"
+        description="A code from an authenticator app, on top of your password."
+      >
+        {withPassword ? (
+          <TwoFactorSettings enabled={!!user.twoFactorEnabled} />
+        ) : (
+          <p className="text-sm text-ink-300">
+            You sign in with Google or Discord, so turn on two-step verification there. It then
+            protects your Refract account too.
+          </p>
+        )}
+      </Section>
       <Section title="Sessions" description="Lost a device or used a shared computer?">
         <SignOutOthers />
       </Section>

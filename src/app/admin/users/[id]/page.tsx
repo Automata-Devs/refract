@@ -85,7 +85,8 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               <Row label="Sign-in">
                 {d.accounts
                   .map((a) => (a.provider === "credential" ? "Password" : a.provider))
-                  .join(", ") || "–"}
+                  .join(", ") || "–"}{" "}
+                {u.twoFactorEnabled ? <Pill tone="good">Two-step on</Pill> : null}
               </Row>
               <Row label="Sessions">
                 {d.sessions?.count ?? 0} active · last seen {ago(d.sessions?.lastActive)}

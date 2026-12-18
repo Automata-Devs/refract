@@ -211,7 +211,9 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   // Clean up through the UI, like a real user.
   await page.goto("/dashboard/settings");
   await page.getByLabel(`Type ${username} to confirm`).fill(username);
-  await page.getByLabel("Password", { exact: true }).fill("correct horse battery staple");
+  await page
+    .getByRole("textbox", { name: "Password", exact: true })
+    .fill("correct horse battery staple");
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page).toHaveURL(/\/login\?notice=deleted/);
 });

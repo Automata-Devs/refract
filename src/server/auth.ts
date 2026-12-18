@@ -2,7 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { admin, username } from "better-auth/plugins";
+import { admin, twoFactor, username } from "better-auth/plugins";
 import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/username";
 import { db } from "@/db";
 import { env } from "@/lib/env";
@@ -100,6 +100,8 @@ function createAuth() {
         "/sign-up/*": { window: 60, max: 3 },
         "/request-password-reset": { window: 300, max: 3 },
         "/send-verification-email": { window: 300, max: 3 },
+        // Six-digit codes: few tries per minute, on top of the plugin's own lockout.
+        "/two-factor/*": { window: 60, max: 5 },
       },
     },
     advanced: {
@@ -115,6 +117,11 @@ function createAuth() {
           usernameSchema.safeParse(value).success && !(await isExtraPageSlug(value)),
       }),
       admin(),
+      // Authenticator-app codes for password sign-ins; Google and Discord use their own.
+      twoFactor({
+        issuer: "Refract",
+        backupCodeOptions: { amount: 10, length: 10 },
+      }),
       nextCookies(),
     ],
   });

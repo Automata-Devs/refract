@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { cspViolations, latestEmailLink } from "./helpers";
+import { cspViolations, expectAccessible, latestEmailLink, totp } from "./helpers";
 
 // Needs a database (local .env.local points at the Neon dev branch). Skipped in CI without one.
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
@@ -443,7 +443,7 @@ test("register → verify → build page → publish → visit → click → del
 
   await page.goto("/dashboard/settings");
   await page.getByLabel(`Type ${username} to confirm`).fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("textbox", { name: "Password", exact: true }).fill(password);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page).toHaveURL(/\/login\?notice=deleted/);
   expect((await request.get(`/${username}`)).status()).toBe(404);
@@ -451,7 +451,8 @@ test("register → verify → build page → publish → visit → click → del
   expect((await request.get(avatarSrc)).status()).toBe(404); // media is deleted with the account
 });
 
-test("password reset flow", async ({ page }, info) => {
+test("password reset and two-step login", async ({ page }, info) => {
+  test.setTimeout(90_000);
   const username = `e2e_rs_${info.project.name.slice(0, 3)}_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
   await page.goto("/signup");
@@ -479,5 +480,52 @@ test("password reset flow", async ({ page }, info) => {
   await page.getByLabel("Email or username").fill(email);
   await page.getByLabel("Password").fill("second password 456");
   await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // Two-step login: turn it on with the password and a first code, keep the backup codes.
+  await page.goto("/dashboard/settings");
+  const section = page.getByRole("region", { name: "Two-step login" });
+  await section.getByRole("button", { name: "Turn on" }).click();
+  await section.getByLabel("Your password").fill("second password 456");
+  await section.getByRole("button", { name: "Continue" }).click();
+  await expect(section.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await expectAccessible(page, "two-step setup");
+  const key = (await section.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/).textContent())!;
+  await section.getByLabel("6-digit code").fill("000000");
+  await section.getByRole("button", { name: "Turn on" }).click();
+  await expect(section.getByRole("alert")).toContainText("doesn't match");
+  await section.getByLabel("6-digit code").fill(totp(key));
+  await section.getByRole("button", { name: "Turn on" }).click();
+  const codes = await section.getByRole("list", { name: "Backup codes" }).getByRole("listitem");
+  await expect(codes).toHaveCount(10);
+  const backup = (await codes.first().textContent())!;
+  await section.getByRole("button", { name: "I saved them" }).click();
+  await expect(section).toContainText("On.");
+
+  // A password alone no longer signs in; the app code does.
+  const logIn = async () => {
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto("/login");
+    await page.getByLabel("Email or username").fill(username);
+    await page.getByLabel("Password").fill("second password 456");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/two-factor/);
+  };
+  await logIn();
+  await expectAccessible(page, "two-step sign-in");
+  expect((await page.request.get("/dashboard", { maxRedirects: 0 })).status()).toBe(307);
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "doesn't match" })).toBeVisible();
+  await page.getByLabel("6-digit code").fill(totp(key));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // A backup code works once.
+  await logIn();
+  await page.getByRole("button", { name: "Use a backup code instead" }).click();
+  await page.getByLabel("Backup code").fill(backup);
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
