@@ -55,3 +55,6 @@ next-env.d.ts
 /.outbox/
 /cloudflare-env.d.ts
 /.kv/
+
+# Local review screenshots
+/shots/
