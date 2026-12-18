@@ -24,14 +24,10 @@ export async function ModerationNotices({ userId }: { userId: string }) {
           <p className="mt-1 whitespace-pre-line">{n.decision}</p>
           <p className="mt-2 text-xs opacity-80">
             Decided {n.handledAt ? date.format(n.handledAt) : ""} · Reference{" "}
-            <span className="font-mono">{n.id.slice(0, 8).toUpperCase()}</span> · You can{" "}
-            <Link
-              href={`/contact?reason=other&ref=${n.id.slice(0, 8).toUpperCase()}`}
-              className="underline underline-offset-2"
-            >
-              appeal this decision
+            <span className="font-mono">{n.id.slice(0, 8).toUpperCase()}</span> ·{" "}
+            <Link href="/moderation" className="underline underline-offset-2">
+              Details and appeal
             </Link>
-            .
           </p>
         </Alert>
       ))}

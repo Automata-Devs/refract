@@ -1,4 +1,5 @@
 import "server-only";
+import { bannedNow, notBanned } from "./bans";
 import { limitReached, publicLinkData, readLinkAccess } from "@/lib/validation/link-access";
 import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -200,6 +201,7 @@ export async function getPublicProfile(slug: string) {
       .select({
         profile,
         banned: user.banned,
+        banExpires: user.banExpires,
         role: user.role,
         joinedAt: user.createdAt,
         username: user.username,
@@ -233,7 +235,7 @@ export async function getPublicProfile(slug: string) {
       )
       .orderBy(asc(block.position)),
   ]);
-  if (!row || row.banned) return null;
+  if (!row || bannedNow(row)) return null;
   const p = row.profile;
   const extras = readExtras(p.details);
   // Never expose owner ids or moderation state on public pages.
@@ -291,7 +293,7 @@ export async function getLinkTarget(blockId: string) {
         eq(block.visible, true),
         eq(profile.published, true),
         isNull(profile.suspendedAt),
-        or(isNull(user.banned), eq(user.banned, false)),
+        notBanned(),
         or(isNull(block.startsAt), lte(block.startsAt, now)),
         or(isNull(block.endsAt), gt(block.endsAt, now)),
       ),
@@ -303,12 +305,12 @@ export async function getLinkTarget(blockId: string) {
 /** Owner of a live public profile, for attributing analytics. Null if the page isn't public. */
 export async function getLiveProfileOwner(profileId: string) {
   const [row] = await db()
-    .select({ ownerId: profile.userId, banned: user.banned })
+    .select({ ownerId: profile.userId, banned: user.banned, banExpires: user.banExpires })
     .from(profile)
     .innerJoin(user, eq(user.id, profile.userId))
     .where(and(eq(profile.id, profileId), eq(profile.published, true), isNull(profile.suspendedAt)))
     .limit(1);
-  return row && !row.banned ? row.ownerId : null;
+  return row && !bannedNow(row) ? row.ownerId : null;
 }
 
 export async function updateProfileDetails(
@@ -359,7 +361,7 @@ export async function getPresenceSettings(profileId: string) {
         eq(profile.id, profileId),
         eq(profile.published, true),
         isNull(profile.suspendedAt),
-        or(isNull(user.banned), eq(user.banned, false)),
+        notBanned(),
       ),
     )
     .limit(1);
@@ -619,7 +621,7 @@ export async function getPublicProfileId(slug: string) {
         sql`lower(${profile.slug}) = ${slug.toLowerCase()}`,
         eq(profile.published, true),
         isNull(profile.suspendedAt),
-        or(isNull(user.banned), eq(user.banned, false)),
+        notBanned(),
       ),
     )
     .limit(1);

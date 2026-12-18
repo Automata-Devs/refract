@@ -50,6 +50,13 @@
       "when": 1797627016892,
       "tag": "0006_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797631383639,
+      "tag": "0007_automod",
+      "breakpoints": true
     }
   ]
 }

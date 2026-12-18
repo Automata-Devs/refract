@@ -1,14 +1,19 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, gte, or, sql } from "drizzle-orm";
+import { bannedNow } from "./bans";
+import { and, asc, count, desc, eq, gt, gte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { chatSettings, conversation, message, profile, report, user, userBlock } from "@/db/schema";
 import type { ChatEvent, ChatMessage, ChatSettings } from "@/lib/validation/chat";
 import type { ReportReason } from "@/lib/validation/report";
+import type { Hit } from "@/lib/automod/text";
+import * as automod from "./automod";
 import { publish } from "./realtime";
 
 /** New chat requests a person can send per day, and messages per minute. */
 export const REQUESTS_PER_DAY = 20;
 export const MESSAGES_PER_MINUTE = 30;
+/** The same text in this many chats within 10 minutes is mass messaging. */
+export const SPAM_COPIES = 4;
 export const PAGE = 50;
 
 export class ChatError extends Error {}
@@ -100,7 +105,7 @@ async function people(ids: string[]): Promise<Map<string, ChatPerson>> {
     slug: string | null;
   }>(sql`
     select u.id, u.username, p.display_name, p.avatar_key,
-      case when p.published and p.suspended_at is null and not coalesce(u.banned, false)
+      case when p.published and p.suspended_at is null and (not coalesce(u.banned, false) or (u.ban_expires is not null and u.ban_expires < now()))
         then p.slug end as slug
     from "user" u
     left join lateral (
@@ -134,11 +139,11 @@ export async function findRecipient(
   | { ok: false; reason: "missing" | "self" | "closed" | "blocked" }
 > {
   const [u] = await db()
-    .select({ id: user.id, banned: user.banned })
+    .select({ id: user.id, banned: user.banned, banExpires: user.banExpires })
     .from(user)
     .where(sql`lower(${user.username}) = ${username.toLowerCase()}`)
     .limit(1);
-  if (!u || u.banned) return { ok: false, reason: "missing" };
+  if (!u || bannedNow(u)) return { ok: false, reason: "missing" };
   if (u.id === me) return { ok: false, reason: "self" };
   if (await blockedEitherWay(me, u.id)) return { ok: false, reason: "blocked" };
   const [a, b] = pair(me, u.id);
@@ -188,6 +193,14 @@ export async function sendMessage(
   if (lastMinute >= MESSAGES_PER_MINUTE)
     throw new ChatError("You're sending messages very fast. Wait a moment and try again.");
 
+  // Auto-mod: clear rule breaks never reach the other person.
+  const [sender] = await db().select({ role: user.role }).from(user).where(eq(user.id, me));
+  const screened = await automod.check({ message: input.body }, { role: sender?.role });
+  if (screened.block) {
+    await automod.recordBlock(me, screened.block, "message");
+    throw new ChatError(screened.block.message);
+  }
+
   let c: Convo | undefined;
   if (input.conversationId) {
     c = await loadConversation(me, input.conversationId);
@@ -201,10 +214,10 @@ export async function sendMessage(
       .where(and(eq(conversation.userA, a), eq(conversation.userB, b)));
     if (!c) {
       const [target] = await db()
-        .select({ banned: user.banned })
+        .select({ banned: user.banned, banExpires: user.banExpires })
         .from(user)
         .where(eq(user.id, other));
-      if (!target || target.banned) throw new ChatError("That account doesn't exist.");
+      if (!target || bannedNow(target)) throw new ChatError("That account doesn't exist.");
       if ((await getChatSettings(other)).allow === "nobody")
         throw new ChatError("This person isn't accepting messages.");
       const [{ n: today }] = await db()
@@ -235,8 +248,11 @@ export async function sendMessage(
   if (!c) throw new ChatError("That chat doesn't exist.");
   const other = otherOf(c, me);
   if (await blockedEitherWay(me, other)) throw new ChatError("You can't message this person.");
-  const [them] = await db().select({ banned: user.banned }).from(user).where(eq(user.id, other));
-  if (!them || them.banned) throw new ChatError("That account doesn't exist.");
+  const [them] = await db()
+    .select({ banned: user.banned, banExpires: user.banExpires })
+    .from(user)
+    .where(eq(user.id, other));
+  if (!them || bannedNow(them)) throw new ChatError("That account doesn't exist.");
 
   if (c.status !== "accepted") {
     if (c.requestedBy === me) {
@@ -252,10 +268,48 @@ export async function sendMessage(
     }
   }
 
+  // The same message pasted into many chats at once is spam.
+  const norm = input.body.trim().toLowerCase().replace(/\s+/g, " ");
+  if (norm.length >= 8) {
+    const [{ n: copies }] = await db()
+      .select({ n: sql<number>`count(distinct ${message.conversationId})::int` })
+      .from(message)
+      .where(
+        and(
+          eq(message.senderId, me),
+          ne(message.conversationId, c.id),
+          gte(message.createdAt, sql`now() - interval '10 minutes'`),
+          sql`lower(regexp_replace(trim(${message.body}), '\\s+', ' ', 'g')) = ${norm}`,
+        ),
+      );
+    if (copies >= SPAM_COPIES - 1) {
+      const hit: Hit = {
+        id: "chat.mass_message",
+        rule: "spam",
+        severity: "block",
+        message:
+          "You've sent this same message to a lot of people. Slow down: mass messaging isn't allowed.",
+        match: norm.slice(0, 200),
+      };
+      await automod.recordBlock(me, hit, "message");
+      await automod.recordFlags({ userId: me }, [
+        {
+          ...hit,
+          severity: "flag",
+          message: `Sent the same message to ${copies + 1}+ chats in 10 minutes.`,
+        },
+      ]);
+      throw new ChatError(hit.message);
+    }
+  }
+
   const [row] = await db()
     .insert(message)
     .values({ conversationId: c.id, senderId: me, body: input.body })
     .returning();
+  if (screened.flags.length)
+    await automod.recordFlags({ userId: me, messageId: row.id }, screened.flags);
+  automod.later(() => automod.aiText({ userId: me, messageId: row.id }, input.body));
   const mine = side(c, me);
   await db()
     .update(conversation)
@@ -419,7 +473,10 @@ export async function getThread(
         ),
       ),
     people([other]),
-    db().select({ banned: user.banned }).from(user).where(eq(user.id, other)),
+    db()
+      .select({ banned: user.banned, banExpires: user.banExpires })
+      .from(user)
+      .where(eq(user.id, other)),
   ]);
   const blockedByMe = blocks.some((b) => b.blocker === me);
   const pending = c.status !== "accepted" && c.requestedBy === me;
@@ -431,7 +488,7 @@ export async function getThread(
     pending,
     incoming: c.status !== "accepted" && c.requestedBy !== me,
     blockedByMe,
-    canSend: blocks.length === 0 && !them?.banned && !(pending && sentAny),
+    canSend: blocks.length === 0 && !(them && bannedNow(them)) && !(pending && sentAny),
     theirRead: readOf(c, who === "A" ? "B" : "A"),
     messages: rows
       .slice(0, PAGE)

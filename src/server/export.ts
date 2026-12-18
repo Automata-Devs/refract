@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { withoutSecrets } from "@/lib/validation/link-access";
 import {
   account,
+  appeal,
   application,
   auditLog,
   block,
@@ -12,6 +13,7 @@ import {
   conversation,
   event,
   message,
+  modAction,
   profile,
   report,
   savedTheme,
@@ -128,6 +130,35 @@ export async function exportUserData(userId: string) {
     .where(eq(application.userId, userId))
     .orderBy(asc(application.createdAt));
 
+  const actions = await db()
+    .select({
+      id: modAction.id,
+      kind: modAction.kind,
+      rule: modAction.rule,
+      reason: modAction.reason,
+      evidence: modAction.evidence,
+      endsAt: modAction.endsAt,
+      source: modAction.source,
+      acknowledgedAt: modAction.acknowledgedAt,
+      reversedAt: modAction.reversedAt,
+      createdAt: modAction.createdAt,
+    })
+    .from(modAction)
+    .where(eq(modAction.userId, userId))
+    .orderBy(asc(modAction.createdAt));
+  const appeals = await db()
+    .select({
+      actionId: appeal.actionId,
+      body: appeal.body,
+      status: appeal.status,
+      decision: appeal.decision,
+      decidedAt: appeal.decidedAt,
+      createdAt: appeal.createdAt,
+    })
+    .from(appeal)
+    .where(eq(appeal.userId, userId))
+    .orderBy(asc(appeal.createdAt));
+
   return {
     exportedAt: new Date().toISOString(),
     user: u ?? null,
@@ -149,6 +180,8 @@ export async function exportUserData(userId: string) {
     savedThemes: themes,
     analyticsDaily: analytics,
     moderationDecisions: decisions,
+    accountActions: actions,
+    appeals,
     securityLog: activity,
     applications: applications.map((a) => ({
       ...a,

@@ -1,8 +1,10 @@
+import { bannedNow } from "@/server/bans";
 import { NextResponse } from "next/server";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
 import { gifSize, MEDIA_KINDS, type MediaKind, sniff, stripId3 } from "@/lib/media";
 import { audit, recentActions } from "@/server/audit";
 import { newMediaKey, putMedia } from "@/server/media";
+import { screenImage } from "@/server/automod";
 import { getSession } from "@/server/session";
 
 const UPLOADS_PER_DAY = 25;
@@ -21,7 +23,7 @@ export async function POST(req: Request) {
   if (origin && origin !== new URL(req.url).origin) return fail("Forbidden", 403);
   const session = await getSession();
   if (!session) return fail("Sign in first", 401);
-  if (session.user.banned) return fail("Forbidden", 403);
+  if (bannedNow(session.user)) return fail("Forbidden", 403);
   const userId = session.user.id;
 
   const form = await req.formData().catch(() => null);
@@ -58,6 +60,13 @@ export async function POST(req: Request) {
   if (format === "mp3") bytes = new Uint8Array(stripId3(bytes));
 
   const key = newMediaKey(kind as MediaKind, format);
+  // Images are checked by AI before they're stored. Video and audio aren't checked automatically;
+  // people can still report them.
+  if (format === "jpg" || format === "webp" || format === "gif") {
+    const mime = format === "jpg" ? "image/jpeg" : `image/${format}`;
+    const refused = await screenImage(session.user, bytes, mime, { mediaKey: key });
+    if (refused) return fail(refused, 422);
+  }
   await putMedia(key, bytes);
   await audit(userId, "media.upload", { type: "media", id: key }, { bytes: bytes.length });
   return NextResponse.json({ key });

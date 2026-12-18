@@ -3,9 +3,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { alias } from "drizzle-orm/pg-core";
-import { auditLog, block, message, profile, report, session, user } from "@/db/schema";
+import { auditLog, block, message, profile, report, user } from "@/db/schema";
 import { visitorHash } from "@/lib/analytics";
 import type { ModerationAction, ReportReason } from "@/lib/validation/report";
+import type { AccountAction } from "@/lib/moderation";
+import type { ModEvidence } from "@/db/schema";
+import { issueAction } from "./enforcement";
 import { dailySalt } from "./analytics";
 import { kv } from "./kv";
 
@@ -19,6 +22,8 @@ const REPORTS_PER_DAY = 5;
 
 /** The account behind a reported message, which may have no page at all. */
 const sender = alias(user, "sender");
+/** The account an auto-mod report or upload report is about. */
+const subjectUser = alias(user, "subject_user");
 
 /** Per-IP daily cap on reports, counted in KV under a salted hash (no raw IP is stored). */
 export async function reportAllowed(ip: string) {
@@ -68,11 +73,20 @@ export async function createReport(input: {
   return row.id;
 }
 
-/** `contactOnly`: just the messages sent through the contact form (what support staff see). */
+export type QueueView = "open" | "escalated" | "mine" | "auto" | "handled";
+
+/**
+ * The report queue. `contactOnly`: just the contact form (what support staff see). Open reports
+ * are sorted by priority, then oldest first; handled ones newest first.
+ */
 export async function listReports(
-  status: "open" | "handled",
-  opts: { contactOnly?: boolean } = {},
+  view: QueueView,
+  opts: { contactOnly?: boolean; me?: string } = {},
 ) {
+  const subject = alias(user, "subject");
+  const claimer = alias(user, "claimer");
+  const handler = alias(user, "handler");
+  const open = view !== "handled";
   return db()
     .select({
       id: report.id,
@@ -83,6 +97,7 @@ export async function listReports(
       decision: report.decision,
       createdAt: report.createdAt,
       handledAt: report.handledAt,
+      handledBy: handler.username,
       profileId: report.profileId,
       slug: profile.slug,
       suspended: isNotNull(profile.suspendedAt),
@@ -93,10 +108,22 @@ export async function listReports(
       blockUrl: block.url,
       blockSafety: block.safety,
       messageId: report.messageId,
+      messageRemoved: isNotNull(message.deletedAt),
       evidence: report.evidence,
       senderId: message.senderId,
       senderUsername: sender.username,
       senderBanned: sender.banned,
+      source: report.source,
+      autoRule: report.autoRule,
+      priority: report.priority,
+      subjectUserId: report.subjectUserId,
+      subjectUsername: subject.username,
+      mediaKey: report.mediaKey,
+      claimedBy: report.claimedBy,
+      claimedByName: claimer.username,
+      claimedAt: report.claimedAt,
+      escalated: report.escalated,
+      notes: report.notes,
     })
     .from(report)
     .leftJoin(profile, eq(profile.id, report.profileId))
@@ -104,33 +131,90 @@ export async function listReports(
     .leftJoin(block, eq(block.id, report.blockId))
     .leftJoin(message, eq(message.id, report.messageId))
     .leftJoin(sender, eq(sender.id, message.senderId))
+    .leftJoin(subject, eq(subject.id, report.subjectUserId))
+    .leftJoin(claimer, eq(claimer.id, report.claimedBy))
+    .leftJoin(handler, eq(handler.id, report.handledBy))
     .where(
       and(
-        status === "open"
-          ? eq(report.status, "open")
-          : inArray(report.status, ["actioned", "dismissed"]),
-        opts.contactOnly ? and(isNull(report.profileId), isNull(report.messageId)) : undefined,
+        open ? eq(report.status, "open") : inArray(report.status, ["actioned", "dismissed"]),
+        opts.contactOnly
+          ? and(
+              isNull(report.profileId),
+              isNull(report.messageId),
+              isNull(report.subjectUserId),
+              eq(report.source, "user"),
+            )
+          : undefined,
+        view === "escalated" ? eq(report.escalated, true) : undefined,
+        view === "mine" && opts.me ? eq(report.claimedBy, opts.me) : undefined,
+        view === "auto" ? eq(report.source, "auto") : undefined,
       ),
     )
-    .orderBy(status === "open" ? report.createdAt : desc(report.handledAt))
+    .orderBy(...(open ? [desc(report.priority), report.createdAt] : [desc(report.handledAt)]))
     .limit(100);
+}
+
+/** Counts for the queue tabs. */
+export async function queueCounts(opts: { contactOnly?: boolean; me?: string } = {}) {
+  const [row] = await db()
+    .select({
+      open: sql<number>`count(*)::int`,
+      escalated: sql<number>`count(*) filter (where ${report.escalated})::int`,
+      mine: sql<number>`count(*) filter (where ${report.claimedBy} = ${opts.me ?? ""})::int`,
+      auto: sql<number>`count(*) filter (where ${report.source} = 'auto')::int`,
+      urgent: sql<number>`count(*) filter (where ${report.priority} >= 2)::int`,
+    })
+    .from(report)
+    .where(
+      and(
+        eq(report.status, "open"),
+        opts.contactOnly
+          ? and(
+              isNull(report.profileId),
+              isNull(report.messageId),
+              isNull(report.subjectUserId),
+              eq(report.source, "user"),
+            )
+          : undefined,
+      ),
+    );
+  return row!;
 }
 
 export type DecideResult = { ok: true } | { ok: false; error: string };
 
-/** Applies an admin's decision. The caller must already have checked that `adminId` is an admin. */
+/**
+ * Applies a decision: what happens to the content (`action`) and to the account (`account`).
+ * Anything but a dismissal is recorded as an account action the person sees, so they always learn
+ * what was decided and can appeal it. The caller must already have checked the actor's role.
+ */
 export async function decide(
   adminId: string,
-  input: { reportId: string; action: ModerationAction; decision: string },
+  input: {
+    reportId: string;
+    action: ModerationAction;
+    decision: string;
+    account?: AccountAction;
+    rule?: ReportReason;
+  },
   opts: { supportOnly?: boolean } = {},
 ): Promise<DecideResult> {
+  const account = input.account ?? "none";
   const [r] = await db()
     .select({
       id: report.id,
       status: report.status,
+      reason: report.reason,
       profileId: report.profileId,
+      slug: profile.slug,
       blockId: report.blockId,
+      blockTitle: block.title,
+      blockUrl: block.url,
       messageId: report.messageId,
+      evidence: report.evidence,
+      source: report.source,
+      subjectUserId: report.subjectUserId,
+      subjectRole: subjectUser.role,
       pageOwnerId: profile.userId,
       pageOwnerRole: user.role,
       senderId: message.senderId,
@@ -139,44 +223,52 @@ export async function decide(
     .from(report)
     .leftJoin(profile, eq(profile.id, report.profileId))
     .leftJoin(user, eq(user.id, profile.userId))
+    .leftJoin(block, eq(block.id, report.blockId))
     .leftJoin(message, eq(message.id, report.messageId))
     .leftJoin(sender, eq(sender.id, message.senderId))
+    .leftJoin(subjectUser, eq(subjectUser.id, report.subjectUserId))
     .where(eq(report.id, input.reportId))
     .limit(1);
   if (!r) return { ok: false, error: "Report not found" };
   if (r.status !== "open") return { ok: false, error: "This report was already handled" };
-  if (opts.supportOnly && (r.profileId || r.messageId || input.action !== "dismiss"))
+  const isContact = !r.profileId && !r.messageId && !r.subjectUserId && r.source === "user";
+  if (opts.supportOnly && (!isContact || input.action !== "dismiss" || account !== "none"))
     return { ok: false, error: "Support can only close contact messages." };
+  if (input.action === "dismiss" && account !== "none")
+    return {
+      ok: false,
+      error: "Dismissing means nothing broke the rules, so there's no account action.",
+    };
+  if (input.action === "keep" && account === "none")
+    return { ok: false, error: "Choose an account action, or dismiss the report." };
   // A reported chat message is about its sender's account, whether or not they have a page.
-  const ownerId = r.senderId ?? r.pageOwnerId;
-  const ownerRole = r.senderId ? r.senderRole : r.pageOwnerRole;
-  if (input.action !== "dismiss" && !r.profileId && !r.senderId) {
-    return { ok: false, error: "This message isn't about a page, so it can only be dismissed" };
-  }
-  if ((input.action === "suspend_page" || input.action === "disable_link") && !r.profileId) {
+  const ownerId = r.senderId ?? r.pageOwnerId ?? r.subjectUserId;
+  const ownerRole = r.senderId ? r.senderRole : r.pageOwnerId ? r.pageOwnerRole : r.subjectRole;
+  const acting = input.action !== "dismiss" || account !== "none";
+  if (acting && !ownerId)
+    return { ok: false, error: "This message isn't about anyone, so it can only be dismissed" };
+  if ((input.action === "suspend_page" || input.action === "disable_link") && !r.profileId)
     return { ok: false, error: "This report isn't about a page" };
-  }
-  if (input.action !== "dismiss" && ownerId === adminId) {
-    return { ok: false, error: "This is your own page. Another member of staff has to decide." };
-  }
-  if (input.action !== "dismiss" && ownerRole === "owner") {
-    return { ok: false, error: "This is the owner's page. It can only be dismissed here." };
-  }
-  if (input.action === "disable_link" && !r.blockId) {
+  if (input.action === "remove_message" && !r.messageId)
+    return { ok: false, error: "This report isn't about a message" };
+  if (acting && ownerId === adminId)
+    return { ok: false, error: "This is about you. Another member of staff has to decide." };
+  if (acting && ownerRole === "owner")
+    return { ok: false, error: "This is about the owner. It can only be dismissed here." };
+  if (input.action === "disable_link" && !r.blockId)
     return { ok: false, error: "This report doesn't name a link" };
-  }
 
   const now = new Date();
   const ops: BatchItem<"pg">[] = [
     db()
       .update(report)
       .set({
-        status: input.action === "dismiss" ? "dismissed" : "actioned",
+        status: acting ? "actioned" : "dismissed",
         decision: input.decision,
         handledBy: adminId,
         handledAt: now,
       })
-      .where(eq(report.id, r.id)),
+      .where(and(eq(report.id, r.id), eq(report.status, "open"))),
     db()
       .insert(auditLog)
       .values({
@@ -184,31 +276,95 @@ export async function decide(
         action: `moderation.${input.action}`,
         targetType: "report",
         targetId: r.id,
-        metadata: { profileId: r.profileId, blockId: r.blockId, messageId: r.messageId },
+        metadata: { profileId: r.profileId, blockId: r.blockId, messageId: r.messageId, account },
       }),
   ];
-  if (input.action === "disable_link") {
+  if (input.action === "disable_link")
     ops.push(
       db()
         .update(block)
         .set({ safety: "flagged", safetyCheckedAt: now })
         .where(eq(block.id, r.blockId!)),
     );
-  }
-  if ((input.action === "suspend_page" || input.action === "ban_account") && r.profileId) {
-    ops.push(db().update(profile).set({ suspendedAt: now }).where(eq(profile.id, r.profileId)));
-  }
-  if (input.action === "ban_account" && ownerId) {
+  if (input.action === "suspend_page")
+    ops.push(db().update(profile).set({ suspendedAt: now }).where(eq(profile.id, r.profileId!)));
+  // The text is wiped like an unsend; the copy in the report stays as evidence.
+  if (input.action === "remove_message")
     ops.push(
-      db()
-        .update(user)
-        .set({ banned: true, banReason: input.decision })
-        .where(eq(user.id, ownerId)),
-      db().delete(session).where(eq(session.userId, ownerId)),
+      db().update(message).set({ body: "", deletedAt: now }).where(eq(message.id, r.messageId!)),
     );
-  }
   await db().batch(ops as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+
+  if (acting && ownerId) {
+    const evidence: ModEvidence[] = [];
+    if (r.messageId && r.evidence) evidence.push({ label: "Your message", text: r.evidence });
+    else if (r.evidence) evidence.push({ label: "What was found", text: r.evidence });
+    if (r.blockId)
+      evidence.push({
+        label: "Link",
+        text: r.blockTitle ?? undefined,
+        url: r.blockUrl ?? undefined,
+      });
+    if (r.slug) evidence.push({ label: "Page", text: `/${r.slug}` });
+    await issueAction({
+      userId: ownerId,
+      action: account === "none" ? "note" : account,
+      rule: input.rule ?? r.reason,
+      reason: input.decision,
+      evidence,
+      content: {
+        profileId: r.profileId ?? undefined,
+        blockId: r.blockId ?? undefined,
+        messageId: r.messageId ?? undefined,
+        pageSuspended: input.action === "suspend_page" || undefined,
+        linkDisabled: input.action === "disable_link" || undefined,
+      },
+      source: "staff",
+      createdBy: adminId,
+      reportId: r.id,
+    });
+  }
   return { ok: true };
+}
+
+/** Takes a report so others see someone is on it. Taking it from someone else is allowed. */
+export async function claim(staffId: string, reportId: string, take: boolean) {
+  await db()
+    .update(report)
+    .set(
+      take ? { claimedBy: staffId, claimedAt: new Date() } : { claimedBy: null, claimedAt: null },
+    )
+    .where(and(eq(report.id, reportId), eq(report.status, "open")));
+}
+
+/** Sends a report up to admins (or back down), with a note saying why. */
+export async function escalate(staffId: string, reportId: string, up: boolean, note: string) {
+  await addNote(staffId, reportId, `${up ? "Escalated to admins" : "De-escalated"}: ${note}`);
+  await db()
+    .update(report)
+    .set({ escalated: up, priority: up ? sql`greatest(${report.priority}, 1)` : report.priority })
+    .where(eq(report.id, reportId));
+}
+
+/** An internal note on a report, signed with the author's username. */
+export async function addNote(staffId: string, reportId: string, body: string) {
+  const [u] = await db().select({ username: user.username }).from(user).where(eq(user.id, staffId));
+  const entry = { by: u?.username ?? "staff", at: new Date().toISOString(), body };
+  await db()
+    .update(report)
+    .set({ notes: sql`${report.notes} || ${JSON.stringify([entry])}::jsonb` })
+    .where(eq(report.id, reportId));
+}
+
+/**
+ * Run before deleting an account. A report can point at the person twice (their page, and them as
+ * the subject or claimer); Postgres then trips over its own two "set null" cascades. Clearing the
+ * user columns first leaves only the page one. Reports themselves are kept (DSA record keeping).
+ */
+export async function releaseReports(userId: string) {
+  await db().update(report).set({ subjectUserId: null }).where(eq(report.subjectUserId, userId));
+  await db().update(report).set({ claimedBy: null }).where(eq(report.claimedBy, userId));
+  await db().update(report).set({ handledBy: null }).where(eq(report.handledBy, userId));
 }
 
 /** Undoes a page suspension (after an appeal, for example). Recorded in the audit log. */

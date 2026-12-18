@@ -160,6 +160,9 @@ export const reportReason = pgEnum("report_reason", [
   "copyright",
   "harassment",
   "spam",
+  "sexual",
+  "violence",
+  "child_safety",
   "other",
 ]);
 export const reportStatus = pgEnum("report_status", ["open", "actioned", "dismissed"]);
@@ -183,9 +186,108 @@ export const report = pgTable(
       onDelete: "set null",
     }),
     evidence: text().notNull().default(""),
+    /** `auto`: filed by auto-moderation (see server/automod.ts), with the rule that fired. */
+    source: text().$type<"user" | "auto">().notNull().default("user"),
+    autoRule: text().notNull().default(""),
+    /** The account it's about, when that isn't clear from the page or message (an upload, a name). */
+    subjectUserId: text().references(() => user.id, { onDelete: "set null" }),
+    mediaKey: text(),
+    /** 0 normal, 1 high, 2 urgent (child safety, credible threats). The queue is sorted by it. */
+    priority: integer().notNull().default(0),
+    /** A member of staff working on it, so two people don't handle the same report. */
+    claimedBy: text().references(() => user.id, { onDelete: "set null" }),
+    claimedAt: timestamp({ withTimezone: true }),
+    /** Sent up to admins by a moderator or support. */
+    escalated: boolean().notNull().default(false),
+    /** Internal notes between staff. Never shown to the reporter or the owner. */
+    notes: jsonb().$type<{ by: string; at: string; body: string }[]>().notNull().default([]),
     ...timestamps,
   },
-  (t) => [index("report_status_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("report_status_idx").on(t.status, t.createdAt),
+    index("report_subject_idx").on(t.subjectUserId),
+  ],
+);
+
+export type ModActionKind = "note" | "warning" | "ban";
+export type ModEvidence = { label: string; text?: string; url?: string };
+/** What a decision hid, so overturning it can put things back. */
+export type ModContent = {
+  profileId?: string;
+  blockId?: string;
+  messageId?: number;
+  mediaKey?: string;
+  pageSuspended?: boolean;
+  linkDisabled?: boolean;
+};
+
+/**
+ * A moderation action on an account: a `note` (content removed, no strike), a `warning`, or a
+ * `ban` until `endsAt` (null: permanent). The owner sees each one with its reasons and evidence,
+ * acknowledges it, and may appeal it once. Staff review every decision, auto-mod's first.
+ */
+export const modAction = pgTable(
+  "mod_action",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text().$type<ModActionKind>().notNull(),
+    rule: reportReason().notNull(),
+    /** The statement of reasons the owner sees. */
+    reason: text().notNull(),
+    evidence: jsonb().$type<ModEvidence[]>().notNull().default([]),
+    content: jsonb().$type<ModContent>().notNull().default({}),
+    endsAt: timestamp({ withTimezone: true }),
+    source: text().$type<"auto" | "staff">().notNull(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    reportId: text().references(() => report.id, { onDelete: "set null" }),
+    /** The owner clicked "I understand" (warnings and finished bans). */
+    acknowledgedAt: timestamp({ withTimezone: true }),
+    reviewStatus: text()
+      .$type<"unreviewed" | "confirmed" | "overturned">()
+      .notNull()
+      .default("unreviewed"),
+    reviewedBy: text().references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewNote: text().notNull().default(""),
+    /** Undone by a review or an appeal: no longer counts as a strike. */
+    reversedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("mod_action_user_idx").on(t.userId, t.createdAt),
+    index("mod_action_review_idx").on(t.reviewStatus, t.createdAt),
+  ],
+);
+
+/** One appeal per action, decided by someone other than whoever took the action. */
+export const appeal = pgTable(
+  "appeal",
+  {
+    id: id(),
+    actionId: text()
+      .notNull()
+      .references(() => modAction.id, { onDelete: "cascade" }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    body: text().notNull(),
+    status: text()
+      .$type<"pending" | "upheld" | "reduced" | "overturned">()
+      .notNull()
+      .default("pending"),
+    /** Shown to the person who appealed. */
+    decision: text().notNull().default(""),
+    decidedBy: text().references(() => user.id, { onDelete: "set null" }),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("appeal_action_idx").on(t.actionId),
+    index("appeal_status_idx").on(t.status, t.createdAt),
+  ],
 );
 
 /** Security-relevant actions. Never store secrets, tokens or raw IPs here. */

@@ -1,3 +1,4 @@
+import { checkText } from "@/lib/automod/text";
 import { z } from "zod";
 
 export const USERNAME_MIN = 3;
@@ -58,6 +59,10 @@ const RESERVED = new Set([
   "feedback",
   "invite",
   "waitlist",
+  "moderation",
+  "rules",
+  "appeal",
+  "appeals",
   "discord",
   // impersonation
   "refract",
@@ -111,4 +116,11 @@ export const usernameSchema = z
   .regex(/^[a-z0-9]/, "Start with a letter or number")
   .regex(/[a-z0-9]$/, "End with a letter or number")
   .refine((v) => !/[._]{2}/.test(v), "Don't use two separators in a row")
-  .refine((v) => !isReservedUsername(v), "This username is not available");
+  .refine((v) => !isReservedUsername(v), "This username is not available")
+  .refine(
+    (v) =>
+      !checkText(v.replace(/[._]/g, " "), { field: "username" }).some(
+        (h) => h.severity === "block",
+      ),
+    "This username isn't allowed. See our community rules.",
+  );

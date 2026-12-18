@@ -20,5 +20,8 @@
   // classes run on the Workers Free plan; the hub stores nothing itself.
   "durable_objects": { "bindings": [{ "name": "CHAT_HUB", "class_name": "ChatHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatHub"] }],
+  // Workers AI for auto-moderation (Llama Guard for text, a vision model for uploads). Billed per
+  // use beyond the free daily allowance; nothing is kept by Cloudflare.
+  "ai": { "binding": "AI" },
   "vars": { "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev" },
 }

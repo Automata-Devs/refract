@@ -193,7 +193,12 @@ describe.skipIf(!hasDb)("direct messages", async () => {
       moderation.decide(bob, { reportId: id, action: "suspend_page", decision: "x" }),
     ).resolves.toMatchObject({ ok: false });
     await expect(
-      moderation.decide(bob, { reportId: id, action: "ban_account", decision: "Spam in DMs" }),
+      moderation.decide(bob, {
+        reportId: id,
+        action: "remove_message",
+        account: "ban_perm",
+        decision: "Spam in DMs",
+      }),
     ).resolves.toEqual({ ok: true });
     const [u] = await db().select({ banned: user.banned }).from(user).where(eq(user.id, cara));
     expect(u!.banned).toBe(true);

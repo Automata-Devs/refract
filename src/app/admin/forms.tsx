@@ -7,10 +7,32 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
-import { MODERATION_ACTIONS, type ModerationAction } from "@/lib/validation/report";
+import {
+  MODERATION_ACTIONS,
+  REPORT_REASONS,
+  type ModerationAction,
+  type ReportReason,
+} from "@/lib/validation/report";
+import {
+  ACCOUNT_ACTION_KEYS,
+  ACCOUNT_ACTIONS,
+  suggestedAction,
+  type AccountAction,
+} from "@/lib/moderation";
 import { BadgeArt } from "@/components/profile/badges";
 import { BADGES, GRANTED_BADGE_IDS, type GrantedBadge } from "@/lib/validation/details";
-import { decideApplication, decideReport, restoreReportedPage, setProfileBadges } from "./actions";
+import {
+  addReportNote,
+  banUser,
+  claimReport,
+  decideAppeal,
+  decideApplication,
+  decideReport,
+  escalateReport,
+  restoreReportedPage,
+  reviewDecision,
+  setProfileBadges,
+} from "./actions";
 import { cn } from "@/lib/cn";
 
 function useSubmit(action: (input: unknown) => Promise<ActionResult>) {
@@ -35,11 +57,22 @@ function useSubmit(action: (input: unknown) => Promise<ActionResult>) {
 export function DecisionForm({
   reportId,
   allowed,
+  rule,
+  suggested,
+  canPermaban,
 }: {
   reportId: string;
   allowed: ModerationAction[];
+  /** The rule the report was filed under; staff can change it. */
+  rule: ReportReason;
+  /** What the strike ladder suggests for this person, or null if there is no account to act on. */
+  suggested: { action: AccountAction; strikes: number } | null;
+  canPermaban: boolean;
 }) {
   const { pending, error, submit } = useSubmit(decideReport);
+  const [action, setAction] = useState<ModerationAction>("dismiss");
+  const id = useId();
+  const accountOk = suggested !== null && action !== "dismiss";
   return (
     <form
       className="grid gap-3"
@@ -48,29 +81,81 @@ export function DecisionForm({
         const form = new FormData(e.currentTarget);
         void submit({
           reportId,
-          action: form.get("action"),
+          action,
+          account: accountOk ? form.get("account") : "none",
+          rule: accountOk ? form.get("rule") : undefined,
           decision: form.get("decision"),
         });
       }}
     >
       <fieldset className="grid gap-1.5 text-sm">
-        <legend className="mb-1 font-medium text-ink-200">Action</legend>
+        <legend className="mb-1 font-medium text-ink-200">Content</legend>
         {allowed.map((a) => (
           <label key={a} className="flex items-center gap-2 text-ink-200">
             <input
               type="radio"
               name="action"
               value={a}
-              defaultChecked={a === "dismiss"}
+              checked={action === a}
+              onChange={() => setAction(a)}
               className="accent-(--accent)"
             />
             {MODERATION_ACTIONS[a]}
           </label>
         ))}
       </fieldset>
+      {accountOk ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${id}-rule`}>
+            Rule broken
+            <select
+              id={`${id}-rule`}
+              name="rule"
+              defaultValue={rule}
+              className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+            >
+              {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+                <option key={r} value={r}>
+                  {REPORT_REASONS[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${id}-account`}>
+            Account action
+            <select
+              id={`${id}-account`}
+              name="account"
+              defaultValue={
+                suggested.action === "ban_perm" && !canPermaban ? "ban_30d" : suggested.action
+              }
+              aria-describedby={`${id}-ladder`}
+              className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+            >
+              {ACCOUNT_ACTION_KEYS.filter((k) => action !== "keep" || k !== "none").map((k) => (
+                <option key={k} value={k} disabled={k === "ban_perm" && !canPermaban}>
+                  {ACCOUNT_ACTIONS[k].label}
+                  {k === suggested.action ? " (suggested)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id={`${id}-ladder`} className="text-xs text-ink-400 sm:col-span-2">
+            {suggested.strikes === 0
+              ? "No strikes in the last year."
+              : `${suggested.strikes} ${suggested.strikes === 1 ? "strike" : "strikes"} in the last year.`}{" "}
+            The ladder suggests: {ACCOUNT_ACTIONS[suggested.action].label.toLowerCase()}.
+            {!canPermaban ? " Permanent bans need an admin: escalate instead." : ""}
+          </p>
+        </div>
+      ) : null}
       <TextareaField
         label="Statement of reasons"
-        hint="The page owner sees this. Name the rule or law and the facts."
+        hint={
+          action === "dismiss"
+            ? "Why nothing broke the rules. Reporters with an email address get a reply."
+            : "The person sees this on their notice. Name the rule and what you saw."
+        }
         name="decision"
         rows={3}
         maxLength={4000}
@@ -79,6 +164,295 @@ export function DecisionForm({
       {error ? <Alert>{error}</Alert> : null}
       <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
         {pending ? "Saving…" : "Record decision"}
+      </Button>
+    </form>
+  );
+}
+
+export function ClaimButton({ reportId, mine }: { reportId: string; mine: boolean }) {
+  const { pending, error, submit } = useSubmit(claimReport);
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="glass"
+        disabled={pending}
+        onClick={() => void submit({ reportId, take: !mine })}
+      >
+        {mine ? "Release" : "Claim"}
+      </Button>
+      {error ? <Alert>{error}</Alert> : null}
+    </>
+  );
+}
+
+export function NoteForm({ reportId }: { reportId: string }) {
+  const { pending, error, submit } = useSubmit(addReportNote);
+  const ref = useRef<HTMLFormElement>(null);
+  return (
+    <form
+      ref={ref}
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const ok = await submit({ reportId, body: new FormData(e.currentTarget).get("body") });
+        if (ok) ref.current?.reset();
+      }}
+    >
+      <Field
+        label="Internal note"
+        hint="Only staff see notes."
+        name="body"
+        required
+        minLength={2}
+        maxLength={2000}
+        className="min-w-56 flex-1"
+      />
+      <Button type="submit" size="sm" variant="glass" disabled={pending}>
+        Add note
+      </Button>
+      {error ? <Alert className="basis-full">{error}</Alert> : null}
+    </form>
+  );
+}
+
+export function EscalateForm({ reportId, escalated }: { reportId: string; escalated: boolean }) {
+  const { pending, error, submit } = useSubmit(escalateReport);
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit({ reportId, up: !escalated, note: new FormData(e.currentTarget).get("note") });
+      }}
+    >
+      <Field
+        label={escalated ? "Why it no longer needs an admin" : "Why it needs an admin"}
+        name="note"
+        required
+        minLength={5}
+        maxLength={1000}
+        className="min-w-56 flex-1"
+      />
+      <Button type="submit" size="sm" variant="glass" disabled={pending}>
+        {escalated ? "De-escalate" : "Escalate"}
+      </Button>
+      {error ? <Alert className="basis-full">{error}</Alert> : null}
+    </form>
+  );
+}
+
+export function AppealDecisionForm({
+  id,
+  options,
+  canChangePermanent,
+  permanent,
+}: {
+  id: string;
+  /** Lighter actions the original can be reduced to. */
+  options: AccountAction[];
+  canChangePermanent: boolean;
+  permanent: boolean;
+}) {
+  const { pending, error, submit } = useSubmit(decideAppeal);
+  const [outcome, setOutcome] = useState<"upheld" | "reduced" | "overturned">("upheld");
+  const locked = permanent && !canChangePermanent;
+  const uid = useId();
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        void submit({
+          id,
+          outcome,
+          reduceTo: outcome === "reduced" ? form.get("reduceTo") : undefined,
+          decision: form.get("decision"),
+        });
+      }}
+    >
+      <fieldset className="grid gap-1.5 text-sm">
+        <legend className="mb-1 font-medium text-ink-200">Outcome</legend>
+        {(
+          [
+            ["upheld", "Uphold: the decision stands"],
+            ["reduced", "Reduce it to something lighter"],
+            ["overturned", "Overturn: it was a mistake, remove the strike"],
+          ] as const
+        ).map(([v, label]) => (
+          <label key={v} className="flex items-center gap-2 text-ink-200">
+            <input
+              type="radio"
+              name="outcome"
+              value={v}
+              checked={outcome === v}
+              onChange={() => setOutcome(v)}
+              disabled={(v !== "upheld" && locked) || (v === "reduced" && options.length === 0)}
+              className="accent-(--accent)"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {locked ? (
+        <p className="text-xs text-ink-400">Only an admin can lift or reduce a permanent ban.</p>
+      ) : null}
+      {outcome === "reduced" ? (
+        <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${uid}-to`}>
+          Reduce to
+          <select
+            id={`${uid}-to`}
+            name="reduceTo"
+            className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+          >
+            {options.map((k) => (
+              <option key={k} value={k}>
+                {ACCOUNT_ACTIONS[k].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <TextareaField
+        label="Reply to the person"
+        hint="They get this by email and on their account status page. At least 20 characters."
+        name="decision"
+        rows={3}
+        minLength={20}
+        maxLength={4000}
+        required
+      />
+      {error ? <Alert>{error}</Alert> : null}
+      <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
+        {pending ? "Saving…" : "Decide appeal"}
+      </Button>
+    </form>
+  );
+}
+
+export function ReviewForm({ id, locked }: { id: string; locked: boolean }) {
+  const { pending, error, submit } = useSubmit(reviewDecision);
+  const ref = useRef<HTMLFormElement>(null);
+  const send = (verdict: "confirmed" | "overturned") => {
+    const note = new FormData(ref.current!).get("note");
+    void submit({ id, verdict, note });
+  };
+  return (
+    <form ref={ref} className="grid gap-2" onSubmit={(e) => e.preventDefault()}>
+      <Field
+        label="Review note"
+        hint="Optional when confirming. To overturn, say why in at least 20 characters: they'll read it."
+        name="note"
+        maxLength={2000}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" disabled={pending} onClick={() => send("confirmed")}>
+          Confirm
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="glass"
+          disabled={pending || locked}
+          onClick={() => send("overturned")}
+        >
+          Overturn and reverse
+        </Button>
+      </div>
+      {locked ? (
+        <p className="text-xs text-ink-400">Only an admin can overturn a permanent ban.</p>
+      ) : null}
+      {error ? <Alert>{error}</Alert> : null}
+    </form>
+  );
+}
+
+/** Staff acting on an account directly, outside a report. The ladder's suggestion is preselected. */
+export function AccountActionForm({
+  userId,
+  strikes,
+  canPermaban,
+}: {
+  userId: string;
+  strikes: number;
+  canPermaban: boolean;
+}) {
+  const { pending, error, submit } = useSubmit(banUser);
+  const [rule, setRule] = useState<ReportReason>("harassment");
+  const suggested = suggestedAction(rule, strikes);
+  const [action, setAction] = useState<AccountAction | null>(null);
+  const chosen = action ?? (suggested === "ban_perm" && !canPermaban ? "ban_30d" : suggested);
+  const uid = useId();
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit({
+          userId,
+          rule,
+          action: chosen,
+          reason: new FormData(e.currentTarget).get("reason"),
+        });
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${uid}-rule`}>
+          Rule broken
+          <select
+            id={`${uid}-rule`}
+            value={rule}
+            onChange={(e) => setRule(e.target.value as ReportReason)}
+            className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+          >
+            {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+              <option key={r} value={r}>
+                {REPORT_REASONS[r]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${uid}-action`}>
+          Action
+          <select
+            id={`${uid}-action`}
+            value={chosen}
+            onChange={(e) => setAction(e.target.value as AccountAction)}
+            className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+          >
+            {ACCOUNT_ACTION_KEYS.filter((k) => k !== "none" && k !== "note").map((k) => (
+              <option key={k} value={k} disabled={k === "ban_perm" && !canPermaban}>
+                {ACCOUNT_ACTIONS[k].label}
+                {k === suggested ? " (suggested)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="text-xs text-ink-400">
+        {strikes} {strikes === 1 ? "strike" : "strikes"} in the last year. Bans hide their pages and
+        show them a notice when they sign in; they can appeal.
+      </p>
+      <TextareaField
+        label="Statement of reasons"
+        hint="They see this on their notice. Name the rule and what you saw. At least 20 characters."
+        name="reason"
+        rows={3}
+        minLength={20}
+        maxLength={4000}
+        required
+      />
+      {error ? <Alert>{error}</Alert> : null}
+      <Button
+        type="submit"
+        size="sm"
+        variant={ACCOUNT_ACTIONS[chosen].kind === "ban" ? "danger" : undefined}
+        disabled={pending}
+        className="justify-self-start"
+      >
+        {pending ? "Saving…" : ACCOUNT_ACTIONS[chosen].label}
       </Button>
     </form>
   );

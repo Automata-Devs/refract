@@ -133,7 +133,7 @@ describe.skipIf(!hasDb)("moderation", async () => {
     expect(await profiles.getPublicProfile(owner.username)).not.toBeNull();
   });
 
-  it("bans an account and signs it out everywhere", async () => {
+  it("bans an account: page gone, reason recorded, sessions kept for the notice", async () => {
     await db()
       .insert(session)
       .values({
@@ -146,7 +146,8 @@ describe.skipIf(!hasDb)("moderation", async () => {
     const id = await file();
     await moderation.decide(admin.id, {
       reportId: id,
-      action: "ban_account",
+      action: "suspend_page",
+      account: "ban_perm",
       decision: "Account used only to distribute malware.",
     });
     const [u] = await db().select().from(user).where(eq(user.id, owner.id));
@@ -154,7 +155,7 @@ describe.skipIf(!hasDb)("moderation", async () => {
       banned: true,
       banReason: "Account used only to distribute malware.",
     });
-    expect(await db().select().from(session).where(eq(session.userId, owner.id))).toEqual([]);
+    expect(await db().select().from(session).where(eq(session.userId, owner.id))).toHaveLength(1);
     expect(await profiles.getPublicProfile(owner.username)).toBeNull();
   });
 

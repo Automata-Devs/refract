@@ -1,3 +1,4 @@
+import { bannedNow } from "@/server/bans";
 import { NextResponse } from "next/server";
 import { APPLICATION_KINDS, type ApplicationKind } from "@/lib/validation/applications";
 import { recentActions } from "@/server/audit";
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   if (origin && origin !== new URL(req.url).origin) return fail("Forbidden", 403);
   const session = await getSession();
   if (!session) return fail("Sign in first", 401);
-  if (session.user.banned) return fail("Forbidden", 403);
+  if (bannedNow(session.user)) return fail("Forbidden", 403);
   if ((await recentActions(session.user.id, "application.submit", 86_400_000)) >= 5)
     return fail("You've sent a lot of applications today. Try again tomorrow.", 429);
 

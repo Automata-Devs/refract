@@ -259,6 +259,11 @@ const groups: Group[] = [
         keywords: ["consent", "embeds", "privacy", "tracking"],
       },
       {
+        title: "Account status",
+        find: "Account status",
+        keywords: ["warnings", "bans", "strikes", "appeal", "moderation", "suspended", "history"],
+      },
+      {
         title: "Download your data",
         find: "Your data",
         keywords: ["export", "gdpr", "backup", "json"],

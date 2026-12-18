@@ -2,8 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { admin, twoFactor, username } from "better-auth/plugins";
-import { defaultAc, userAc } from "better-auth/plugins/admin/access";
+import { twoFactor, username } from "better-auth/plugins";
 import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/username";
 import { db } from "@/db";
 import { env } from "@/lib/env";
@@ -22,8 +21,6 @@ import { authEmails } from "./auth-emails";
 import { inClosedBeta } from "@/config/early-access";
 import { consumeInvite, INVITE_COOKIE } from "./invites";
 import { APIError } from "better-auth/api";
-
-const NO_PLUGIN_POWERS = defaultAc.newRole({ user: [], session: [] });
 
 /** Resend (our own templates) wins once configured; Firebase is the interim carrier. */
 const viaFirebase = () => !env().RESEND_API_KEY && firebaseConfigured();
@@ -106,10 +103,18 @@ function createAuth() {
           await deleteApplicationFiles(user.id);
           await deleteShareImages(user.id).catch(() => undefined);
           await deleteFirebaseMirror(user.email);
+          const { releaseReports } = await import("./moderation");
+          await releaseReports(user.id);
         },
       },
+      // Roles and bans are Refract's own (server/admin.ts, server/enforcement.ts). A banned person
+      // can still sign in: they see the moderation notice with the reasons and can appeal.
       additionalFields: {
         plan: { type: "string", defaultValue: "free", input: false },
+        role: { type: "string", required: false, input: false },
+        banned: { type: "boolean", required: false, defaultValue: false, input: false },
+        banReason: { type: "string", required: false, input: false },
+        banExpires: { type: "date", required: false, input: false },
       },
     },
     rateLimit: {
@@ -135,18 +140,6 @@ function createAuth() {
         // Extra pages share the username namespace: their addresses can't be taken as usernames.
         usernameValidator: async (value) =>
           usernameSchema.safeParse(value).success && !(await isExtraPageSlug(value)),
-      }),
-      // Staff work goes through Refract's own admin console (server/admin.ts), which writes the
-      // audit log and protects the owner. The plugin's own HTTP admin endpoints get no powers, so
-      // they can't be used to get around either.
-      admin({
-        roles: {
-          user: userAc,
-          moderator: NO_PLUGIN_POWERS,
-          admin: NO_PLUGIN_POWERS,
-          owner: NO_PLUGIN_POWERS,
-        },
-        adminRoles: ["moderator", "admin", "owner"],
       }),
       // Authenticator-app codes for password sign-ins; Google and Discord use their own.
       twoFactor({

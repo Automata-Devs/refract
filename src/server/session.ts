@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { isAdmin, isModerator, isStaff } from "@/lib/roles";
 import { auth } from "./auth";
+import { bannedNow } from "./bans";
+import { pendingNotice, syncBan } from "./enforcement";
 
 /** Session for the current request, deduplicated across a single render. */
 export const getSession = cache(async () => {
@@ -16,8 +18,12 @@ export const getSession = cache(async () => {
 export async function requireUser() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.user.banned) redirect("/login?error=suspended");
-  return session.user;
+  const u = session.user;
+  // A timed ban that has run out: clear the flag (the notice still waits for "I understand").
+  if (u.banned && !bannedNow(u)) await syncBan(u.id);
+  // Bans and unread warnings come first, Roblox-style: the notice says why and offers an appeal.
+  if (bannedNow(u) || (await pendingNotice(u.id))) redirect("/moderation");
+  return u;
 }
 
 /**

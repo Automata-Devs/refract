@@ -38,6 +38,7 @@ import { importFromPage } from "@/server/link-import";
 import { IMPORT_MAX, type ImportedLink } from "@/lib/link-import";
 import * as profiles from "@/server/profiles";
 import { requireUser } from "@/server/session";
+import { screen, screenImage } from "@/server/automod";
 
 const IMPORT_READS_PER_HOUR = 20;
 
@@ -81,17 +82,21 @@ async function ownerOf(pageId: unknown) {
 }
 
 export async function saveProfileDetails(pageId: unknown, input: unknown): Promise<ActionResult> {
-  const { page, slug } = await ownerOf(pageId);
+  const { user, page, slug } = await ownerOf(pageId);
   const parsed = profileDetailsSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   await profiles.updateProfileDetails(page, parsed.data);
   return done(slug);
 }
 
 export async function saveExtras(pageId: unknown, input: unknown): Promise<ActionResult> {
-  const { page, slug } = await ownerOf(pageId);
+  const { user, page, slug } = await ownerOf(pageId);
   const parsed = profileExtrasSchema.omit({ hiddenBadges: true }).safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   await profiles.updateExtras(page, parsed.data);
   return done(slug);
 }
@@ -112,9 +117,11 @@ export async function setPublished(pageId: unknown, published: unknown): Promise
 }
 
 export async function addLink(pageId: unknown, input: unknown): Promise<ActionResult> {
-  const { page, slug, plan } = await ownerOf(pageId);
+  const { user, page, slug, plan } = await ownerOf(pageId);
   const parsed = linkInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   const result = await profiles.addLink(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
@@ -154,6 +161,8 @@ export async function importLinks(pageId: unknown, items: unknown): Promise<Acti
     }
   }
   if (!rows.length) return { ok: false, error: "None of those links can be added." };
+  const blocked = await screen(user, rows, { profileId: page.profileId }, "import");
+  if (blocked) return { ok: false, error: `One of the links can't be added. ${blocked.error}` };
   const added = await profiles.addImported(page, rows, limit(plan, "blocks"));
   if (!added) {
     return { ok: false, error: `Your plan allows up to ${limit(plan, "blocks")} blocks.` };
@@ -170,25 +179,31 @@ export async function importLinks(pageId: unknown, items: unknown): Promise<Acti
 }
 
 export async function addHeader(pageId: unknown, input: unknown): Promise<ActionResult> {
-  const { page, slug, plan } = await ownerOf(pageId);
+  const { user, page, slug, plan } = await ownerOf(pageId);
   const parsed = headerInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   const result = await profiles.addHeader(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
 export async function addSocial(pageId: unknown, input: unknown): Promise<ActionResult> {
-  const { page, slug, plan } = await ownerOf(pageId);
+  const { user, page, slug, plan } = await ownerOf(pageId);
   const parsed = socialInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   const result = await profiles.addSocial(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
 export async function addEmbed(pageId: unknown, input: unknown): Promise<ActionResult> {
-  const { page, slug, plan } = await ownerOf(pageId);
+  const { user, page, slug, plan } = await ownerOf(pageId);
   const parsed = embedInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   const result = await profiles.addEmbed(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
@@ -197,6 +212,8 @@ export async function updateHeader(id: unknown, input: unknown): Promise<ActionR
   const { user } = await owner();
   const parsed = headerInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { blockId: idSchema.parse(id) });
+  if (blocked) return blocked;
   await profiles.updateHeader(user.id, idSchema.parse(id), parsed.data);
   return doneFor(user.id);
 }
@@ -205,6 +222,8 @@ export async function updateLinkSettings(id: unknown, input: unknown): Promise<A
   const { user } = await owner();
   const parsed = linkSettingsSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { blockId: idSchema.parse(id) });
+  if (blocked) return blocked;
   await profiles.updateLinkSettings(user.id, idSchema.parse(id), parsed.data);
   return doneFor(user.id);
 }
@@ -215,6 +234,8 @@ export async function updateLinkAccess(id: unknown, input: unknown): Promise<Act
   const parsed = linkAccessSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const blockId = idSchema.parse(id);
+  const blocked = await screen(user, parsed.data, { blockId });
+  if (blocked) return blocked;
   const existing = await profiles.getOwnLinkData(user.id, blockId);
   if (!existing) return { ok: false, error: "That link no longer exists." };
   const next = await applyLinkAccess(existing, parsed.data);
@@ -231,6 +252,8 @@ export async function saveTheme(pageId: unknown, input: unknown): Promise<Action
   const parsed = themeSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "That theme isn't valid. Refresh and try again." };
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) {
     return { ok: false, error: "One of the files isn't available. Upload it again." };
   }
@@ -258,6 +281,11 @@ export async function uploadAvatar(form: FormData): Promise<ActionResult> {
   }
   const bytes = stripJpegMetadata(raw);
   const key = newAvatarKey(info.type);
+  const refused = await screenImage(user, bytes, `image/${info.type}`, {
+    profileId: page.profileId,
+    mediaKey: key,
+  });
+  if (refused) return { ok: false, error: refused };
   await putMedia(key, bytes);
   const old = await profiles.setAvatar(page, key);
   await deleteMedia(old);
@@ -275,6 +303,8 @@ export async function updateLink(id: unknown, input: unknown): Promise<ActionRes
   const { user } = await owner();
   const parsed = linkInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { blockId: idSchema.parse(id) });
+  if (blocked) return blocked;
   if (!(await profiles.updateLink(user.id, idSchema.parse(id), parsed.data))) {
     return { ok: false, error: "This link was disabled by moderation and can't be edited." };
   }
@@ -322,6 +352,8 @@ export async function addContentBlock(pageId: unknown, input: unknown): Promise<
   const { user, page, slug, plan } = await ownerOf(pageId);
   const parsed = contentBlockSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  if (blocked) return blocked;
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
   const row = await withCardData(toBlockRow(parsed.data));
   if ("error" in row) return { ok: false, error: row.error, fields: { url: row.error } };
@@ -333,6 +365,8 @@ export async function updateContentBlock(id: unknown, input: unknown): Promise<A
   const { user } = await owner();
   const parsed = contentBlockSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, { blockId: idSchema.parse(id) });
+  if (blocked) return blocked;
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
   const row = await withCardData(toBlockRow(parsed.data));
   if ("error" in row) return { ok: false, error: row.error, fields: { url: row.error } };

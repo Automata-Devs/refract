@@ -71,29 +71,43 @@ export default function TermsPage() {
 
       <h2>5. Reports and moderation</h2>
       <p>
-        Every Refract page has a <strong>Report</strong> link, and anyone can tell us about content
-        they believe is illegal or against these terms through our{" "}
-        <Link href="/contact">contact form</Link>. We review reports by hand, without automated
-        decision-making, and act in a timely, careful and objective way.
+        Our <Link href="/rules">community rules</Link> explain what&apos;s allowed in plain words.
+        Every Refract page and message has a <strong>Report</strong> button, and anyone can tell us
+        about content they believe is illegal or against these terms through our{" "}
+        <Link href="/contact">report form</Link>. Reports are reviewed by our staff team.
+      </p>
+      <p>
+        <strong>Automatic checks.</strong> When you save a page, send a message or upload an image,
+        it&apos;s checked automatically. Clear violations, such as slurs, known scam or malware
+        links and sexual images, are refused before they&apos;re posted, and we tell you why.
+        Content that might break the rules is saved and queued for a person to review. Repeated
+        attempts to post refused content can lead to an automatic warning, which a member of staff
+        then reviews. Bans are only ever decided by a person.
       </p>
       <p>If something breaks these terms or the law, we may:</p>
       <ul>
-        <li>disable a single link or block;</li>
-        <li>hide your page from the public while you fix it;</li>
-        <li>suspend or close your account, for serious or repeated violations.</li>
+        <li>remove a message, disable a link or hide your page;</li>
+        <li>give your account a warning;</li>
+        <li>ban your account for 1, 3, 7 or 30 days, or permanently.</li>
       </ul>
       <p>
-        We&apos;ll tell you what we did and why: which content, the facts, the rule or law it
-        breaks, and how to contest it. You&apos;ll see this in your dashboard. If you disagree,
-        reply through the contact form and a person will look at it again. You can also go to court.
+        Each warning or ban is a strike. Strikes from the last 12 months move you up a ladder:
+        warning, 1-day ban, 3-day ban, 7-day ban, 30-day ban, then a permanent ban. Serious
+        violations (illegal content, malware, phishing, violence) start higher up the ladder, and
+        content that endangers children ends the account at once. While banned you can sign in to
+        read the notice and appeal, but your pages are hidden and you can&apos;t use the rest of
+        Refract.
+      </p>
+      <p>
+        We&apos;ll tell you what we did and why: the content, the facts, the rule or law it breaks
+        and how to contest it. You&apos;ll see this when you next sign in and under{" "}
+        <Link href="/moderation">Account status</Link>. You can appeal each decision once, within 30
+        days. A different member of staff decides the appeal, and permanent bans are reviewed by an
+        admin. You can also go to court.
       </p>
       <p>
         We may stop handling reports from someone who keeps sending clearly unfounded ones, and
         close accounts that keep posting clearly illegal content.
-      </p>
-      <p>
-        We may check links against safety lists and disable links to sites known for phishing or
-        malware.
       </p>
 
       <h2>6. Analytics</h2>

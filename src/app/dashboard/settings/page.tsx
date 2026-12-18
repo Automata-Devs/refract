@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { CookieSettingsButton } from "@/components/cookie-consent";
 import { buttonClass } from "@/components/ui/button";
@@ -101,6 +102,14 @@ export default async function SettingsPage() {
         description="Whether embedded players may load straight away in this browser."
       >
         <CookieSettingsButton className={buttonClass({ variant: "glass", size: "sm" })} />
+      </Section>
+      <Section
+        title="Account status"
+        description="Warnings, bans and appeals, with the rule and reason for each."
+      >
+        <Link href="/moderation" className={buttonClass({ variant: "glass", size: "sm" })}>
+          View account status
+        </Link>
       </Section>
       <Section
         title="Your data"

@@ -157,6 +157,31 @@ export default function PrivacyPage() {
               is kept for 12 months after the decision
             </td>
           </tr>
+          <tr id="moderation">
+            <td>
+              Automated moderation: the text, links and images you save, send or upload are checked
+              before they&apos;re posted. We keep a record of what was refused (the rule and the
+              field, not the text) and of anything queued for a person to review
+            </td>
+            <td>
+              Keeping Refract safe: refusing slurs, scams, malware and sexual content, and finding
+              accounts that keep trying. A person decides every ban
+            </td>
+            <td>Legitimate interest; legal obligation (Digital Services Act)</td>
+            <td>Refusal records 12 months; review items as for reports</td>
+          </tr>
+          <tr>
+            <td>
+              Warnings, bans and appeals: the rule, the reasons, the evidence we saw, and what you
+              write in an appeal
+            </td>
+            <td>Telling you what we decided and why, counting strikes, and handling appeals</td>
+            <td>Legitimate interest; legal obligation (Digital Services Act)</td>
+            <td>
+              For the life of the account. Strikes stop counting after 12 months. Deleted with your
+              account
+            </td>
+          </tr>
           <tr>
             <td>Security log: actions such as avatar uploads and moderation decisions</td>
             <td>Investigating abuse and keeping a record of our decisions</td>
@@ -195,6 +220,16 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Google and Discord</strong>, only if you choose to sign in with them.
+        </li>
+        <li>
+          <strong>Google Safe Browsing</strong> receives the web addresses you add to your page or
+          send in messages, to check them against lists of phishing and malware sites. It
+          doesn&apos;t receive who added them.
+        </li>
+        <li>
+          <strong>Cloudflare Workers AI</strong> checks text and uploaded images for content that
+          breaks our <Link href="/rules">community rules</Link>. The models run on Cloudflare&apos;s
+          network and Cloudflare doesn&apos;t keep or train on what they see.
         </li>
       </ul>
       <p>

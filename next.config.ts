@@ -72,4 +72,6 @@ export default nextConfig;
 
 // Lets `next dev` read Cloudflare bindings (R2, rate limiters) from wrangler.jsonc.
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-initOpenNextCloudflareForDev();
+// Remote bindings stay off: the Workers AI binding would otherwise need Cloudflare credentials on
+// every local build and in CI. Auto-mod simply skips its AI checks locally.
+initOpenNextCloudflareForDev({ remoteBindings: false });

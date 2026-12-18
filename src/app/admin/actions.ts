@@ -7,7 +7,15 @@ import { fromZodError, type ActionResult } from "@/lib/action-result";
 import { MEDIA_KEY } from "@/lib/media";
 import { GRANTED_BADGE_IDS } from "@/lib/validation/details";
 import { idSchema } from "@/lib/validation/profile";
-import { decisionSchema } from "@/lib/validation/report";
+import {
+  decisionSchema,
+  noteSchema,
+  REPORT_REASONS,
+  type ReportReason,
+} from "@/lib/validation/report";
+import { ACCOUNT_ACTION_KEYS } from "@/lib/moderation";
+import * as appeals from "@/server/appeals";
+import * as moderation from "@/server/moderation";
 import { usernameSchema } from "@/lib/validation/username";
 import { decisionSchema as applicationDecision } from "@/lib/validation/applications";
 import * as admin from "@/server/admin";
@@ -19,7 +27,7 @@ import * as invites from "@/server/invites";
 import { env } from "@/lib/env";
 import { decide, restorePage } from "@/server/moderation";
 import { setBadges } from "@/server/profiles";
-import { isModerator } from "@/lib/roles";
+import { isAdmin, isModerator } from "@/lib/roles";
 import { requireAdmin, requireModerator, requireStaff } from "@/server/session";
 
 type Me = { id: string; role?: string | null };
@@ -64,9 +72,11 @@ const userId = z.string().min(1).max(100);
 
 export async function decideReport(input: unknown) {
   // Support staff answer contact messages: they can close those, and nothing else.
-  return run(requireStaff, decisionSchema, input, (me, data) =>
-    decide(me.id, data, { supportOnly: !isModerator(me.role) }),
-  );
+  return run(requireStaff, decisionSchema, input, async (me, data) => {
+    if (data.account === "ban_perm" && !isAdmin(me.role))
+      return { ok: false, error: "Only an admin can ban someone permanently. Escalate it." };
+    return decide(me.id, data, { supportOnly: !isModerator(me.role) });
+  });
 }
 
 export async function restoreReportedPage(input: unknown) {
@@ -89,9 +99,72 @@ export async function setProfileBadges(input: unknown) {
   });
 }
 
+const reasonKeys = Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]];
+
 export async function banUser(input: unknown) {
-  return staff(z.object({ userId, reason }), input, async (me, d) => {
-    const res = await admin.banUser(me.id, d.userId, d.reason);
+  const schema = z.object({
+    userId,
+    action: z.enum(ACCOUNT_ACTION_KEYS),
+    rule: z.enum(reasonKeys),
+    reason: z
+      .string()
+      .trim()
+      .min(20, "Write the reasons they'll see (at least 20 characters)")
+      .max(4000),
+  });
+  return staff(schema, input, async (me, d) => {
+    if (d.action === "none") return { ok: false, error: "Choose an action." };
+    if (d.action === "ban_perm" && !isAdmin(me.role))
+      return { ok: false, error: "Only an admin can ban someone permanently." };
+    const res = await admin.banUser(me.id, d.userId, d);
+    if (!res.ok) return res;
+  });
+}
+
+export async function claimReport(input: unknown) {
+  return run(requireStaff, z.object({ reportId: z.uuid(), take: z.boolean() }), input, (me, d) =>
+    moderation.claim(me.id, d.reportId, d.take),
+  );
+}
+
+export async function addReportNote(input: unknown) {
+  return run(requireStaff, noteSchema, input, (me, d) =>
+    moderation.addNote(me.id, d.reportId, d.body),
+  );
+}
+
+export async function escalateReport(input: unknown) {
+  const schema = z.object({
+    reportId: z.uuid(),
+    up: z.boolean(),
+    note: z.string().trim().min(5, "Say why in a few words").max(1000),
+  });
+  return run(requireStaff, schema, input, (me, d) =>
+    moderation.escalate(me.id, d.reportId, d.up, d.note),
+  );
+}
+
+export async function decideAppeal(input: unknown) {
+  const schema = z.object({
+    id: z.uuid(),
+    outcome: z.enum(["upheld", "reduced", "overturned"]),
+    reduceTo: z.enum(ACCOUNT_ACTION_KEYS).optional(),
+    decision: z.string().trim().max(4000),
+  });
+  return staff(schema, input, async (me, d) => {
+    const res = await appeals.decideAppeal(me, d);
+    if (!res.ok) return res;
+  });
+}
+
+export async function reviewDecision(input: unknown) {
+  const schema = z.object({
+    id: z.uuid(),
+    verdict: z.enum(["confirmed", "overturned"]),
+    note: z.string().trim().max(2000).default(""),
+  });
+  return staff(schema, input, async (me, d) => {
+    const res = await appeals.reviewDecision(me, d);
     if (!res.ok) return res;
   });
 }

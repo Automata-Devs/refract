@@ -12,6 +12,7 @@ import { audit } from "@/server/audit";
 import { setCurrentPage } from "@/server/current-page";
 import { collectUnusedMedia } from "@/server/media";
 import * as profiles from "@/server/profiles";
+import { screen } from "@/server/automod";
 import { requireUser } from "@/server/session";
 import { deleteShareImage } from "@/server/share-image";
 
@@ -24,6 +25,8 @@ export async function createPage(input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = newPageSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const blocked = await screen(user, parsed.data, {}, "new page");
+  if (blocked) return blocked;
   const max = limit((user.plan ?? "free") as Plan, "profiles");
   const res = await profiles.createPage(user.id, parsed.data, max);
   if (!res.ok)

@@ -202,14 +202,18 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: new RegExp(`@${target}`) }).click();
   await expect(page.getByRole("heading", { name: `@${target}` })).toBeVisible();
-  await page.getByRole("button", { name: "Suspend account" }).click();
-  const dialog = page.getByRole("dialog", { name: `Suspend @${target}?` });
-  await dialog.getByLabel("Statement of reasons").fill("Short");
-  await dialog.getByRole("button", { name: "Suspend account" }).click();
-  await expect(dialog.getByText(/at least 10 characters/)).toBeVisible();
-  await dialog.getByLabel("Statement of reasons").fill("Impersonates another creator (terms §4).");
-  await dialog.getByRole("button", { name: "Suspend account" }).click();
-  await expect(dialog).toBeHidden();
+  await page.getByText("Warn or ban").click();
+  const rule = page.getByRole("combobox", { name: /^Rule broken/ });
+  await rule.selectOption("impersonation");
+  // No strikes yet: the ladder suggests a warning.
+  await expect(page.getByRole("combobox", { name: /^Action/ })).toHaveValue("warning");
+  await page.getByRole("combobox", { name: /^Action/ }).selectOption("ban_perm");
+  await page
+    .getByRole("textbox", { name: "Statement of reasons" })
+    .fill("Impersonates another creator (terms §4).");
+  await expectAccessible(page, "admin user: warn or ban");
+  await page.getByRole("button", { name: "Ban permanently" }).click();
+  await expect(page.getByText("Account banned").first()).toBeVisible();
   await expect(page.getByText("Suspended", { exact: true }).first()).toBeVisible();
   expect((await page.request.get(`/${target}`)).status()).toBe(404);
 

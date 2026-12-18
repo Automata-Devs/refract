@@ -3,6 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const hasDb = !!process.env.DATABASE_URL;
 
+const ban = (reason: string) => ({
+  action: "ban_perm" as const,
+  rule: "impersonation" as const,
+  reason,
+});
+
 describe.skipIf(!hasDb)("admin tools", async () => {
   process.env.KV_FS_FALLBACK = "1";
   const { db } = await import("@/db");
@@ -63,14 +69,14 @@ describe.skipIf(!hasDb)("admin tools", async () => {
   });
 
   it("refuses to act on yourself or on other staff", async () => {
-    expect(await admin.banUser(staff.id, staff.id, "testing the guard")).toMatchObject({
+    expect(await admin.banUser(staff.id, staff.id, ban("testing the guard"))).toMatchObject({
       ok: false,
     });
-    expect(await admin.banUser(staff.id, other.id, "testing the guard")).toMatchObject({
+    expect(await admin.banUser(staff.id, other.id, ban("testing the guard"))).toMatchObject({
       ok: false,
       error: "Remove their staff role first.",
     });
-    expect(await admin.banUser(staff.id, mod.id, "testing the guard")).toMatchObject({
+    expect(await admin.banUser(staff.id, mod.id, ban("testing the guard"))).toMatchObject({
       ok: false,
     });
     expect(await admin.deleteUser(staff.id, other.id, "testing the guard")).toMatchObject({
@@ -83,7 +89,9 @@ describe.skipIf(!hasDb)("admin tools", async () => {
 
   it("never lets an admin suspend, delete, sign out or demote the owner", async () => {
     const refused = { ok: false, error: "This is the owner's account." };
-    expect(await admin.banUser(staff.id, owner.id, "testing the guard")).toMatchObject(refused);
+    expect(await admin.banUser(staff.id, owner.id, ban("testing the guard"))).toMatchObject(
+      refused,
+    );
     expect(await admin.deleteUser(staff.id, owner.id, "testing the guard")).toMatchObject(refused);
     expect(await admin.revokeSessions(staff, owner.id)).toMatchObject(refused);
     expect(await admin.setRole(staff, owner.id, "user")).toMatchObject({ ok: false });
@@ -143,17 +151,23 @@ describe.skipIf(!hasDb)("admin tools", async () => {
         expiresAt: new Date(Date.now() + 86_400_000),
       });
     expect(await profiles.getPublicProfile(target.username)).not.toBeNull();
-    expect(await admin.banUser(staff.id, target.id, "Impersonation, terms §4")).toEqual({
+    expect(await admin.banUser(staff.id, target.id, ban("Impersonation, terms §4"))).toEqual({
       ok: true,
     });
     expect(await profiles.getPublicProfile(target.username)).toBeNull();
-    expect(await db().select().from(session).where(eq(session.userId, target.id))).toHaveLength(0);
+    // Sessions stay: the next page they open shows the ban notice instead of signing them out.
+    const [u] = await db().select().from(user).where(eq(user.id, target.id));
+    expect(u).toMatchObject({
+      banned: true,
+      banExpires: null,
+      banReason: "Impersonation, terms §4",
+    });
     const [log] = await db()
       .select()
       .from(auditLog)
-      .where(and(eq(auditLog.targetId, target.id), eq(auditLog.action, "admin.ban")))
+      .where(and(eq(auditLog.targetId, target.id), eq(auditLog.action, "enforcement.ban_perm")))
       .orderBy(auditLog.id);
-    expect(log).toMatchObject({ actorId: staff.id, action: "admin.ban" });
+    expect(log).toMatchObject({ actorId: staff.id });
 
     await admin.unbanUser(staff.id, target.id, "appeal accepted");
     expect(await profiles.getPublicProfile(target.username)).not.toBeNull();

@@ -1,14 +1,18 @@
 import { z } from "zod";
+import { ACCOUNT_ACTION_KEYS } from "@/lib/moderation";
 
 export const REPORT_REASONS = {
+  child_safety: "Child safety",
   illegal: "Illegal content",
   impersonation: "Impersonation",
   phishing: "Phishing or scam",
   malware: "Malware or dangerous link",
   copyright: "Copyright or trademark infringement",
   harassment: "Harassment, hate or private information",
+  sexual: "Sexual content or nudity",
+  violence: "Violence, gore or threats",
   spam: "Spam",
-  other: "Something else, a question, or an appeal",
+  other: "Something else, or a question",
 } as const;
 
 export type ReportReason = keyof typeof REPORT_REASONS;
@@ -47,18 +51,25 @@ export const reportSchema = z
     message: "Please confirm this to send a report",
   });
 
+/** What happens to the reported content. The account is a separate choice (lib/moderation.ts). */
 export const MODERATION_ACTIONS = {
   dismiss: "Dismiss: no violation",
+  keep: "Leave the content up (account action only)",
   disable_link: "Disable the reported link",
   suspend_page: "Hide the page from the public",
-  ban_account: "Suspend the account",
+  remove_message: "Remove the reported message",
 } as const;
 
 export type ModerationAction = keyof typeof MODERATION_ACTIONS;
 
+const reasons = Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]];
+
 export const decisionSchema = z.object({
   reportId: z.uuid(),
   action: z.enum(Object.keys(MODERATION_ACTIONS) as [ModerationAction, ...ModerationAction[]]),
+  account: z.enum(ACCOUNT_ACTION_KEYS).default("none"),
+  /** The rule that was broken; defaults to the report's reason. */
+  rule: z.enum(reasons).optional(),
   decision: z
     .string()
     .transform(clean)
@@ -69,4 +80,9 @@ export const decisionSchema = z.object({
         .min(20, "Write the reasons the owner will see (at least 20 characters)")
         .max(4000),
     ),
+});
+
+export const noteSchema = z.object({
+  reportId: z.uuid(),
+  body: z.string().transform(clean).pipe(z.string().trim().min(2, "Write a note").max(2000)),
 });

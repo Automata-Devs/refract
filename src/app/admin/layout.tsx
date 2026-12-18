@@ -9,6 +9,7 @@ import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { buttonClass } from "@/components/ui/button";
 import type { SearchEntry } from "@/components/shell/search";
 import { openReportCount } from "@/server/admin";
+import { pendingAppealCount, unreviewedCount } from "@/server/appeals";
 import { pendingApplicationCount } from "@/server/applications";
 import { waitlistCounts } from "@/server/invites";
 import { isAdmin, isModerator, roleLabel } from "@/lib/roles";
@@ -29,11 +30,26 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireStaff();
   const admin = isAdmin(me.role);
   const moderator = isModerator(me.role);
-  const [open, waitlist, applications] = await Promise.all([
+  const [open, waitlist, applications, appeals, unreviewed] = await Promise.all([
     openReportCount({ contactOnly: !moderator }),
     admin ? waitlistCounts() : Promise.resolve({ waiting: 0, invited: 0 }),
     admin ? pendingApplicationCount() : Promise.resolve(0),
+    moderator ? pendingAppealCount() : Promise.resolve(0),
+    moderator ? unreviewedCount() : Promise.resolve({ all: 0, auto: 0 }),
   ]);
+  const pill = (n: number, label: string, loud = true) =>
+    n > 0 ? (
+      <span
+        className={
+          loud
+            ? "rounded-full bg-(--accent) px-1.5 text-[0.6875rem] font-semibold text-ink-950 tabular-nums"
+            : "rounded-full bg-white/10 px-1.5 text-[0.6875rem] font-semibold text-ink-100 tabular-nums"
+        }
+      >
+        {n}
+        <span className="sr-only"> {label}</span>
+      </span>
+    ) : undefined;
 
   const groups: NavGroup[] = [
     {
@@ -61,6 +77,31 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               </span>
             ) : undefined,
         },
+        ...(moderator
+          ? [
+              {
+                href: "/admin/appeals",
+                label: "Appeals",
+                icon: <GlassIcon icon={SYMBOL_ICONS.heart} />,
+                badge: pill(appeals, "waiting"),
+              },
+              {
+                href: "/admin/decisions",
+                label: "Decisions",
+                icon: <GlassIcon icon={NAV_ICONS.gauge} />,
+                badge: pill(
+                  unreviewed.auto || unreviewed.all,
+                  unreviewed.auto ? "from auto-mod to review" : "to review",
+                  unreviewed.auto > 0,
+                ),
+              },
+              {
+                href: "/admin/team",
+                label: "Team",
+                icon: <GlassIcon icon={NAV_ICONS.users} />,
+              },
+            ]
+          : []),
         ...(admin
           ? [
               {
@@ -134,6 +175,25 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       href: "/admin/reports",
       keywords: ["abuse", "moderation", "queue", "flags", "contact", "questions"],
     },
+    ...(moderator
+      ? [
+          {
+            title: "Appeals",
+            href: "/admin/appeals",
+            keywords: ["unban", "ban appeal", "second look", "moderation"],
+          },
+          {
+            title: "Decisions",
+            href: "/admin/decisions",
+            keywords: ["review", "auto-mod", "automod", "overturn", "strikes", "warnings", "bans"],
+          },
+          {
+            title: "Team",
+            href: "/admin/team",
+            keywords: ["staff", "moderators", "stats", "activity"],
+          },
+        ]
+      : []),
     ...(admin
       ? [
           {

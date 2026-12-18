@@ -1,8 +1,24 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { issueAction, reverse, syncBan } from "./enforcement";
+import type { AccountAction } from "@/lib/moderation";
+import type { ReportReason } from "@/lib/validation/report";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/db";
-import { account, auditLog, block, profile, report, session, user } from "@/db/schema";
+import { account, auditLog, block, modAction, profile, report, session, user } from "@/db/schema";
 import { asRole, isAdmin, isOwner, isStaff, type Role } from "@/lib/roles";
 import { readBadges } from "@/lib/validation/details";
 import { deleteMedia, mediaKeysOf } from "./media";
@@ -278,30 +294,44 @@ export const MEDIA_REMOVED = "Refract staff removed an uploaded file.";
 
 const run = (ops: BatchItem<"pg">[]) => db().batch(ops as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
 
-export async function banUser(adminId: string, userId: string, reason: string): Promise<Guard> {
+/** A warning or ban from the user's page, on the same ladder and record as report decisions. */
+export async function banUser(
+  adminId: string,
+  userId: string,
+  input: { action: AccountAction; rule: ReportReason; reason: string },
+): Promise<Guard> {
   const g = await guardTarget(adminId, userId);
   if (!g.ok) return g;
-  const pages = await db()
-    .select({ id: profile.id })
-    .from(profile)
-    .where(eq(profile.userId, userId));
-  await run([
-    db().update(user).set({ banned: true, banReason: reason }).where(eq(user.id, userId)),
-    db().delete(session).where(eq(session.userId, userId)),
-    ...pages.map((p) => staffDecision(adminId, { profileId: p.id, statement: reason })),
-    log(adminId, "admin.ban", "user", userId, { reason }),
-  ]);
+  if (input.action === "none" || input.action === "note")
+    return { ok: false, error: "Choose a warning or a ban." };
+  await issueAction({
+    userId,
+    action: input.action,
+    rule: input.rule,
+    reason: input.reason,
+    source: "staff",
+    createdBy: adminId,
+  });
   return { ok: true };
 }
 
+/** Lifts every ban in force: each is reversed (so it stops counting as a strike) with the note. */
 export async function unbanUser(adminId: string, userId: string, note: string) {
-  await run([
-    db()
-      .update(user)
-      .set({ banned: false, banReason: null, banExpires: null })
-      .where(eq(user.id, userId)),
-    log(adminId, "admin.unban", "user", userId, { note }),
-  ]);
+  const bans = await db()
+    .select({ id: modAction.id })
+    .from(modAction)
+    .where(
+      and(
+        eq(modAction.userId, userId),
+        eq(modAction.kind, "ban"),
+        isNull(modAction.reversedAt),
+        or(isNull(modAction.endsAt), gt(modAction.endsAt, new Date())),
+      ),
+    );
+  for (const b of bans) await reverse(adminId, b.id, note || "Lifted by staff");
+  // Older bans made before account actions existed have no record: clear the flag directly.
+  await syncBan(userId);
+  await run([log(adminId, "admin.unban", "user", userId, { note })]);
 }
 
 export async function revokeSessions(actor: Actor, userId: string): Promise<Guard> {
@@ -375,6 +405,8 @@ export async function deleteUser(adminId: string, userId: string, reason: string
   await deleteShareImages(userId).catch(() => undefined);
   const { deleteFirebaseMirror } = await import("./firebase-mailer");
   await deleteFirebaseMirror(u.email).catch(() => undefined);
+  const { releaseReports } = await import("./moderation");
+  await releaseReports(userId);
   // The audit row keeps the username for the record, never the email address.
   await run([
     log(adminId, "admin.delete_user", "user", userId, { username: u.username, reason }),

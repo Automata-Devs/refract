@@ -6,11 +6,13 @@ import { REPORT_REASONS } from "@/lib/validation/report";
 import { BadgeArt } from "@/components/profile/badges";
 import { BADGES } from "@/lib/validation/details";
 import { isAdmin, isOwner, isStaff, roleLabel } from "@/lib/roles";
+import { actionTitle } from "@/lib/moderation";
 import { getUserDetail } from "@/server/admin";
+import { actionsFor } from "@/server/appeals";
+import { strikeCount } from "@/server/enforcement";
 import { requireModerator } from "@/server/session";
 import {
   addNote,
-  banUser,
   deleteUser,
   revokeSessions,
   setRole,
@@ -19,7 +21,7 @@ import {
   verifyEmail,
   restoreReportedPage,
 } from "../../actions";
-import { BadgeForm, ConfirmAction } from "../../forms";
+import { AccountActionForm, BadgeForm, ConfirmAction } from "../../forms";
 import { ago, dateTime, num, Pill } from "../../ui";
 
 export const metadata: Metadata = { title: "User" };
@@ -43,6 +45,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   const { id } = await params;
   const d = await getUserDetail(decodeURIComponent(id));
   if (!d) notFound();
+  const [modHistory, strikes] = await Promise.all([actionsFor(d.user.id), strikeCount(d.user.id)]);
   const u = d.user;
   const self = u.id === me.id;
   const owner = isOwner(u.role);
@@ -148,9 +151,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                 {d.sessions?.count ?? 0} active · last seen {ago(d.sessions?.lastActive)}
               </Row>
               <Row label="Plan">{u.plan ?? "free"}</Row>
-              {u.banned ? (
-                <Row label="Suspension">{u.banReason ?? "No reason recorded"}</Row>
-              ) : null}
+              {u.banned ? <Row label="Ban">{u.banReason ?? "No reason recorded"}</Row> : null}
             </dl>
           </Glass>
 
@@ -319,30 +320,26 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               {!protectedTarget ? (
                 u.banned ? (
                   <ConfirmAction
-                    label="Lift suspension"
-                    title="Lift this suspension?"
-                    description="They can sign in again and their page becomes visible, unless it's hidden separately."
+                    label="Lift ban"
+                    title="Lift every ban in force?"
+                    description="The bans are reversed and stop counting as strikes. Their page becomes visible again, unless it's hidden separately."
                     action={unbanUser}
                     payload={{ userId: u.id }}
                     reason={{ label: "Note (optional)", required: false }}
                   />
-                ) : (
-                  <ConfirmAction
-                    label="Suspend account"
-                    title={`Suspend @${u.username}?`}
-                    description="They're signed out, can't sign in, and their page disappears. The reason is recorded with each of their pages."
-                    action={banUser}
-                    payload={{ userId: u.id }}
-                    reason={{
-                      label: "Statement of reasons",
-                      hint: "Name the rule or law and the facts. The owner can appeal.",
-                      required: true,
-                    }}
-                    danger
-                  />
-                )
+                ) : null
               ) : null}
             </div>
+            {!protectedTarget ? (
+              <details className="border-t border-white/[0.06] pt-3">
+                <summary className="cursor-pointer text-sm font-medium text-ink-200">
+                  Warn or ban
+                </summary>
+                <div className="mt-3">
+                  <AccountActionForm userId={u.id} strikes={strikes} canPermaban={iAmAdmin} />
+                </div>
+              </details>
+            ) : null}
             {iAmAdmin && !protectedTarget ? (
               <div className="border-t border-white/[0.06] pt-3">
                 <ConfirmAction
@@ -358,6 +355,37 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                 />
               </div>
             ) : null}
+          </Glass>
+
+          <Glass as="section" aria-labelledby="history-h" className="grid gap-3 p-5">
+            <h2 id="history-h" className="font-medium">
+              Moderation history
+            </h2>
+            {modHistory.length === 0 ? (
+              <p className="text-sm text-ink-400">No warnings or bans.</p>
+            ) : (
+              <ul className="grid gap-2">
+                {modHistory.map(({ action: a, by, appealStatus }) => (
+                  <li
+                    key={a.id}
+                    className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 text-sm"
+                  >
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium text-ink-100">{actionTitle(a)}</span>
+                      {a.rule ? <Pill>{REPORT_REASONS[a.rule]}</Pill> : null}
+                      {a.reversedAt ? <Pill tone="good">Reversed</Pill> : null}
+                      {appealStatus ? <Pill>Appeal {appealStatus}</Pill> : null}
+                      {a.reviewStatus === "overturned" ? <Pill tone="bad">Overturned</Pill> : null}
+                    </p>
+                    <p className="mt-1 line-clamp-3 whitespace-pre-line text-ink-300">{a.reason}</p>
+                    <p className="mt-1 text-xs text-ink-400">
+                      {a.source === "auto" ? "Auto-mod" : `@${by ?? "deleted"}`} ·{" "}
+                      {ago(a.createdAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Glass>
 
           <Glass as="section" aria-labelledby="notes-h" className="grid gap-3 p-5">

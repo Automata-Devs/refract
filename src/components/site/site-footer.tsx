@@ -23,6 +23,7 @@ const COLUMNS = [
     label: "Legal",
     links: [
       ["Terms", "/terms"],
+      ["Rules", "/rules"],
       ["Privacy", "/privacy"],
       ["Cookies", "/cookies"],
     ],

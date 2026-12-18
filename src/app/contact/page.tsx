@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal-page";
 import { legal } from "@/config/legal";
@@ -30,11 +31,19 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
             person.
           </p>
         ) : (
-          <p>
-            Report content, ask a question, exercise your privacy rights or appeal a moderation
-            decision.
-            {legal.contactEmail ? ` You can also email ${legal.contactEmail}.` : ""}
-          </p>
+          <>
+            <p>
+              Report content, ask a question or exercise your privacy rights.
+              {legal.contactEmail ? ` You can also email ${legal.contactEmail}.` : ""}
+            </p>
+            <p className="mt-3 text-base">
+              Want to appeal a warning or ban on your account? Use the separate appeal form on your{" "}
+              <Link href="/moderation" className="underline underline-offset-2">
+                account status
+              </Link>{" "}
+              page instead. It goes straight to a different member of staff.
+            </p>
+          </>
         )
       }
     >
