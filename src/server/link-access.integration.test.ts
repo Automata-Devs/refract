@@ -92,7 +92,7 @@ describe.skipIf(!hasDb)("link access controls", async () => {
     const page = (await profiles.getPublicProfile(a.username))!;
     const link = page.blocks.find((x) => x.id === linkA)!;
     expect(link.url).toBeNull();
-    expect(link.data).toEqual({ lock: "password" });
+    expect(link.data).toEqual({ lock: "password", icon: { kind: "auto" } });
     const exported = JSON.stringify(await exportUserData(a.id));
     expect(exported).not.toContain((next.data.lock as { hash: string }).hash);
     // The redirect still knows where it goes.

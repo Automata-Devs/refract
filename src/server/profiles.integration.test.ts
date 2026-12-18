@@ -44,6 +44,64 @@ describe.skipIf(!hasDb)("profile data access", async () => {
       .where(inArray(user.id, [alice.id, bob.id]));
   });
 
+  it("imports links after the existing ones, in order, up to the block limit", async () => {
+    const page = (await profiles.firstPage(bob.id))!;
+    const added = await profiles.addImported(
+      page,
+      [
+        { type: "link", title: "One", url: "https://one.example/" },
+        { type: "social", title: "ignored", url: "https://github.com/bob" },
+        { type: "link", title: "Three", url: "https://three.example/" },
+      ],
+      2,
+    );
+    expect(added).toBe(2);
+    const blocks = (await profiles.getOwnProfile(bob.id))!.blocks;
+    expect(blocks.map((b) => [b.type, b.title])).toEqual([
+      ["link", "One"],
+      ["social", ""],
+    ]);
+    expect(
+      await profiles.addImported(
+        page,
+        [{ type: "link", title: "x", url: "https://x.example/" }],
+        2,
+      ),
+    ).toBe(0);
+    // Another user's page can't be imported into.
+    await expect(
+      profiles.addImported({ userId: alice.id, profileId: page.profileId }, [], 50),
+    ).rejects.toThrow();
+    await db().delete(block).where(eq(block.profileId, page.profileId));
+  });
+
+  it("stores and clears a link icon next to other link data", async () => {
+    await profiles.updateLinkSettings(alice.id, aliceLink, {
+      featured: false,
+      startsAt: null,
+      endsAt: null,
+      icon: { kind: "emoji", value: "🎧" },
+    });
+    const read = async () =>
+      (await db().select({ data: block.data }).from(block).where(eq(block.id, aliceLink)))[0].data;
+    expect(await read()).toMatchObject({ icon: { kind: "emoji", value: "🎧" } });
+    // Bob can't change Alice's icon.
+    await profiles.updateLinkSettings(bob.id, aliceLink, {
+      featured: true,
+      startsAt: null,
+      endsAt: null,
+      icon: { kind: "none" },
+    });
+    expect(await read()).toMatchObject({ icon: { kind: "emoji", value: "🎧" } });
+    await profiles.updateLinkSettings(alice.id, aliceLink, {
+      featured: false,
+      startsAt: null,
+      endsAt: null,
+      icon: { kind: "auto" },
+    });
+    expect(await read()).not.toHaveProperty("icon");
+  });
+
   it("creates a profile with the username as slug", async () => {
     expect((await profiles.getOwnProfile(alice.id))?.slug).toBe(alice.username);
     expect(await profiles.isSlugTaken(alice.username.toUpperCase())).toBe(true);

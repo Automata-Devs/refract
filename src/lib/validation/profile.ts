@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseEmbed } from "@/lib/platforms";
+import { linkIconSchema } from "@/lib/link-icons";
 import { linkUrlSchema } from "./url";
 
 // Strip control characters that could break layouts or hide text; keep newlines in bios.
@@ -42,7 +43,12 @@ export const headerInputSchema = z.object({
 const when = z.iso.datetime({ offset: true }).nullable();
 
 export const linkSettingsSchema = z
-  .object({ featured: z.boolean(), startsAt: when, endsAt: when })
+  .object({
+    featured: z.boolean(),
+    startsAt: when,
+    endsAt: when,
+    icon: linkIconSchema.optional(),
+  })
   .refine((s) => !s.startsAt || !s.endsAt || new Date(s.endsAt) > new Date(s.startsAt), {
     message: "The end must be after the start",
     path: ["endsAt"],

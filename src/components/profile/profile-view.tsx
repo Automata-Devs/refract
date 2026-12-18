@@ -2,6 +2,7 @@ import { ArrowUpRight, Eye, Globe, Link2, Lock, Mail, MapPin, Phone } from "luci
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { cn } from "@/lib/cn";
+import { readLinkIcon } from "@/lib/link-icons";
 import { platformOf } from "@/lib/platforms";
 import { themeVars } from "@/lib/themes";
 import type { Badge, ProfileExtras } from "@/lib/validation/details";
@@ -10,6 +11,7 @@ import { CONTENT_TYPES } from "@/lib/validation/blocks";
 import { ContentBlock } from "./content-block";
 import { Badges } from "./badges";
 import { EmbedBlock } from "./embed-block";
+import { LinkSymbolIcon } from "./link-symbol";
 import { LivePresence } from "./presence";
 import { MusicPlayer } from "./music-player";
 import { SocialRow } from "./social-row";
@@ -386,6 +388,26 @@ function LinkGlyph({ url, className }: { url: string | null; className?: string 
   );
 }
 
+/**
+ * The icon in front of a link: the creator's emoji or symbol, the platform's logo, or nothing.
+ * `generic` adds a globe for unknown sites, for layouts that always draw an icon box.
+ */
+function linkIconOf(b: ProfileViewBlock, generic: boolean): ReactNode {
+  const icon = readLinkIcon(b.data);
+  if (icon.kind === "none") return null;
+  if (icon.kind === "emoji")
+    return (
+      <span aria-hidden className="grid place-items-center leading-none">
+        {icon.value}
+      </span>
+    );
+  if (icon.kind === "symbol")
+    return <LinkSymbolIcon name={icon.name} className="size-[1.125rem]" />;
+  if (generic) return <LinkGlyph url={b.url} className="size-[1.125rem]" />;
+  const p = platformOf(b.url);
+  return p.icon ? <BrandIcon icon={p.icon} className="size-[1.125rem]" /> : null;
+}
+
 function lockOf(b: ProfileViewBlock) {
   // Public pages get `lock` as a string; the editor preview has the stored `{ type }`.
   const raw = (b.data as { lock?: string | { type?: string } } | undefined)?.lock;
@@ -428,6 +450,8 @@ function Blocks({
   const minimal = style.layout === "minimal";
   const wide = tiles ? "col-span-2" : undefined;
   const lone = tiles ? loneTiles(data.blocks) : new Set<string>();
+  const rowIcons =
+    !tiles && data.blocks.some((b) => b.type === "link" && linkIconOf(b, false) !== null);
   return (
     <ul
       className={cn("grid gap-(--p-gap)", tiles && "grid-cols-2 gap-[calc(var(--p-gap)+0.25rem)]")}
@@ -485,21 +509,24 @@ function Blocks({
             !b.featured && buttonShadows[style.buttonShadow],
             linkHovers[style.linkHover],
           );
+          const glyph = lock ? (
+            <Lock className="size-[1.125rem]" aria-hidden />
+          ) : (
+            linkIconOf(b, true)
+          );
           inner = (
             <>
-              <span
-                aria-hidden
-                className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-[calc(var(--p-radius)*0.6+4px)]",
-                  b.featured ? "bg-black/10" : "bg-(--p-item) text-(--accent)",
-                )}
-              >
-                {lock ? (
-                  <Lock className="size-[1.125rem]" aria-hidden />
-                ) : (
-                  <LinkGlyph url={b.url} className="size-[1.125rem]" />
-                )}
-              </span>
+              {glyph ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-[calc(var(--p-radius)*0.6+4px)]",
+                    b.featured ? "bg-black/10" : "bg-(--p-item) text-(--accent)",
+                  )}
+                >
+                  {glyph}
+                </span>
+              ) : null}
               <span className="min-w-0">
                 {b.featured ? (
                   <span className="block text-[0.625rem] font-semibold tracking-wider uppercase opacity-70">
@@ -538,8 +565,18 @@ function Blocks({
             !b.featured && buttonShadows[style.buttonShadow],
             linkHovers[style.linkHover],
           );
+          const glyph = lock ? null : linkIconOf(b, false);
           inner = (
             <>
+              {/* One icon column for the whole list, so titles line up when only some have one. */}
+              {rowIcons ? (
+                <span
+                  aria-hidden
+                  className="grid size-5 shrink-0 place-items-center text-[1.0625rem]"
+                >
+                  {glyph}
+                </span>
+              ) : null}
               <span className="min-w-0 flex-1">
                 {b.featured ? (
                   <span className="block text-[0.625rem] font-semibold tracking-wider uppercase opacity-70">

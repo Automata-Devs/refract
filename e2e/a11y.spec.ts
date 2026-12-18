@@ -96,6 +96,8 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await form.getByRole("switch", { name: /Click limit/ }).check({ force: true });
     await form.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
     await form.getByRole("button", { name: "Generate" }).click();
+    await form.getByRole("radio", { name: "Symbol" }).click();
+    await expect(form.getByRole("radiogroup", { name: "Symbol" })).toBeVisible();
     await expectAccessible(page, `link access @${width}`);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
@@ -103,12 +105,19 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     ).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("region", { name: "Links" }).getByRole("radio", { name: "Emoji" }).click();
+  await page.getByLabel("Emoji").fill("🎧");
   await page.getByRole("region", { name: "Links" }).getByLabel("Password").fill("hunter22");
   await page
     .getByRole("region", { name: "Links" })
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Password");
+  await page.getByRole("button", { name: "Import links" }).click();
+  await page.getByLabel("Your page on another service").fill("example.com/me");
+  await page.getByRole("button", { name: "Find links" }).click();
+  await expect(page.getByText(/one of the services listed below/)).toBeVisible();
+  await expectAccessible(page, "link import");
   await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });

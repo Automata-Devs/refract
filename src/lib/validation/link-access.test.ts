@@ -37,7 +37,11 @@ describe("link access", () => {
 
   it("never exposes the hash or code publicly, or to the owner", () => {
     const data = { lock: { type: "password", hash: "h", salt: "s" }, code: "abc", foo: 1 };
-    expect(publicLinkData(data)).toEqual({ lock: "password" });
+    expect(publicLinkData(data)).toEqual({ lock: "password", icon: { kind: "auto" } });
+    expect(publicLinkData({ ...data, icon: { kind: "emoji", value: "🎧" } }).icon).toEqual({
+      kind: "emoji",
+      value: "🎧",
+    });
     expect(withoutSecrets(data)).toEqual({ lock: { type: "password" }, code: "abc", foo: 1 });
     expect(withoutSecrets({ foo: 1 })).toEqual({ foo: 1 });
   });

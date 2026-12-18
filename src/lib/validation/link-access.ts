@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readLinkIcon } from "@/lib/link-icons";
 
 /*
  * Creator controls on a link, stored in the block's `data`:
@@ -82,7 +83,7 @@ export const limitReached = (a: Pick<LinkAccess, "maxClicks" | "clicks">) =>
 
 /** What a public page may know about a link's controls: never the hash or the code. */
 export function publicLinkData(data: unknown) {
-  return { lock: readLinkAccess(data).lock };
+  return { lock: readLinkAccess(data).lock, icon: readLinkIcon(data) };
 }
 
 /** Adds UTM tags to a destination, keeping any the creator already put in the URL. */

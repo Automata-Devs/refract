@@ -6,6 +6,7 @@ import type { toBlockRow } from "@/lib/validation/blocks";
 import { readBadges, readExtras, type Badge, type ProfileExtras } from "@/lib/validation/details";
 import { block, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
+import type { LinkIcon } from "@/lib/link-icons";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
 
 /*
@@ -373,6 +374,37 @@ async function insertBlock(
   return { ok: true as const, id: row.id };
 }
 
+/**
+ * Adds imported links and social icons in one go, after the existing blocks and in the order
+ * given, up to the plan's block limit. Returns how many were added.
+ */
+export async function addImported(
+  page: PageRef,
+  rows: { type: "link" | "social"; title: string; url: string }[],
+  maxBlocks: number,
+) {
+  if (!(await getOwnPage(page))) throw new Error("No profile");
+  const [{ count, top }] = await db()
+    .select({ count: sql<number>`count(*)::int`, top: max(block.position) })
+    .from(block)
+    .where(eq(block.profileId, page.profileId));
+  const take = rows.slice(0, Math.max(0, maxBlocks - count));
+  if (take.length) {
+    await db()
+      .insert(block)
+      .values(
+        take.map((r, i) => ({
+          profileId: page.profileId,
+          type: r.type,
+          title: r.type === "social" ? "" : r.title,
+          url: r.url,
+          position: (top ?? -1) + 1 + i,
+        })),
+      );
+  }
+  return take.length;
+}
+
 export const addLink = (page: PageRef, data: { title: string; url: string }, maxBlocks: number) =>
   insertBlock(page, { type: "link", ...data }, maxBlocks);
 
@@ -446,14 +478,25 @@ export async function updateHeader(userId: string, blockId: string, data: { titl
 export async function updateLinkSettings(
   userId: string,
   blockId: string,
-  data: { featured: boolean; startsAt: string | null; endsAt: string | null },
+  data: { featured: boolean; startsAt: string | null; endsAt: string | null; icon?: LinkIcon },
 ) {
+  // The icon lives in `data` next to lock and short-link settings, which it must not touch.
+  const icon =
+    data.icon === undefined
+      ? {}
+      : {
+          data:
+            data.icon.kind === "auto"
+              ? sql`${block.data} - 'icon'`
+              : sql`${block.data} || ${JSON.stringify({ icon: data.icon })}::jsonb`,
+        };
   await db()
     .update(block)
     .set({
       featured: data.featured,
       startsAt: data.startsAt ? new Date(data.startsAt) : null,
       endsAt: data.endsAt ? new Date(data.endsAt) : null,
+      ...icon,
     })
     .where(and(ownsBlock(userId, blockId), eq(block.type, "link")));
 }

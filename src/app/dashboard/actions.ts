@@ -34,8 +34,12 @@ import {
   putMedia,
 } from "@/server/media";
 import { fetchCardInfo } from "@/server/cards";
+import { importFromPage } from "@/server/link-import";
+import { IMPORT_MAX, type ImportedLink } from "@/lib/link-import";
 import * as profiles from "@/server/profiles";
 import { requireUser } from "@/server/session";
+
+const IMPORT_READS_PER_HOUR = 20;
 
 async function done(slug?: string): Promise<ActionResult> {
   revalidatePath("/dashboard");
@@ -104,6 +108,56 @@ export async function addLink(pageId: unknown, input: unknown): Promise<ActionRe
   if (!parsed.success) return fromZodError(parsed.error);
   const result = await profiles.addLink(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
+}
+
+const importItemSchema = z.object({
+  kind: z.enum(["link", "social"]),
+  title: z.string(),
+  url: z.string(),
+});
+
+/** Lists the links on another link-in-bio page. Nothing is saved yet. */
+export async function findImportLinks(
+  pageId: unknown,
+  address: unknown,
+): Promise<{ ok: true; links: ImportedLink[] } | { ok: false; error: string }> {
+  const { user } = await ownerOf(pageId);
+  if ((await recentActions(user.id, "links.import.read", 3_600_000)) >= IMPORT_READS_PER_HOUR) {
+    return { ok: false, error: "That's a lot of imports for one hour. Try again later." };
+  }
+  await audit(user.id, "links.import.read");
+  return importFromPage(z.string().max(300).parse(address));
+}
+
+/** Adds the links the creator kept from an import, each validated like a hand-made one. */
+export async function importLinks(pageId: unknown, items: unknown): Promise<ActionResult> {
+  const { user, page, slug, plan } = await ownerOf(pageId);
+  const list = z.array(importItemSchema).max(IMPORT_MAX).safeParse(items);
+  if (!list.success || !list.data.length) return { ok: false, error: "Pick at least one link." };
+  const rows: { type: "link" | "social"; title: string; url: string }[] = [];
+  for (const item of list.data) {
+    if (item.kind === "social") {
+      const v = socialInputSchema.safeParse({ url: item.url });
+      if (v.success) rows.push({ type: "social", title: "", url: v.data.url });
+    } else {
+      const v = linkInputSchema.safeParse({ title: item.title, url: item.url });
+      if (v.success) rows.push({ type: "link", ...v.data });
+    }
+  }
+  if (!rows.length) return { ok: false, error: "None of those links can be added." };
+  const added = await profiles.addImported(page, rows, limit(plan, "blocks"));
+  if (!added) {
+    return { ok: false, error: `Your plan allows up to ${limit(plan, "blocks")} blocks.` };
+  }
+  await audit(user.id, "links.import", { type: "profile", id: page.profileId }, { added });
+  await done(slug);
+  const skipped = list.data.length - added;
+  return {
+    ok: true,
+    message:
+      `Added ${added} ${added === 1 ? "item" : "items"}.` +
+      (skipped ? ` ${skipped} couldn't be added (invalid, or over your plan's limit).` : ""),
+  };
 }
 
 export async function addHeader(pageId: unknown, input: unknown): Promise<ActionResult> {

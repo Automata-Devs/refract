@@ -27,6 +27,7 @@ import {
   Heading,
   Image as ImageIcon,
   Images,
+  Import,
   Minus,
   MonitorPlay,
   Pencil,
@@ -44,6 +45,7 @@ import { Field } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
 import { CONTENT_TYPES, type ContentType } from "@/lib/validation/blocks";
+import { readLinkIcon, type LinkIcon } from "@/lib/link-icons";
 import { readLinkAccess } from "@/lib/validation/link-access";
 import { LINK_TITLE_MAX } from "@/lib/validation/profile";
 import {
@@ -62,6 +64,8 @@ import { usePageId } from "./page-context";
 import { accessInput, initialAccess, LinkAccessFields } from "./link-access-fields";
 import { CONTENT_LABELS, ContentForm } from "./content-forms";
 import { Switch } from "./controls";
+import { LinkIconPicker } from "./link-icon-picker";
+import { ImportLinks } from "./import-links";
 
 export type EditorBlock = {
   id: string;
@@ -101,7 +105,8 @@ const isContent = (t: string): t is ContentType => (CONTENT_TYPES as readonly st
 function AddForms() {
   const pageId = usePageId();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [extra, setExtra] = useState<"header" | "embed" | ContentType | null>(null);
+  const [extra, setExtra] = useState<"header" | "embed" | "import" | ContentType | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   return (
@@ -159,12 +164,32 @@ function AddForms() {
         />
       ) : extra === "embed" ? (
         <EmbedForm onDone={() => setExtra(null)} />
+      ) : extra === "import" ? (
+        <div className="rounded-(--radius-control) border border-white/[0.08] bg-ink-900/50 p-4">
+          <ImportLinks
+            onDone={(message) => {
+              setExtra(null);
+              setNotice(message ?? null);
+            }}
+          />
+        </div>
       ) : extra ? (
         <div className="rounded-(--radius-control) border border-white/[0.08] bg-ink-900/50 p-4">
           <ContentForm type={extra} onDone={() => setExtra(null)} />
         </div>
       ) : (
         <div className="flex flex-wrap gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setNotice(null);
+              setExtra("import");
+            }}
+          >
+            <Import className="size-4" aria-hidden />
+            Import links
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setExtra("header")}>
             <Heading className="size-4" aria-hidden />
             Add section header
@@ -184,6 +209,11 @@ function AddForms() {
           })}
         </div>
       )}
+      {notice ? (
+        <Alert tone="success" className="text-sm">
+          {notice}
+        </Alert>
+      ) : null}
     </div>
   );
 }
@@ -295,6 +325,8 @@ function LinkSettingsForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [featured, setFeatured] = useState(link.featured);
   const isLink = link.type === "link";
+  const [url, setUrl] = useState(link.url);
+  const [icon, setIcon] = useState<LinkIcon | null>(() => readLinkIcon(link.data));
   const [access, setAccess] = useState(() => initialAccess(link.data, slug));
   const [pending, start] = useTransition();
   return (
@@ -304,10 +336,13 @@ function LinkSettingsForm({
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         const content = { title: String(data.get("title")), url: String(data.get("url")) };
+        if (isLink && !icon)
+          return setErrors({ icon: "Use a single emoji, or pick another icon." });
         const settings = {
           featured,
           startsAt: fromLocalInput(data.get("startsAt")),
           endsAt: fromLocalInput(data.get("endsAt")),
+          ...(isLink && icon ? { icon } : {}),
         };
         start(async () => {
           const changed = content.title !== link.title || content.url !== link.url;
@@ -332,6 +367,7 @@ function LinkSettingsForm({
           label="URL"
           name="url"
           defaultValue={link.url}
+          onChange={(e) => setUrl(e.target.value)}
           inputMode="url"
           autoCapitalize="none"
           spellCheck={false}
@@ -339,6 +375,14 @@ function LinkSettingsForm({
           required
         />
       </div>
+      {isLink ? (
+        <LinkIconPicker
+          url={url}
+          value={readLinkIcon(link.data)}
+          onChange={setIcon}
+          error={errors.icon}
+        />
+      ) : null}
       <Switch
         label="Feature this link"
         description="Highlights it in your accent colour."
