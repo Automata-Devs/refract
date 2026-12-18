@@ -1,51 +1,95 @@
+import {
+  ArrowLeft,
+  FileText,
+  Flag,
+  Gauge,
+  Image as ImageIcon,
+  Link2,
+  ScrollText,
+  Users,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "@/components/logo";
 import { Scene } from "@/components/scene";
+import { AppShell, type NavGroup } from "@/components/shell/app-shell";
+import { buttonClass } from "@/components/ui/button";
 import { openReportCount } from "@/server/admin";
 import { requireAdmin } from "@/server/session";
-import { AdminNav } from "./admin-nav";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Admin" },
   robots: { index: false, follow: false },
 };
 
+const tag = (
+  <span className="rounded-md border border-(--accent)/40 px-1.5 py-0.5 font-mono text-[0.625rem] tracking-wider text-(--accent) uppercase">
+    Admin
+  </span>
+);
+
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireAdmin();
   const open = await openReportCount();
+
+  const groups: NavGroup[] = [
+    {
+      label: "Moderation",
+      items: [
+        { href: "/admin", label: "Overview", icon: <Gauge />, exact: true },
+        {
+          href: "/admin/reports",
+          label: "Reports",
+          icon: <Flag />,
+          badge:
+            open > 0 ? (
+              <span className="rounded-full bg-(--accent) px-1.5 text-[0.6875rem] font-semibold text-ink-950 tabular-nums">
+                {open}
+                <span className="sr-only"> open</span>
+              </span>
+            ) : undefined,
+        },
+        { href: "/admin/audit", label: "Audit log", icon: <ScrollText /> },
+      ],
+    },
+    {
+      label: "Directory",
+      items: [
+        { href: "/admin/users", label: "Users", icon: <Users /> },
+        { href: "/admin/pages", label: "Pages", icon: <FileText /> },
+        { href: "/admin/links", label: "Links", icon: <Link2 /> },
+        { href: "/admin/media", label: "Media", icon: <ImageIcon /> },
+      ],
+    },
+  ];
+
   return (
-    <div className="relative flex min-h-dvh flex-col">
+    <>
       <Scene className="opacity-40" />
-      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/admin" className="flex items-center gap-2">
-            <Logo />{" "}
-            <span className="rounded-md border border-(--accent)/40 px-1.5 py-0.5 font-mono text-[0.625rem] tracking-wider text-(--accent) uppercase">
-              Admin
-            </span>
-          </Link>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden text-ink-400 sm:inline">
-              Signed in as <span className="text-ink-200">@{me.username}</span>
-            </span>
-            <Link
-              href="/dashboard"
-              className="rounded-lg px-3 py-2 text-ink-300 hover:bg-white/5 hover:text-ink-100"
-            >
-              Dashboard
+      <AppShell
+        navLabel="Admin"
+        homeHref="/admin"
+        tag={tag}
+        groups={groups}
+        bottom={
+          <div className="grid gap-2">
+            <Link href="/dashboard" className={buttonClass({ variant: "glass", size: "sm" }, "w-full")}>
+              <ArrowLeft className="size-3.5" aria-hidden />
+              Back to dashboard
             </Link>
+            <p className="truncate pl-1 font-mono text-xs text-ink-400">
+              Signed in as <span className="text-ink-200">@{me.username}</span>
+            </p>
           </div>
-        </div>
-      </header>
-      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:py-8">
-        <aside className="min-w-0">
-          <AdminNav openReports={open} />
-        </aside>
-        <main className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
+        }
+        mobileTitle={tag}
+      >
+        <main
+          id="main"
+          className="mx-auto grid w-full max-w-[80rem] flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+        >
           {children}
         </main>
-      </div>
-    </div>
+      </AppShell>
+    </>
   );
 }

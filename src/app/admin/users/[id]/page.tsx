@@ -54,7 +54,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
           ← Users
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-4xl tracking-tight">@{u.username ?? "–"}</h1>
+          <h1 className="font-display text-3xl tracking-tight sm:text-4xl">@{u.username ?? "–"}</h1>
           {u.role === "admin" ? <Pill tone="accent">Admin</Pill> : null}
           {u.banned ? <Pill tone="bad">Suspended</Pill> : null}
           {!u.emailVerified ? <Pill tone="warn">Unverified</Pill> : null}
@@ -63,8 +63,8 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
         <p className="mt-1 text-sm text-ink-400">{u.name}</p>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="grid content-start gap-6">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid content-start gap-5">
           <Glass as="section" aria-labelledby="account-h" className="p-5">
             <h2 id="account-h" className="font-medium">
               Account
@@ -209,7 +209,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
           </Glass>
         </div>
 
-        <div className="grid content-start gap-6">
+        <div className="grid content-start gap-5">
           <Glass as="section" aria-labelledby="actions-h" className="grid gap-3 p-5">
             <h2 id="actions-h" className="font-medium">
               Actions
