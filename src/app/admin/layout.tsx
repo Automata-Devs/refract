@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Scene } from "@/components/scene";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { buttonClass } from "@/components/ui/button";
+import type { SearchEntry } from "@/components/shell/search";
 import { openReportCount } from "@/server/admin";
 import { requireAdmin } from "@/server/session";
 
@@ -62,6 +63,21 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     },
   ];
 
+  const search: SearchEntry[] = [
+    { title: "Overview", href: "/admin", keywords: ["stats", "signups", "totals"] },
+    {
+      title: "Reports",
+      href: "/admin/reports",
+      keywords: ["abuse", "moderation", "queue", "flags"],
+    },
+    { title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] },
+    { title: "Users", href: "/admin/users", keywords: ["accounts", "suspend", "ban", "verify"] },
+    { title: "Pages", href: "/admin/pages", keywords: ["profiles", "unpublish", "slugs"] },
+    { title: "Links", href: "/admin/links", keywords: ["urls", "domains", "spam"] },
+    { title: "Media", href: "/admin/media", keywords: ["uploads", "images", "files"] },
+    { title: "Back to dashboard", href: "/dashboard", keywords: ["my page", "exit"] },
+  ].map((e) => ({ ...e, screen: "Admin" }));
+
   return (
     <>
       <Scene className="opacity-40" />
@@ -70,6 +86,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         homeHref="/admin"
         tag={tag}
         groups={groups}
+        search={search}
         bottom={
           <div className="grid gap-2">
             <Link

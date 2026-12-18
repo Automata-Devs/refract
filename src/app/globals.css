@@ -455,3 +455,88 @@
     0 0 18px 6px color-mix(in oklab, var(--accent) 60%, transparent),
     0 0 50px 14px color-mix(in oklab, var(--accent) 25%, transparent);
 }
+
+/* Where the dashboard search (Ctrl+K) landed: a ring that fades out. */
+[data-search-hit] {
+  outline: 2px solid transparent;
+  outline-offset: 6px;
+  animation: search-hit 2s ease-out;
+}
+[data-search-hit]:not(.glass) {
+  border-radius: var(--radius-control);
+}
+@keyframes search-hit {
+  0%,
+  40% {
+    outline-color: var(--accent);
+    box-shadow: 0 0 36px -10px var(--accent);
+  }
+  100% {
+    outline-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+/* The section around it already shows where focus went. */
+[data-search-focus]:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-search-hit] {
+    outline-color: var(--accent);
+  }
+}
+
+/*
+ * Dropdowns (.dropdown). Where the browser lets a select's list be styled, the open list
+ * matches the glass panes; elsewhere the system list is used, in dark colours.
+ */
+select.dropdown option {
+  background: var(--color-ink-900);
+  color: var(--color-ink-100);
+}
+@supports (appearance: base-select) {
+  select.dropdown,
+  select.dropdown::picker(select) {
+    appearance: base-select;
+  }
+  select.dropdown {
+    display: flex;
+    align-items: center;
+    padding-block: 0;
+  }
+  select.dropdown::picker-icon {
+    display: none;
+  }
+  select.dropdown::picker(select) {
+    margin-block: 6px;
+    padding: 4px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: var(--radius-control);
+    background: var(--color-ink-900);
+    opacity: 1;
+    box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.85);
+  }
+  select.dropdown option {
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius-control) - 4px);
+    background: transparent;
+    color: var(--color-ink-200);
+    font-size: 0.875rem;
+  }
+  select.dropdown option:hover,
+  select.dropdown option:focus-visible {
+    background: rgb(255 255 255 / 0.06);
+    color: var(--color-ink-100);
+    outline: none;
+  }
+  select.dropdown option:checked {
+    background: rgb(255 255 255 / 0.1);
+    color: var(--color-ink-100);
+  }
+  select.dropdown option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--accent);
+  }
+}

@@ -22,7 +22,7 @@ import {
   TRAILS,
   type Theme,
 } from "@/lib/validation/theme";
-import { ColorField, SectionTitle, Segmented, Slider, Switch } from "./controls";
+import { ColorField, SectionTitle, Segmented, Select, Slider, Switch } from "./controls";
 import { MediaUpload } from "./media-upload";
 import { ThemeLibrary, type SavedThemeView } from "./theme-library";
 import { LAYOUT_INFO, LayoutSketch } from "@/components/profile/layout-sketch";
@@ -328,7 +328,7 @@ export function AppearanceEditor({
             </div>
           ) : null}
           {bg.type === "scene" ? (
-            <Segmented
+            <Select
               label="Scene"
               value={bg.scene}
               options={SCENES.map((s) => ({ value: s, label: SCENE_LABELS[s] }))}
@@ -574,25 +574,25 @@ export function AppearanceEditor({
             motion see none of them.
           </p>
         </div>
-        <Field label="Name effect">
-          <Segmented
-            label="Name effect"
-            value={effects.name}
-            options={NAME_EFFECTS.map((v) => ({ value: v, label: LABELS[v] }))}
-            onChange={(name) => setFx({ name })}
-          />
-        </Field>
-        <Field label="Particles">
-          <Segmented
-            label="Particles"
-            value={effects.particles}
-            options={PARTICLES.map((v) => ({ value: v, label: LABELS[v] }))}
-            onChange={(particles) => setFx({ particles })}
-          />
-        </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <Field label="Name effect">
+            <Select
+              label="Name effect"
+              value={effects.name}
+              options={NAME_EFFECTS.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(name) => setFx({ name })}
+            />
+          </Field>
+          <Field label="Particles">
+            <Select
+              label="Particles"
+              value={effects.particles}
+              options={PARTICLES.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(particles) => setFx({ particles })}
+            />
+          </Field>
           <Field label="Avatar shape">
-            <Segmented
+            <Select
               label="Avatar shape"
               value={effects.avatarShape}
               options={AVATAR_SHAPES.map((v) => ({ value: v, label: LABELS[v] }))}
@@ -600,7 +600,7 @@ export function AppearanceEditor({
             />
           </Field>
           <Field label="Avatar frame">
-            <Segmented
+            <Select
               label="Avatar frame"
               value={effects.avatarFrame}
               options={AVATAR_FRAMES.map((v) => ({ value: v, label: LABELS[v] }))}
@@ -608,7 +608,7 @@ export function AppearanceEditor({
             />
           </Field>
           <Field label="Cursor">
-            <Segmented
+            <Select
               label="Cursor"
               value={effects.cursor}
               options={CURSORS.map((v) => ({ value: v, label: LABELS[v] }))}
@@ -616,7 +616,7 @@ export function AppearanceEditor({
             />
           </Field>
           <Field label="Cursor trail">
-            <Segmented
+            <Select
               label="Cursor trail"
               value={effects.trail}
               options={TRAILS.map((v) => ({ value: v, label: LABELS[v] }))}

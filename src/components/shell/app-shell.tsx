@@ -1,11 +1,13 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { Menu, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
+import { CommandMenu, useShortcutLabel } from "./command-menu";
+import type { SearchEntry } from "./search";
 
 export type NavItem = {
   href: string;
@@ -87,8 +89,31 @@ type ShellProps = {
   bottom?: ReactNode;
   /** Short context shown in the phone header next to the menu button. */
   mobileTitle?: ReactNode;
+  /** Screens and settings for the Ctrl/⌘+K search; screens without an entry are left out. */
+  search?: SearchEntry[];
   children: ReactNode;
 };
+
+function SearchButton({ onClick, label }: { onClick: () => void; label: string }) {
+  const shortcut = useShortcutLabel();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Control+K Meta+K"
+      className="flex h-9 w-full items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 text-[0.8125rem] text-ink-400 transition-colors hover:border-white/[0.12] hover:text-ink-200"
+    >
+      <Search className="size-3.5" aria-hidden />
+      <span className="flex-1 text-left">
+        Search<span className="sr-only"> {label}</span>
+      </span>
+      <kbd className="font-mono text-[0.625rem] tracking-wide text-ink-400" aria-hidden>
+        {shortcut}
+      </kbd>
+    </button>
+  );
+}
 
 function SidebarBody({
   groups,
@@ -97,7 +122,8 @@ function SidebarBody({
   tag,
   top,
   bottom,
-}: Omit<ShellProps, "children">) {
+  onSearch,
+}: Omit<ShellProps, "children" | "search"> & { onSearch?: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-2 px-4">
@@ -106,6 +132,11 @@ function SidebarBody({
         </Link>
         {tag}
       </div>
+      {onSearch ? (
+        <div className="shrink-0 px-3 pb-2">
+          <SearchButton onClick={onSearch} label={navLabel.toLowerCase()} />
+        </div>
+      ) : null}
       {top ? <div className="relative z-10 shrink-0 px-3 pb-3">{top}</div> : null}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
         <Nav groups={groups} label={navLabel} />
@@ -119,19 +150,41 @@ function SidebarBody({
  * The signed-in app frame: a fixed sidebar with grouped navigation on wide screens, and a
  * compact header with a drawer on phones. Used by the dashboard and the admin console.
  */
-export function AppShell({ children, mobileTitle, ...body }: ShellProps) {
+export function AppShell({ children, mobileTitle, search, ...body }: ShellProps) {
   const drawer = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const path = usePathname();
 
   useEffect(() => {
     drawer.current?.close();
   }, [path]);
 
+  useEffect(() => {
+    if (!search) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        drawer.current?.close();
+        setSearching((s) => !s);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [search]);
+
+  const openSearch = () => {
+    drawer.current?.close();
+    setSearching(true);
+  };
+  const icons = Object.fromEntries(
+    body.groups.flatMap((g) => g.items.map((item) => [item.href, item.icon] as const)),
+  );
+
   return (
     <>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-white/[0.06] bg-ink-950/75 backdrop-blur-xl lg:block">
-        <SidebarBody {...body} />
+        <SidebarBody {...body} onSearch={search ? openSearch : undefined} />
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-white/[0.06] bg-ink-950/80 px-3 backdrop-blur-xl lg:hidden">
@@ -151,7 +204,20 @@ export function AppShell({ children, mobileTitle, ...body }: ShellProps) {
         <Link href={body.homeHref} aria-label={`Refract ${body.navLabel.toLowerCase()}`}>
           <Logo className="[&_span]:max-[380px]:sr-only" />
         </Link>
-        <div className="ml-auto flex min-w-0 items-center gap-2">{mobileTitle}</div>
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          {mobileTitle}
+          {search ? (
+            <button
+              type="button"
+              aria-label={`Search ${body.navLabel.toLowerCase()}`}
+              aria-haspopup="dialog"
+              onClick={openSearch}
+              className="grid size-10 shrink-0 place-items-center rounded-xl text-ink-200 hover:bg-white/[0.06]"
+            >
+              <Search className="size-5" aria-hidden />
+            </button>
+          ) : null}
+        </div>
       </header>
 
       <dialog
@@ -171,10 +237,20 @@ export function AppShell({ children, mobileTitle, ...body }: ShellProps) {
             >
               <X className="size-5" aria-hidden />
             </button>
-            <SidebarBody {...body} />
+            <SidebarBody {...body} onSearch={search ? openSearch : undefined} />
           </>
         ) : null}
       </dialog>
+
+      {search ? (
+        <CommandMenu
+          entries={search}
+          icons={icons}
+          open={searching}
+          onClose={() => setSearching(false)}
+          label={`Search ${body.navLabel.toLowerCase()}`}
+        />
+      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-60">{children}</div>
     </>

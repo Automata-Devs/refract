@@ -25,6 +25,7 @@ import { getShareImageHash } from "@/server/share-image";
 import { ModerationNotices } from "./moderation-notices";
 import { PageProvider } from "./page-context";
 import { PageSwitcher } from "./page-switcher";
+import { DASHBOARD_SEARCH } from "./search-index";
 import { ShareImageSync } from "./share-image-sync";
 import { SignOutButton } from "./sign-out-button";
 
@@ -88,6 +89,19 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         navLabel="Dashboard"
         homeHref="/dashboard"
         groups={groups}
+        search={
+          user.role === "admin"
+            ? [
+                ...DASHBOARD_SEARCH,
+                {
+                  title: "Admin console",
+                  screen: "Admin",
+                  href: "/admin",
+                  keywords: ["moderation", "reports", "users"],
+                },
+              ]
+            : DASHBOARD_SEARCH
+        }
         top={
           <PageSwitcher
             current={profile.id}

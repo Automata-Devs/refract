@@ -86,6 +86,47 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await page.goto(`/${username}`);
     await expectAccessible(page, `public page @${width}`);
   }
+  // Search (Ctrl+K): type, arrow, Enter lands on the setting with focus on it.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/dashboard");
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search dashboard" });
+  const box = palette.getByRole("combobox", { name: "Search dashboard" });
+  await expect(box).toBeFocused();
+  await expect(palette.getByRole("option")).not.toHaveCount(0);
+  await expectAccessible(page, "search palette");
+  await box.fill("2fa");
+  await expect(palette.getByRole("option", { selected: true })).toContainText("Two-step login");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/dashboard\/settings$/);
+  await expect(page.getByRole("heading", { name: "Two-step login" })).toBeFocused();
+  await page.getByRole("button", { name: "Search dashboard" }).click();
+  await box.fill("colour");
+  await expect(palette.getByRole("option").first()).toContainText("Accent colour");
+  await box.fill("cursor");
+  await box.press("ArrowDown");
+  await expect(palette.getByRole("option", { selected: true })).toContainText("Cursor trail");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/dashboard\/appearance$/);
+  await expect(page.getByRole("tab", { name: "Effects" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-search-hit]")).toBeVisible();
+  await expect(page.locator("[data-search-hit]")).toContainText("Cursor trail");
+  const trail = page.getByRole("combobox", { name: "Cursor trail" });
+  await expect(trail).toBeInViewport();
+  await expect(trail).toBeFocused();
+  await trail.selectOption("Comet");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await box.fill("nothing like this");
+  await expect(palette).toContainText("Nothing matches");
+  await box.press("Escape");
+  await expect(palette).toBeHidden();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole("button", { name: "Search dashboard" }).click();
+  await expect(box).toBeFocused();
+  await expectAccessible(page, "search palette @360");
+  await box.press("Escape");
+
   // Link access controls, the unlock page, and the sensitive-content screen.
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 });
@@ -155,7 +196,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     .getByRole("link", { name: "Users" })
     .click();
   await page.getByRole("searchbox").fill(target);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: new RegExp(`@${target}`) }).click();
   await expect(page.getByRole("heading", { name: `@${target}` })).toBeVisible();
   await page.getByRole("button", { name: "Suspend account" }).click();
