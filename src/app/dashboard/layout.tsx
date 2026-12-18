@@ -20,7 +20,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       <Scene className="opacity-60" />
       <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
-          <Link href="/dashboard" aria-label="Dashboard" className="shrink-0">
+          <Link href="/dashboard" aria-label="Refract dashboard" className="shrink-0">
             <Logo className="max-sm:[&_span]:sr-only" />
           </Link>
           <DashboardNav />

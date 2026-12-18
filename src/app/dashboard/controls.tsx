@@ -122,5 +122,5 @@ export function Switch({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-xs font-medium tracking-wider text-ink-500 uppercase">{children}</h3>;
+  return <h3 className="text-xs font-medium tracking-wider text-ink-400 uppercase">{children}</h3>;
 }

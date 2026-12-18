@@ -39,7 +39,7 @@ export function OAuthButtons({ providers, next }: { providers: OAuthProvider[]; 
           </button>
         ))}
       </div>
-      <div className="my-6 flex items-center gap-3 font-mono text-[0.6875rem] tracking-widest text-ink-500 uppercase">
+      <div className="my-6 flex items-center gap-3 font-mono text-[0.6875rem] tracking-widest text-ink-400 uppercase">
         <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
       </div>
     </>

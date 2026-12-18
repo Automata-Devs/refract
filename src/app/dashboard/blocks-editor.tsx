@@ -397,7 +397,7 @@ function SortableBlock({
                   <MonitorPlay className="size-3.5 shrink-0 text-ink-400" aria-label="Embed" />
                   <span className="truncate">{block.title || "Embedded media"}</span>
                 </p>
-                <p className="truncate font-mono text-xs text-ink-500">{block.url}</p>
+                <p className="truncate font-mono text-xs text-ink-400">{block.url}</p>
               </>
             ) : (
               <>
@@ -421,7 +421,7 @@ function SortableBlock({
                     </span>
                   ) : null}
                 </p>
-                <p className="truncate font-mono text-xs text-ink-500">{block.url}</p>
+                <p className="truncate font-mono text-xs text-ink-400">{block.url}</p>
               </>
             )}
           </div>

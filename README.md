@@ -3,7 +3,7 @@
 **Your corner of the internet, refracted.** Refract is a link-in-bio platform for developers,
 artists, creators and gamers: one expressive, fast and private page for everything you make.
 
-> Status: early development (Phase 1, foundation). Not yet deployed.
+> Status: in development. A preview runs on Cloudflare Workers; launch preparation is next.
 
 ## Stack
 

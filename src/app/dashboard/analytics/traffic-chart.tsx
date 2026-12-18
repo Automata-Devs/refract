@@ -65,14 +65,14 @@ export function TrafficChart({ series }: { series: Point[] }) {
               {metric}
             </>
           ) : (
-            <span className="text-ink-500">Hover or use arrow keys for daily numbers</span>
+            <span className="text-ink-400">Hover or use arrow keys for daily numbers</span>
           )}
         </p>
       </div>
 
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
         <div
-          className="flex h-48 flex-col justify-between text-right font-mono text-[0.6875rem] text-ink-500 tabular-nums"
+          className="flex h-48 flex-col justify-between text-right font-mono text-[0.6875rem] text-ink-400 tabular-nums"
           aria-hidden
         >
           <span className="-translate-y-1/2">{max.toLocaleString("en")}</span>
@@ -124,7 +124,7 @@ export function TrafficChart({ series }: { series: Point[] }) {
         </div>
         <div />
         <div
-          className="mt-2 flex justify-between font-mono text-[0.6875rem] text-ink-500"
+          className="mt-2 flex justify-between font-mono text-[0.6875rem] text-ink-400"
           aria-hidden
         >
           <span>{points[0] && fmtDay(points[0].day)}</span>

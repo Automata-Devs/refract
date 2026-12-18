@@ -45,7 +45,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
     <Glass role="group" aria-label={label} className="p-5">
       <p className="text-sm text-ink-400">{label}</p>
       <p className="mt-1 font-display text-4xl tracking-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-ink-500">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-ink-400">{hint}</p> : null}
     </Glass>
   );
 }
@@ -67,7 +67,7 @@ function Breakdown({
     <Glass as="section" aria-label={title} className="p-5 sm:p-6">
       <h2 className="font-medium">{title}</h2>
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-500">{empty}</p>
+        <p className="mt-4 text-sm text-ink-400">{empty}</p>
       ) : (
         <table className="mt-4 w-full table-fixed text-sm">
           {/* Visually hidden headers; the cells (not sr-only) set the fixed column widths. */}
@@ -141,7 +141,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
             return locked ? (
               <span
                 key={r}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-ink-500"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-ink-400"
                 title="Longer history comes with Pro"
               >
                 <Lock className="size-3" aria-hidden />
@@ -230,7 +230,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
         />
       </div>
 
-      <p className="flex items-start gap-2 text-sm text-ink-500">
+      <p className="flex items-start gap-2 text-sm text-ink-400">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
         No cookies and no IP addresses are stored. Bots, link previews and your own visits
         aren&apos;t counted, and repeat views within 30 minutes count once. Days are in UTC.

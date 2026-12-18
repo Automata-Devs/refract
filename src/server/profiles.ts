@@ -59,40 +59,39 @@ export async function getOwnProfile(userId: string) {
 
 /** Public view: only published, unsuspended pages of active users, and only live, visible blocks. */
 export async function getPublicProfile(slug: string) {
-  const [row] = await db()
-    .select({ profile, banned: user.banned })
-    .from(profile)
-    .innerJoin(user, eq(user.id, profile.userId))
-    .where(
-      and(
-        sql`lower(${profile.slug}) = ${slug.toLowerCase()}`,
-        eq(profile.published, true),
-        isNull(profile.suspendedAt),
-      ),
-    )
-    .limit(1);
-  if (!row || row.banned) return null;
   const now = new Date();
-  const blocks = await db()
-    .select({
-      id: block.id,
-      type: block.type,
-      title: block.title,
-      url: block.url,
-      featured: block.featured,
-      data: block.data,
-    })
-    .from(block)
-    .where(
-      and(
-        eq(block.profileId, row.profile.id),
-        eq(block.visible, true),
-        ne(block.safety, "flagged"),
-        or(isNull(block.startsAt), lte(block.startsAt, now)),
-        or(isNull(block.endsAt), gt(block.endsAt, now)),
-      ),
-    )
-    .orderBy(asc(block.position));
+  const bySlug = sql`lower(${profile.slug}) = ${slug.toLowerCase()}`;
+  // One round trip: the hot path for every page view.
+  const [[row], blocks] = await db().batch([
+    db()
+      .select({ profile, banned: user.banned })
+      .from(profile)
+      .innerJoin(user, eq(user.id, profile.userId))
+      .where(and(bySlug, eq(profile.published, true), isNull(profile.suspendedAt)))
+      .limit(1),
+    db()
+      .select({
+        id: block.id,
+        type: block.type,
+        title: block.title,
+        url: block.url,
+        featured: block.featured,
+        data: block.data,
+      })
+      .from(block)
+      .innerJoin(profile, eq(profile.id, block.profileId))
+      .where(
+        and(
+          bySlug,
+          eq(block.visible, true),
+          ne(block.safety, "flagged"),
+          or(isNull(block.startsAt), lte(block.startsAt, now)),
+          or(isNull(block.endsAt), gt(block.endsAt, now)),
+        ),
+      )
+      .orderBy(asc(block.position)),
+  ]);
+  if (!row || row.banned) return null;
   const p = row.profile;
   // Never expose owner ids or moderation state on public pages.
   return {

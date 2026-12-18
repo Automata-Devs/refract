@@ -19,6 +19,15 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // Other engines run in CI (or with ALL_BROWSERS=1 once installed): public pages only, since
+    // account journeys are rate limited per IP.
+    ...(process.env.CI || process.env.ALL_BROWSERS
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+          { name: "iphone", use: { ...devices["iPhone 15"] } },
+        ].map((p) => ({ ...p, testIgnore: /journey\.spec\.ts/ }))
+      : []),
   ],
   webServer: {
     // EMAIL_OUTBOX writes emails to .outbox/ so tests can follow verification and reset links.

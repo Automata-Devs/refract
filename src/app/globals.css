@@ -252,7 +252,7 @@
     }
     & td:not(:first-child)::before {
       display: block;
-      color: var(--color-ink-500);
+      color: var(--color-ink-400);
       font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.05em;

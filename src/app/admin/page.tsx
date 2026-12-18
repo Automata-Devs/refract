@@ -91,7 +91,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <Link href="/dashboard" aria-label="Dashboard">
+        <Link href="/dashboard" aria-label="Refract dashboard">
           <Logo />
         </Link>
         <nav aria-label="Reports" className="flex gap-1">

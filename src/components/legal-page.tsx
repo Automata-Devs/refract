@@ -37,7 +37,7 @@ export function LegalPage({
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-6 pb-20 sm:px-8">
         <h1 className="font-display text-5xl tracking-tight">{title}</h1>
         {dated ? (
-          <p className="mt-3 text-sm text-ink-500">Last updated {legal.lastUpdated}</p>
+          <p className="mt-3 text-sm text-ink-400">Last updated {legal.lastUpdated}</p>
         ) : null}
         {intro ? <div className="mt-6 text-lg text-ink-300">{intro}</div> : null}
         <div className="legal mt-10">{children}</div>

@@ -19,7 +19,10 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/login" className="text-ink-100 underline-offset-4 hover:underline">
+          <Link
+            href="/login"
+            className="text-ink-100 underline decoration-white/30 underline-offset-4 hover:decoration-current"
+          >
             Log in
           </Link>
         </>

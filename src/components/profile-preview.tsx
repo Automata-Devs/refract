@@ -21,9 +21,9 @@ export function ProfilePreview({ className }: { className?: string }) {
           </div>
           <span className="absolute -right-0.5 bottom-0.5 size-4 rounded-full border-2 border-ink-900 bg-success" />
         </div>
-        <h3 className="mt-4 flex items-center gap-1.5 text-lg font-semibold tracking-tight">
+        <p className="mt-4 flex items-center gap-1.5 text-lg font-semibold tracking-tight">
           Nova Lin <BadgeCheck className="size-4.5 text-(--accent)" aria-label="Verified" />
-        </h3>
+        </p>
         <p className="font-mono text-xs text-ink-400">refract.to/nova</p>
         <p className="mt-3 max-w-[17rem] text-sm leading-relaxed text-ink-300">
           Shader artist &amp; indie dev. Building weird little worlds in WebGPU.
@@ -59,9 +59,9 @@ export function ProfilePreview({ className }: { className?: string }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium text-ink-100">{title}</span>
-              <span className="block font-mono text-[0.6875rem] text-ink-500">{meta}</span>
+              <span className="block font-mono text-[0.6875rem] text-ink-400">{meta}</span>
             </span>
-            <ArrowUpRight className="size-4 text-ink-500" aria-hidden />
+            <ArrowUpRight className="size-4 text-ink-400" aria-hidden />
           </div>
         ))}
       </div>

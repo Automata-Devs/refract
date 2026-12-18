@@ -65,13 +65,13 @@ export default function Home() {
                 autoComplete="username"
                 spellCheck={false}
                 maxLength={24}
-                className="h-11 min-w-0 flex-1 bg-transparent font-mono text-sm text-ink-100 outline-none placeholder:text-ink-500"
+                className="h-11 min-w-0 flex-1 bg-transparent font-mono text-sm text-ink-100 outline-none placeholder:text-ink-400"
               />
               <button type="submit" className={buttonClass({ size: "md" })}>
                 Claim
               </button>
             </Glass>
-            <p className="mt-3 pl-1 text-sm text-ink-500">
+            <p className="mt-3 pl-1 text-sm text-ink-400">
               Free forever for one page. No card needed.
             </p>
           </form>
@@ -96,7 +96,7 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 text-sm text-ink-500 sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 text-sm text-ink-400 sm:px-8">
           <span>© Refract</span>
           <nav aria-label="Legal" className="flex gap-4">
             <Link href="/terms" className="hover:text-ink-200">

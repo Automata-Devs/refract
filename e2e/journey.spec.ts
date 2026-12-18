@@ -1,24 +1,11 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { cspViolations, latestEmailLink } from "./helpers";
 
 // Needs a database (local .env.local points at the Neon dev branch). Skipped in CI without one.
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 // Sign-ups are rate limited per IP (3/min), so account journeys run once, on desktop.
 test.skip(({ isMobile }) => isMobile, "runs on desktop only");
-
-async function latestEmailLink(to: string, subject: RegExp): Promise<string> {
-  for (let i = 0; i < 40; i++) {
-    const files = (await readdir(".outbox").catch(() => []))
-      .filter((f) => f.includes(to.replace(/[^a-z0-9@.]/gi, "_")))
-      .sort();
-    for (const f of files.reverse()) {
-      const mail = JSON.parse(await readFile(`.outbox/${f}`, "utf8"));
-      if (subject.test(mail.subject)) return mail.text.match(/https?:\/\/\S+/)[0];
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`No email matching ${subject} for ${to}`);
-}
 
 async function addLink(page: Page, title: string, url: string) {
   const form = page.getByRole("region", { name: "Links" });
@@ -151,6 +138,7 @@ test("register → verify → build page → publish → visit → click → del
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   });
   const vp = await visitor.newPage();
+  const csp = cspViolations(vp);
   await vp.goto(`/${username}?s=qr`);
   await expect(vp.getByRole("link", { name: "GitHub" })).toBeVisible();
   const play = vp.getByRole("button", { name: /Trailer/ });
@@ -161,6 +149,7 @@ test("register → verify → build page → publish → visit → click → del
     "src",
     /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/,
   );
+  expect(csp).toEqual([]); // the embed iframe is allowed by the CSP
   const firstLink = await vp
     .getByRole("list", { name: "Links" })
     .getByRole("link")
