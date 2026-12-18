@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLine, LegalPage } from "@/components/legal-page";
+import { inEarlyAccess } from "@/config/early-access";
 import { legal } from "@/config/legal";
 
 export const metadata: Metadata = {
@@ -114,6 +115,17 @@ export default function TermsPage() {
         can&apos;t promise it will always be available or free of errors. We may change or stop
         features; if we stop the service altogether, we&apos;ll give you reasonable notice and a way
         to export your data.
+      </p>
+      {inEarlyAccess() ? (
+        <p>
+          Refract is currently in early access, a public beta. Features may change or move while we
+          finish it, and we&apos;re glad to hear what works and what doesn&apos;t.
+        </p>
+      ) : null}
+      <p>
+        Badges, including the Early supporter badge, are decoration only: they have no money value
+        and can&apos;t be transferred. Badges that come with a staff role end with the role, and we
+        may remove a badge from an account that breaks these terms.
       </p>
 
       <h2>9. Ending the agreement</h2>

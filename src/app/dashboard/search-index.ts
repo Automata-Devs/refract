@@ -46,6 +46,23 @@ const groups: Group[] = [
     ],
   },
   {
+    screen: "Badges",
+    href: "/dashboard/badges",
+    items: [
+      { title: "Badges", keywords: ["equip", "flair", "icons"] },
+      {
+        title: "Equip badges",
+        find: "Your badges",
+        keywords: ["show", "hide", "take off", "badge"],
+      },
+      {
+        title: "All badges",
+        find: "All badges",
+        keywords: ["unlock", "earn", "how to get", "list", "catalogue"],
+      },
+    ],
+  },
+  {
     screen: "Links",
     href: "/dashboard/links",
     items: [

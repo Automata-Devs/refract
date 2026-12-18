@@ -11,6 +11,7 @@ describe("profile extras", () => {
       sensitive: false,
       discordId: "",
       lastfm: "",
+      hiddenBadges: [],
     });
     expect(readExtras(null).status.text).toBe("");
   });
@@ -43,8 +44,10 @@ describe("profile extras", () => {
     expect(profileExtrasSchema.safeParse({ pronouns: "x".repeat(25) }).success).toBe(false);
   });
 
-  it("only keeps known badges", () => {
-    expect(readBadges(["verified", "admin", "staff"])).toEqual(["staff", "verified"]);
-    expect(readBadges("staff")).toEqual([]);
+  it("only keeps badges staff can give", () => {
+    expect(readBadges(["verified", "nope", "developer"])).toEqual(["developer", "verified"]);
+    // Team and earned badges come from the role and the page, never from storage.
+    expect(readBadges(["founder", "staff", "early", "views1k", "tester"])).toEqual(["tester"]);
+    expect(readBadges("tester")).toEqual([]);
   });
 });

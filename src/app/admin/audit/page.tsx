@@ -13,6 +13,7 @@ import {
   Pill,
   Rows,
 } from "../ui";
+import { requireAdmin } from "@/server/session";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -43,6 +44,7 @@ function Meta({ data }: { data: Record<string, unknown> }) {
 }
 
 export default async function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
+  await requireAdmin();
   const sp = await searchParams;
   const action = param(sp, "action");
   const page = pageOf(sp);

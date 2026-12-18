@@ -1,11 +1,12 @@
 import { ArrowUpRight, Eye, Globe, Link2, Lock, Mail, MapPin, Phone } from "lucide-react";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { BrandIcon } from "@/components/ui/brand-icon";
+import { shownBadges } from "@/lib/badges";
 import { cn } from "@/lib/cn";
 import { readLinkIcon } from "@/lib/link-icons";
 import { platformOf } from "@/lib/platforms";
 import { themeVars } from "@/lib/themes";
-import type { Badge, ProfileExtras } from "@/lib/validation/details";
+import type { GrantedBadge, ProfileExtras, TeamBadge } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { CONTENT_TYPES } from "@/lib/validation/blocks";
 import { ContentBlock } from "./content-block";
@@ -34,9 +35,24 @@ export type ProfileViewData = {
   avatarKey: string | null;
   blocks: ProfileViewBlock[];
   extras?: ProfileExtras;
-  badges?: Badge[];
+  /** Badges staff gave the page. */
+  badges?: GrantedBadge[];
+  /** Badges from the owner's Refract role. Public pages leave out ones the owner took off, so a
+   * hidden role isn't sent to visitors. */
+  team?: TeamBadge[];
   viewCount?: number;
+  /** When the owner joined, for the Early supporter and anniversary badges. */
+  joinedAt?: string;
 };
+
+const visibleBadges = (data: ProfileViewData) =>
+  shownBadges({
+    team: data.team,
+    granted: data.badges ?? [],
+    extras: data.extras,
+    viewCount: data.viewCount,
+    joinedAt: data.joinedAt,
+  });
 
 export function hostOf(url: string | null) {
   if (!url) return "";
@@ -342,7 +358,7 @@ function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) 
         )}
       >
         <Name text={data.displayName} effect={effects.name} preview={preview} />
-        <Badges badges={data.badges ?? []} />
+        <Badges badges={visibleBadges(data)} />
       </div>
       <MetaLine items={metaItems(data, "all")} align={style.align} className="mt-1" />
       <Status data={data} className="mt-2.5" />
@@ -363,7 +379,7 @@ function InlineHeader({ data, preview }: { data: ProfileViewData; preview: boole
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 [&_h1]:text-xl [&_h2]:text-xl">
             <Name text={data.displayName} effect={effects.name} preview={preview} />
-            <Badges badges={data.badges ?? []} />
+            <Badges badges={visibleBadges(data)} />
           </div>
           <MetaLine items={metaItems(data, "who")} align="left" className="mt-0.5" />
           <Status data={data} className="mt-2" />

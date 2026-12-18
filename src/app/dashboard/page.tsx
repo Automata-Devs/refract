@@ -23,6 +23,8 @@ import { loadEditor } from "./editor-data";
 import { PageHeader } from "./page-header";
 import { Preview } from "./preview";
 import { PublishToggle } from "./publish-toggle";
+import { BetaTag } from "@/components/beta-tag";
+import { feedbackHref, inEarlyAccess } from "@/config/early-access";
 
 const fmt = (n: number) => n.toLocaleString("en");
 
@@ -117,6 +119,8 @@ export default async function OverviewPage() {
     extras: props.extras,
     badges: props.badges,
     viewCount: props.viewCount,
+    joinedAt: props.joinedAt,
+    team: props.team,
   };
   const suspended = !!profile.suspendedAt;
   const live = props.published && !suspended;
@@ -132,6 +136,33 @@ export default async function OverviewPage() {
         }
         description="How this page is doing, and what is left to set up."
       />
+
+      {inEarlyAccess() ? (
+        <section
+          aria-labelledby="beta-note"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm"
+        >
+          <BetaTag />
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="beta-note" className="font-medium text-ink-100">
+              Refract is in early access
+            </h2>
+            <p className="text-ink-400">
+              Things may change and the odd thing may break. You keep the Early supporter badge for
+              joining now.
+            </p>
+          </div>
+          {feedbackHref ? (
+            <a href={feedbackHref} className={buttonClass({ variant: "glass", size: "sm" })}>
+              Send feedback
+            </a>
+          ) : (
+            <Link href="/contact" className={buttonClass({ variant: "glass", size: "sm" })}>
+              Send feedback
+            </Link>
+          )}
+        </section>
+      ) : null}
 
       <Glass
         prism

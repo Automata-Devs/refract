@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BetaTag } from "@/components/beta-tag";
 import { Logo } from "@/components/logo";
 import { buttonClass } from "@/components/ui/button";
 import { site } from "@/config/site";
@@ -18,6 +19,7 @@ export function SiteHeader() {
         <Link href="/" aria-label={`${site.name} home`} className="shrink-0">
           <Logo />
         </Link>
+        <BetaTag className="ml-2" />
         <nav aria-label="Sections" className="ml-4 hidden items-center gap-1 md:flex">
           {SECTIONS.map(([label, href]) => (
             <Link

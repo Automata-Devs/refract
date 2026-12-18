@@ -4,14 +4,19 @@ import { Glass } from "@/components/ui/glass";
 import { listAudit, listUsers, overview } from "@/server/admin";
 import { BarChart } from "./bar-chart";
 import { ago, num, PageHeader, Pill, Stat } from "./ui";
+import { isAdmin } from "@/lib/roles";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function AdminOverview() {
+  const me = await requireStaff();
+  // The audit log is for admins; moderators don't see other staff members' actions.
+  const admin = isAdmin(me.role);
   const [o, recentUsers, recentActions] = await Promise.all([
     overview(),
     listUsers({ q: "", filter: "all", page: 0 }),
-    listAudit({ action: "admin.", actor: "", page: 0 }),
+    admin ? listAudit({ action: "admin.", actor: "", page: 0 }) : null,
   ]);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
   return (
@@ -74,7 +79,7 @@ export default async function AdminOverview() {
         />
         <Stat label="Signups, 30 days" value={o.users.month} href="/admin/users?filter=new" />
         <Stat label="Uploads, 7 days" value={o.uploads.week} href="/admin/media" />
-        <Stat label="Admins" value={o.users.admins} href="/admin/users?filter=admins" />
+        <Stat label="Staff" value={o.users.staff} href="/admin/users?filter=staff" />
       </section>
 
       <section aria-label="Trends" className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
@@ -94,7 +99,9 @@ export default async function AdminOverview() {
         </Glass>
       </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
+      <div
+        className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${recentActions ? "lg:grid-cols-2" : ""}`}
+      >
         <Glass as="section" aria-labelledby="new-users" className="p-5">
           <div className="flex items-center justify-between">
             <h2 id="new-users" className="font-medium">
@@ -120,36 +127,38 @@ export default async function AdminOverview() {
             ))}
           </ul>
         </Glass>
-        <Glass as="section" aria-labelledby="staff-actions" className="p-5">
-          <div className="flex items-center justify-between">
-            <h2 id="staff-actions" className="font-medium">
-              Recent staff actions
-            </h2>
-            <Link
-              href="/admin/audit?action=admin."
-              className="text-sm text-ink-300 hover:text-ink-100"
-            >
-              Audit log →
-            </Link>
-          </div>
-          {recentActions.rows.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-400">No staff actions yet.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-white/[0.06]">
-              {recentActions.rows.slice(0, 6).map((a) => (
-                <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span className="min-w-0 truncate font-mono text-xs text-ink-200">
-                    {a.action}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-ink-400">
-                    by @{a.actor ?? "deleted"}
-                  </span>
-                  <span className="shrink-0 text-xs text-ink-400">{ago(a.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Glass>
+        {recentActions ? (
+          <Glass as="section" aria-labelledby="staff-actions" className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 id="staff-actions" className="font-medium">
+                Recent staff actions
+              </h2>
+              <Link
+                href="/admin/audit?action=admin."
+                className="text-sm text-ink-300 hover:text-ink-100"
+              >
+                Audit log →
+              </Link>
+            </div>
+            {recentActions.rows.length === 0 ? (
+              <p className="mt-3 text-sm text-ink-400">No staff actions yet.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-white/[0.06]">
+                {recentActions.rows.slice(0, 6).map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm">
+                    <span className="min-w-0 truncate font-mono text-xs text-ink-200">
+                      {a.action}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-ink-400">
+                      by @{a.actor ?? "deleted"}
+                    </span>
+                    <span className="shrink-0 text-xs text-ink-400">{ago(a.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Glass>
+        ) : null}
       </div>
     </>
   );

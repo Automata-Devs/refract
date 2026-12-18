@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { isStaff } from "@/lib/roles";
+import { isAdmin, isStaff } from "@/lib/roles";
 import { auth } from "./auth";
 
 /** Session for the current request, deduplicated across a single render. */
@@ -20,9 +20,19 @@ export async function requireUser() {
   return session.user;
 }
 
-/** Admin-only pages and actions. Non-admins get a plain 404 so the area isn't advertised. */
-export async function requireAdmin() {
+/**
+ * The admin console: owner, admins and moderators. Everyone else gets a plain 404 so the area
+ * isn't advertised.
+ */
+export async function requireStaff() {
   const user = await requireUser();
   if (!isStaff(user.role)) notFound();
+  return user;
+}
+
+/** Admin powers (roles, badges, deleting accounts, the audit log): owner and admins only. */
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (!isAdmin(user.role)) notFound();
   return user;
 }

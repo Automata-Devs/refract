@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth-card";
 import { OAuthButtons } from "@/components/oauth-buttons";
+import { inEarlyAccess } from "@/config/early-access";
 import { enabledProviders } from "@/server/oauth";
 import { getSession } from "@/server/session";
 import { SignupForm } from "./signup-form";
@@ -15,7 +16,11 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
   return (
     <AuthCard
       title="Claim your page"
-      subtitle="Free forever for one page. Takes about a minute."
+      subtitle={
+        inEarlyAccess()
+          ? "Takes about a minute. Join during early access and you keep the Early supporter badge."
+          : "Free forever for one page. Takes about a minute."
+      }
       footer={
         <>
           Already have an account?{" "}

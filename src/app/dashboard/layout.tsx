@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BetaTag } from "@/components/beta-tag";
 import { GlassIcon } from "@/components/icons/glass-icon";
 import { NAV_ICONS } from "@/components/icons/paths";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
@@ -58,6 +59,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           label: "Appearance",
           icon: <GlassIcon icon={NAV_ICONS.appearance} />,
         },
+        {
+          href: "/dashboard/badges",
+          label: "Badges",
+          icon: <GlassIcon icon={NAV_ICONS.badges} />,
+        },
         { href: "/dashboard/share", label: "Share", icon: <GlassIcon icon={NAV_ICONS.share} /> },
       ],
     },
@@ -103,6 +109,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       <AppShell
         navLabel="Dashboard"
         homeHref="/dashboard"
+        tag={<BetaTag />}
         groups={groups}
         search={
           isStaff(user.role)

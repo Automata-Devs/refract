@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Glass } from "@/components/ui/glass";
 import { REPORT_REASONS } from "@/lib/validation/report";
-import { isOwner, isStaff } from "@/lib/roles";
+import { BadgeArt } from "@/components/profile/badges";
+import { BADGES } from "@/lib/validation/details";
+import { isAdmin, isOwner, isStaff, roleLabel } from "@/lib/roles";
 import { getUserDetail } from "@/server/admin";
-import { requireAdmin } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import {
   addNote,
   banUser,
@@ -37,15 +39,82 @@ function describe(action: string, metadata: Record<string, unknown>) {
 }
 
 export default async function UserPage({ params }: PageProps<"/admin/users/[id]">) {
-  const me = await requireAdmin();
+  const me = await requireStaff();
   const { id } = await params;
   const d = await getUserDetail(decodeURIComponent(id));
   if (!d) notFound();
   const u = d.user;
   const self = u.id === me.id;
   const owner = isOwner(u.role);
-  const otherAdmin = isStaff(u.role) && !self;
-  const protectedTarget = self || otherAdmin;
+  const role = roleLabel(u.role);
+  const otherStaff = isStaff(u.role) && !self;
+  const protectedTarget = self || otherStaff;
+  // Moderators handle reports and regular accounts; roles, badges and deletion are for admins,
+  // and only the owner gives or takes away the admin role.
+  const iAmAdmin = isAdmin(me.role);
+  const iAmOwner = isOwner(me.role);
+  const roleChange = (to: "admin" | "moderator" | "user", label: string, description: string) => (
+    <ConfirmAction
+      key={to}
+      label={label}
+      title={`${label}: @${u.username ?? u.email}?`}
+      description={description}
+      action={setRole}
+      payload={{ userId: u.id, role: to }}
+      confirmText={to === "admin" ? (u.username ?? u.email) : undefined}
+    />
+  );
+  const roleActions =
+    !iAmAdmin || self || owner
+      ? []
+      : u.role === "admin"
+        ? iAmOwner
+          ? [
+              roleChange(
+                "moderator",
+                "Make moderator",
+                "They keep moderation tools but lose admin powers and are signed out.",
+              ),
+              roleChange(
+                "user",
+                "Remove admin",
+                "They lose access to this area and are signed out.",
+              ),
+            ]
+          : []
+        : u.role === "moderator"
+          ? [
+              ...(iAmOwner
+                ? [
+                    roleChange(
+                      "admin",
+                      "Make admin",
+                      "Admins can see every account and take any action here, including roles and deleting accounts.",
+                    ),
+                  ]
+                : []),
+              roleChange(
+                "user",
+                "Remove moderator",
+                "They lose access to this area and are signed out.",
+              ),
+            ]
+          : [
+              roleChange(
+                "moderator",
+                "Make moderator",
+                "Moderators handle reports and can suspend regular accounts, hide pages, disable links and remove uploads.",
+              ),
+              ...(iAmOwner
+                ? [
+                    roleChange(
+                      "admin",
+                      "Make admin",
+                      "Admins can see every account and take any action here, including roles and deleting accounts.",
+                    ),
+                  ]
+                : []),
+            ];
   const notes = d.history.filter((h) => h.action === "admin.note");
   const history = d.history.filter((h) => h.action !== "admin.note");
 
@@ -57,11 +126,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="font-display text-3xl tracking-tight sm:text-4xl">@{u.username ?? "–"}</h1>
-          {owner ? (
-            <Pill tone="accent">Owner</Pill>
-          ) : isStaff(u.role) ? (
-            <Pill tone="accent">Admin</Pill>
-          ) : null}
+          {role ? <Pill tone="accent">{role}</Pill> : null}
           {u.banned ? <Pill tone="bad">Suspended</Pill> : null}
           {!u.emailVerified ? <Pill tone="warn">Unverified</Pill> : null}
           {self ? <Pill>You</Pill> : null}
@@ -159,7 +224,20 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               </div>
               <div className="border-t border-white/[0.06] pt-4">
                 <h3 className="mb-2 text-sm font-medium text-ink-200">Badges</h3>
-                <BadgeForm slug={p.slug} current={p.badges} />
+                {iAmAdmin ? (
+                  <BadgeForm slug={p.slug} current={p.badges} />
+                ) : p.badges.length ? (
+                  <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-200">
+                    {p.badges.map((b) => (
+                      <li key={b} className="flex items-center gap-2">
+                        <BadgeArt badge={b} className="size-5" />
+                        {BADGES[b].label}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-ink-400">None given. Admins give badges.</p>
+                )}
               </div>
             </Glass>
           ))}
@@ -227,11 +305,15 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   ? "You can't suspend, delete or change the role of your own account."
                   : owner
                     ? "This is the owner of Refract. Their account can't be suspended, deleted, signed out or demoted here."
-                    : "This is an admin. Remove their admin role before suspending or deleting the account."}
+                    : u.role === "admin" && !iAmOwner
+                      ? "This is an admin. Only the owner can change an admin's role."
+                      : iAmAdmin
+                        ? `This is a ${role?.toLowerCase()}. Remove their role before suspending or deleting the account.`
+                        : "This is a member of staff. Only an admin can change their account."}
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {!u.emailVerified ? (
+              {iAmAdmin && !u.emailVerified ? (
                 <ConfirmAction
                   label="Mark email verified"
                   title="Mark this email as verified?"
@@ -240,7 +322,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   payload={{ userId: u.id }}
                 />
               ) : null}
-              {self || !owner ? (
+              {self || (!owner && (iAmAdmin || !isStaff(u.role))) ? (
                 <ConfirmAction
                   label="Sign out everywhere"
                   title="Sign this user out on every device?"
@@ -248,26 +330,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   payload={{ userId: u.id }}
                 />
               ) : null}
-              {!self && !owner ? (
-                u.role === "admin" ? (
-                  <ConfirmAction
-                    label="Remove admin"
-                    title="Remove admin role?"
-                    description="They lose access to this area and are signed out."
-                    action={setRole}
-                    payload={{ userId: u.id, role: "user" }}
-                  />
-                ) : (
-                  <ConfirmAction
-                    label="Make admin"
-                    title={`Make @${u.username} an admin?`}
-                    description="Admins can see every account and take any action here."
-                    action={setRole}
-                    payload={{ userId: u.id, role: "admin" }}
-                    confirmText={u.username ?? u.email}
-                  />
-                )
-              ) : null}
+              {roleActions}
               {!protectedTarget ? (
                 u.banned ? (
                   <ConfirmAction
@@ -295,7 +358,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                 )
               ) : null}
             </div>
-            {!protectedTarget ? (
+            {iAmAdmin && !protectedTarget ? (
               <div className="border-t border-white/[0.06] pt-3">
                 <ConfirmAction
                   label="Delete account"
@@ -320,7 +383,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               <ConfirmAction
                 label="Add note"
                 title="Add a staff note"
-                description="Only admins see notes."
+                description="Only staff see notes."
                 action={addNote}
                 payload={{ userId: u.id }}
                 reason={{ label: "Note", required: true }}

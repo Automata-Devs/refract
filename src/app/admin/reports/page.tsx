@@ -6,6 +6,7 @@ import { REPORT_REASONS, type ModerationAction } from "@/lib/validation/report";
 import { listReports } from "@/server/moderation";
 import { DecisionForm, RestoreForm } from "../forms";
 import { Empty, PageHeader } from "../ui";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -82,6 +83,7 @@ function ReportCard({ r }: { r: Report }) {
 }
 
 export default async function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
+  await requireStaff();
   const view = (await searchParams).view === "handled" ? "handled" : "open";
   const reports = await listReports(view);
   const tab = (v: "open" | "handled", label: string) => (

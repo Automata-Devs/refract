@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const hasDb = !!process.env.DATABASE_URL;
@@ -22,7 +22,10 @@ describe.skipIf(!hasDb)("admin tools", async () => {
   const other = mk("other", "admin");
   const target = mk("target");
   const owner = mk("owner", "owner");
-  const all = [staff, other, target, owner];
+  const mod = mk("mod", "moderator");
+  const all = [staff, other, target, owner, mod];
+  const roleOf = async (id: string) =>
+    (await db().select({ role: user.role }).from(user).where(eq(user.id, id)))[0]?.role;
 
   beforeAll(async () => {
     for (const u of all) {
@@ -48,7 +51,7 @@ describe.skipIf(!hasDb)("admin tools", async () => {
   afterAll(async () => {
     await db()
       .delete(auditLog)
-      .where(inArray(auditLog.actorId, [staff.id, target.id, owner.id]));
+      .where(inArray(auditLog.actorId, [staff.id, target.id, owner.id, mod.id]));
     await db()
       .delete(user)
       .where(
@@ -59,18 +62,21 @@ describe.skipIf(!hasDb)("admin tools", async () => {
       );
   });
 
-  it("refuses to act on yourself or on another admin", async () => {
+  it("refuses to act on yourself or on other staff", async () => {
     expect(await admin.banUser(staff.id, staff.id, "testing the guard")).toMatchObject({
       ok: false,
     });
     expect(await admin.banUser(staff.id, other.id, "testing the guard")).toMatchObject({
       ok: false,
-      error: "Remove their admin role first.",
+      error: "Remove their staff role first.",
+    });
+    expect(await admin.banUser(staff.id, mod.id, "testing the guard")).toMatchObject({
+      ok: false,
     });
     expect(await admin.deleteUser(staff.id, other.id, "testing the guard")).toMatchObject({
       ok: false,
     });
-    expect(await admin.setRole(staff.id, staff.id, "user")).toMatchObject({ ok: false });
+    expect(await admin.setRole(staff, staff.id, "user")).toMatchObject({ ok: false });
     const [o] = await db().select().from(user).where(eq(user.id, other.id));
     expect(o).toMatchObject({ banned: false, role: "admin" });
   });
@@ -79,13 +85,52 @@ describe.skipIf(!hasDb)("admin tools", async () => {
     const refused = { ok: false, error: "This is the owner's account." };
     expect(await admin.banUser(staff.id, owner.id, "testing the guard")).toMatchObject(refused);
     expect(await admin.deleteUser(staff.id, owner.id, "testing the guard")).toMatchObject(refused);
-    expect(await admin.revokeSessions(staff.id, owner.id)).toMatchObject(refused);
-    expect(await admin.setRole(staff.id, owner.id, "user")).toMatchObject({ ok: false });
-    expect(await admin.setRole(staff.id, owner.id, "admin")).toMatchObject({ ok: false });
+    expect(await admin.revokeSessions(staff, owner.id)).toMatchObject(refused);
+    expect(await admin.setRole(staff, owner.id, "user")).toMatchObject({ ok: false });
+    expect(await admin.setRole(staff, owner.id, "admin")).toMatchObject({ ok: false });
+    expect(await admin.setRole(owner, owner.id, "user")).toMatchObject({ ok: false });
     const [o] = await db().select().from(user).where(eq(user.id, owner.id));
     expect(o).toMatchObject({ banned: false, role: "owner" });
     // The owner can still sign their own sessions out.
-    expect(await admin.revokeSessions(owner.id, owner.id)).toEqual({ ok: true });
+    expect(await admin.revokeSessions(owner, owner.id)).toEqual({ ok: true });
+  });
+
+  it("only lets the owner give or take away the admin role", async () => {
+    const lost = { ok: false, error: "Only the owner can give or take away the admin role." };
+    expect(await admin.setRole(staff, target.id, "admin")).toMatchObject(lost);
+    expect(await admin.setRole(staff, other.id, "user")).toMatchObject(lost);
+    expect(await admin.setRole(staff, other.id, "moderator")).toMatchObject(lost);
+    expect(await roleOf(other.id)).toBe("admin");
+    // Moderators can't change roles at all.
+    expect(await admin.setRole(mod, target.id, "moderator")).toMatchObject({ ok: false });
+    // An admin can make someone a moderator and take it away again.
+    expect(await admin.setRole(staff, target.id, "moderator")).toEqual({ ok: true });
+    expect(await roleOf(target.id)).toBe("moderator");
+    expect(await admin.setRole(staff, target.id, "user")).toEqual({ ok: true });
+    expect(await roleOf(target.id)).toBeNull();
+    // The owner can make and unmake admins; losing powers signs them out.
+    expect(await admin.setRole(owner, target.id, "admin")).toEqual({ ok: true });
+    await db()
+      .insert(session)
+      .values({
+        id: `s-role-${run}`,
+        token: `t-role-${run}`,
+        userId: target.id,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+    expect(await admin.setRole(owner, target.id, "moderator")).toEqual({ ok: true });
+    expect(await db().select().from(session).where(eq(session.userId, target.id))).toHaveLength(0);
+    expect(await admin.setRole(owner, target.id, "user")).toEqual({ ok: true });
+    expect(await roleOf(target.id)).toBeNull();
+  });
+
+  it("lets moderators sign out regular users but not other staff", async () => {
+    expect(await admin.revokeSessions(mod, other.id)).toMatchObject({
+      ok: false,
+      error: "Only an admin can sign out other staff.",
+    });
+    expect(await admin.revokeSessions(mod, target.id)).toEqual({ ok: true });
+    expect(await admin.revokeSessions(staff, mod.id)).toEqual({ ok: true });
   });
 
   it("suspends an account: signed out, page gone, reason recorded and audited", async () => {
@@ -106,7 +151,7 @@ describe.skipIf(!hasDb)("admin tools", async () => {
     const [log] = await db()
       .select()
       .from(auditLog)
-      .where(eq(auditLog.targetId, target.id))
+      .where(and(eq(auditLog.targetId, target.id), eq(auditLog.action, "admin.ban")))
       .orderBy(auditLog.id);
     expect(log).toMatchObject({ actorId: staff.id, action: "admin.ban" });
 
@@ -155,8 +200,8 @@ describe.skipIf(!hasDb)("admin tools", async () => {
     expect((await admin.listUsers({ q: target.username, filter: "all", page: 0 })).total).toBe(1);
     expect((await admin.listUsers({ q: "%", filter: "all", page: 0 })).total).toBe(0);
     expect(
-      (await admin.listUsers({ q: "", filter: "admins", page: 0 })).rows.map((r) => r.id),
-    ).toEqual(expect.arrayContaining([staff.id, other.id]));
+      (await admin.listUsers({ q: "", filter: "staff", page: 0 })).rows.map((r) => r.id),
+    ).toEqual(expect.arrayContaining([staff.id, other.id, owner.id, mod.id]));
   });
 
   it("summarises the platform", async () => {

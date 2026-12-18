@@ -295,6 +295,8 @@ test("register → verify → build page → publish → visit → click → del
     .first()
     .getAttribute("href");
   expect((await visitor.request.get(firstLink!, { maxRedirects: 0 })).status()).toBe(302);
+  // Everyone who joins during early access has the Early supporter badge.
+  await expect(vp.getByRole("img", { name: /^Early supporter/ })).toBeVisible();
   await visitor.close();
 
   // The owner's own visit isn't counted.
@@ -407,6 +409,19 @@ test("register → verify → build page → publish → visit → click → del
   await expect(guest.getByRole("link", { name: /Second link/ })).toBeVisible();
   await guest.close();
 
+  // Badges can be taken off; the full list says how to get the rest.
+  await page.goto("/dashboard/badges");
+  const mine = page.getByRole("region", { name: "Your badges" });
+  const early = mine.getByRole("button", { name: /Early supporter/ });
+  await expect(early).toHaveAttribute("aria-pressed", "true");
+  await early.click();
+  await expect(early).toHaveAttribute("aria-pressed", "false");
+  await mine.getByRole("button", { name: "Save badges" }).click();
+  await expect(mine.getByRole("status")).toHaveText("Saved");
+  await expect(page.getByRole("region", { name: "All badges" })).toContainText(
+    "Reach 1,000 views with Show view count turned on.",
+  );
+
   // A page marked sensitive asks visitors to confirm their age first.
   await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
@@ -421,6 +436,8 @@ test("register → verify → build page → publish → visit → click → del
   expect(await adult.locator('meta[name="rating"]').getAttribute("content")).toBe("adult");
   await warning.getByRole("button", { name: /18 or older/ }).click();
   await expect(adult.getByRole("heading", { name: "E2E Tester" })).toBeVisible();
+  // Saving the Profile screen kept the badge that was taken off on the Badges screen.
+  await expect(adult.getByRole("img", { name: /^Early supporter/ })).toHaveCount(0);
   await adult.reload();
   await expect(adult.getByRole("heading", { name: "E2E Tester" })).toBeVisible();
   await adult.close();

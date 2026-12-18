@@ -49,6 +49,8 @@ export function Editor(props: Props) {
     extras,
     badges: props.badges,
     viewCount: props.viewCount,
+    joinedAt: props.joinedAt,
+    team: props.team,
   };
 
   return (

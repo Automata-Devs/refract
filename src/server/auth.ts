@@ -123,8 +123,13 @@ function createAuth() {
       // audit log and protects the owner. The plugin's own HTTP admin endpoints get no powers, so
       // they can't be used to get around either.
       admin({
-        roles: { user: userAc, admin: NO_PLUGIN_POWERS, owner: NO_PLUGIN_POWERS },
-        adminRoles: ["admin", "owner"],
+        roles: {
+          user: userAc,
+          moderator: NO_PLUGIN_POWERS,
+          admin: NO_PLUGIN_POWERS,
+          owner: NO_PLUGIN_POWERS,
+        },
+        adminRoles: ["moderator", "admin", "owner"],
       }),
       // Authenticator-app codes for password sign-ins; Google and Discord use their own.
       twoFactor({

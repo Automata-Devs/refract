@@ -16,6 +16,7 @@ import {
   Rows,
 } from "../ui";
 import { BADGES } from "@/lib/validation/details";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Pages" };
 
@@ -28,6 +29,7 @@ const LABELS: Record<PageFilter, string> = {
 };
 
 export default async function PagesPage({ searchParams }: PageProps<"/admin/pages">) {
+  await requireStaff();
   const sp = await searchParams;
   const f = param(sp, "filter");
   const filter = (PAGE_FILTERS as readonly string[]).includes(f) ? (f as PageFilter) : "all";

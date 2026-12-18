@@ -3,7 +3,13 @@ import { limitReached, publicLinkData, readLinkAccess } from "@/lib/validation/l
 import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { toBlockRow } from "@/lib/validation/blocks";
-import { readBadges, readExtras, type Badge, type ProfileExtras } from "@/lib/validation/details";
+import { roleBadges } from "@/lib/roles";
+import {
+  readBadges,
+  readExtras,
+  type GrantedBadge,
+  type ProfileExtras,
+} from "@/lib/validation/details";
 import { block, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import type { LinkIcon } from "@/lib/link-icons";
@@ -87,6 +93,15 @@ export async function getOwnProfile(userId: string, profileId?: string | null) {
     .where(eq(block.profileId, p.id))
     .orderBy(asc(block.position));
   return { ...p, blocks };
+}
+
+/** When the account was made and its role, for automatic badges. */
+export async function badgeFacts(userId: string) {
+  const [row] = await db()
+    .select({ createdAt: user.createdAt, role: user.role })
+    .from(user)
+    .where(eq(user.id, userId));
+  return { joinedAt: row?.createdAt.toISOString(), team: roleBadges(row?.role) };
 }
 
 /** The user's first page (their username page), as a reference for page-level writes. */
@@ -182,7 +197,7 @@ export async function getPublicProfile(slug: string) {
   // One round trip: the hot path for every page view.
   const [[row], blocks] = await db().batch([
     db()
-      .select({ profile, banned: user.banned })
+      .select({ profile, banned: user.banned, role: user.role, joinedAt: user.createdAt })
       .from(profile)
       .innerJoin(user, eq(user.id, profile.userId))
       .where(and(bySlug, eq(profile.published, true), isNull(profile.suspendedAt)))
@@ -211,6 +226,7 @@ export async function getPublicProfile(slug: string) {
   ]);
   if (!row || row.banned) return null;
   const p = row.profile;
+  const extras = readExtras(p.details);
   // Never expose owner ids or moderation state on public pages.
   return {
     id: p.id,
@@ -220,9 +236,11 @@ export async function getPublicProfile(slug: string) {
     theme: p.theme,
     avatarKey: p.avatarKey,
     verifiedDomain: p.verifiedDomain,
-    extras: readExtras(p.details),
+    extras,
     badges: readBadges(p.badges),
+    team: roleBadges(row.role).filter((b) => !extras.hiddenBadges.includes(b)),
     viewCount: p.viewCount,
+    joinedAt: row.joinedAt.toISOString(),
     // Links: drop ones whose click limit is used up, and never send lock secrets to the page.
     blocks: blocks
       .filter((b) => b.type !== "link" || !limitReached(readLinkAccess(b.data)))
@@ -286,12 +304,19 @@ export async function updateProfileDetails(
   await db().update(profile).set(data).where(ownedBy(page));
 }
 
-export async function updateExtras(page: PageRef, extras: ProfileExtras) {
-  await db().update(profile).set({ details: extras }).where(ownedBy(page));
+/**
+ * Saves some of the page's extras and keeps the rest, so the Profile screen and the Badges screen
+ * can't overwrite each other's settings.
+ */
+export async function updateExtras(page: PageRef, extras: Partial<ProfileExtras>) {
+  await db()
+    .update(profile)
+    .set({ details: sql`${profile.details} || ${JSON.stringify(extras)}::jsonb` })
+    .where(ownedBy(page));
 }
 
 /** Staff only: callers must check the admin role. Returns the profile's slug, or null. */
-export async function setBadges(slug: string, badges: Badge[]) {
+export async function setBadges(slug: string, badges: GrantedBadge[]) {
   const [row] = await db()
     .update(profile)
     .set({ badges })

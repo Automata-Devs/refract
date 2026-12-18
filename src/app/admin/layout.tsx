@@ -8,7 +8,8 @@ import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { buttonClass } from "@/components/ui/button";
 import type { SearchEntry } from "@/components/shell/search";
 import { openReportCount } from "@/server/admin";
-import { requireAdmin } from "@/server/session";
+import { isAdmin, roleLabel } from "@/lib/roles";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Admin" },
@@ -22,7 +23,8 @@ const tag = (
 );
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  const me = await requireAdmin();
+  const me = await requireStaff();
+  const admin = isAdmin(me.role);
   const open = await openReportCount();
 
   const groups: NavGroup[] = [
@@ -47,7 +49,15 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               </span>
             ) : undefined,
         },
-        { href: "/admin/audit", label: "Audit log", icon: <GlassIcon icon={NAV_ICONS.audit} /> },
+        ...(admin
+          ? [
+              {
+                href: "/admin/audit",
+                label: "Audit log",
+                icon: <GlassIcon icon={NAV_ICONS.audit} />,
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -68,7 +78,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       href: "/admin/reports",
       keywords: ["abuse", "moderation", "queue", "flags"],
     },
-    { title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] },
+    ...(admin
+      ? [{ title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] }]
+      : []),
     { title: "Users", href: "/admin/users", keywords: ["accounts", "suspend", "ban", "verify"] },
     { title: "Pages", href: "/admin/pages", keywords: ["profiles", "unpublish", "slugs"] },
     { title: "Links", href: "/admin/links", keywords: ["urls", "domains", "spam"] },
@@ -95,7 +107,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               Back to dashboard
             </Link>
             <p className="truncate pl-1 font-mono text-xs text-ink-400">
-              Signed in as <span className="text-ink-200">@{me.username}</span>
+              <span className="text-ink-200">@{me.username}</span> · {roleLabel(me.role)}
             </p>
           </div>
         }

@@ -5,6 +5,7 @@ import { listMedia, PAGE_SIZE } from "@/server/admin";
 import { removeMedia } from "../actions";
 import { ConfirmAction } from "../forms";
 import { ago, Empty, PageHeader, pageOf, Pagination } from "../ui";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Media" };
 
@@ -24,6 +25,7 @@ const size = (b: number | null) =>
       : `${Math.round(b / 1024)} KB`;
 
 export default async function MediaPage({ searchParams }: PageProps<"/admin/media">) {
+  await requireStaff();
   const sp = await searchParams;
   const page = pageOf(sp);
   const { rows, total } = await listMedia(page);

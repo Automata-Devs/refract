@@ -17,6 +17,7 @@ const extras = (patch: Partial<NonNullable<ProfileViewData["extras"]>>) => ({
   sensitive: false,
   discordId: "",
   lastfm: "",
+  hiddenBadges: [],
   ...patch,
 });
 

@@ -53,6 +53,9 @@ const RESERVED = new Set([
   "robots",
   "favicon",
   "_next",
+  "badges",
+  "beta",
+  "feedback",
   // impersonation
   "refract",
   "official",

@@ -9,7 +9,7 @@ import { TextareaField } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import { MODERATION_ACTIONS, type ModerationAction } from "@/lib/validation/report";
 import { BadgeArt } from "@/components/profile/badges";
-import { BADGES, BADGE_IDS, type Badge } from "@/lib/validation/details";
+import { BADGES, GRANTED_BADGE_IDS, type GrantedBadge } from "@/lib/validation/details";
 import { decideReport, restoreReportedPage, setProfileBadges } from "./actions";
 import { cn } from "@/lib/cn";
 
@@ -103,7 +103,7 @@ export function RestoreForm({ profileId }: { profileId: string }) {
   );
 }
 
-export function BadgeForm({ slug, current }: { slug: string; current: Badge[] }) {
+export function BadgeForm({ slug, current }: { slug: string; current: GrantedBadge[] }) {
   const { pending, error, submit } = useSubmit(setProfileBadges);
   const [badges, setBadges] = useState(current);
   const [saved, setSaved] = useState(false);
@@ -116,10 +116,14 @@ export function BadgeForm({ slug, current }: { slug: string; current: Badge[] })
         setSaved(true);
       }}
     >
-      <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
+      <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-2">
         <legend className="sr-only">Badges for @{slug}</legend>
-        {BADGE_IDS.map((b) => (
-          <label key={b} className="flex items-center gap-2 text-sm text-ink-200">
+        {GRANTED_BADGE_IDS.map((b) => (
+          <label
+            key={b}
+            title={BADGES[b].unlock}
+            className="flex items-center gap-2 text-sm text-ink-200"
+          >
             <input
               type="checkbox"
               className="size-4 accent-(--accent)"

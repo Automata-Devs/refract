@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-import { isOwner, isStaff } from "@/lib/roles";
+import { roleLabel } from "@/lib/roles";
 import { listUsers, PAGE_SIZE, USER_FILTERS, type UserFilter } from "@/server/admin";
 import {
   ago,
@@ -15,6 +15,7 @@ import {
   Pill,
   Rows,
 } from "../ui";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -23,10 +24,11 @@ const LABELS: Record<UserFilter, string> = {
   new: "New this week",
   unverified: "Unverified",
   banned: "Suspended",
-  admins: "Admins",
+  staff: "Staff",
 };
 
 export default async function UsersPage({ searchParams }: PageProps<"/admin/users">) {
+  await requireStaff();
   const sp = await searchParams;
   const q = param(sp, "q");
   const f = param(sp, "filter");
@@ -62,11 +64,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <span className="block truncate text-xs text-ink-400">{u.email}</span>
               </Link>
               <span className="flex flex-wrap gap-1">
-                {isOwner(u.role) ? (
-                  <Pill tone="accent">Owner</Pill>
-                ) : isStaff(u.role) ? (
-                  <Pill tone="accent">Admin</Pill>
-                ) : null}
+                {roleLabel(u.role) ? <Pill tone="accent">{roleLabel(u.role)}</Pill> : null}
                 {u.banned ? <Pill tone="bad">Suspended</Pill> : null}
                 {!u.emailVerified ? <Pill tone="warn">Unverified</Pill> : null}
                 {u.suspended ? (

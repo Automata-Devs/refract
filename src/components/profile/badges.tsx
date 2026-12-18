@@ -16,7 +16,7 @@ export function BadgeArt({ badge, className }: { badge: Badge; className?: strin
   );
 }
 
-/** Staff-granted badges, shown after the name. Each has a visible tooltip and an accessible name. */
+/** Badges shown after the name. Each has a visible tooltip saying what it means, and an accessible name. */
 export function Badges({ badges }: { badges: Badge[] }) {
   if (badges.length === 0) return null;
   return (
@@ -25,8 +25,7 @@ export function Badges({ badges }: { badges: Badge[] }) {
         <li key={b} className="group relative">
           <span
             role="img"
-            aria-label={BADGES[b].label}
-            title={BADGES[b].label}
+            aria-label={`${BADGES[b].label}: ${BADGES[b].about}`}
             tabIndex={0}
             className="grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--accent)"
           >
@@ -37,9 +36,10 @@ export function Badges({ badges }: { badges: Badge[] }) {
           </span>
           <span
             aria-hidden
-            className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-md border border-(--p-border) bg-(--p-surface) px-2 py-1 text-[0.6875rem] font-medium whitespace-nowrap text-(--p-text) opacity-0 backdrop-blur-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+            className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 w-max max-w-52 -translate-x-1/2 rounded-md border border-(--p-border) bg-(--p-surface) px-2 py-1 text-center text-[0.6875rem] leading-snug text-(--p-text) opacity-0 backdrop-blur-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
           >
-            {BADGES[b].label}
+            <span className="block font-semibold">{BADGES[b].label}</span>
+            <span className="block opacity-75">{BADGES[b].about}</span>
           </span>
         </li>
       ))}

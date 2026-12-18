@@ -3,14 +3,15 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql }
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/db";
 import { account, auditLog, block, profile, report, session, user } from "@/db/schema";
-import { isOwner, isStaff } from "@/lib/roles";
+import { asRole, isAdmin, isOwner, isStaff, type Role } from "@/lib/roles";
 import { readBadges } from "@/lib/validation/details";
 import { deleteMedia, mediaKeysOf } from "./media";
 import { deleteShareImages } from "./share-image";
 
 /*
- * Staff tools. Every function here assumes the caller already checked `requireAdmin()`; every
- * change writes an audit_log row in the same batch, so a change and its record can't diverge.
+ * Staff tools. Every function here assumes the caller already checked `requireStaff()` (or
+ * `requireAdmin()` for admin-only ones, see app/admin/actions.ts); every change writes an
+ * audit_log row in the same batch, so a change and its record can't diverge.
  */
 
 export const PAGE_SIZE = 40;
@@ -29,7 +30,7 @@ export async function overview() {
         month: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '30 days')::int`,
         verified: sql<number>`count(*) filter (where ${user.emailVerified})::int`,
         banned: sql<number>`count(*) filter (where ${user.banned})::int`,
-        admins: sql<number>`count(*) filter (where ${user.role} in ('admin', 'owner'))::int`,
+        staff: sql<number>`count(*) filter (where ${user.role} in ('moderator', 'admin', 'owner'))::int`,
       })
       .from(user),
     db()
@@ -90,7 +91,7 @@ export async function overview() {
 // ---------------------------------------------------------------------------------------------
 // Users
 
-export const USER_FILTERS = ["all", "new", "unverified", "banned", "admins"] as const;
+export const USER_FILTERS = ["all", "new", "unverified", "banned", "staff"] as const;
 export type UserFilter = (typeof USER_FILTERS)[number];
 
 export async function listUsers({
@@ -114,7 +115,7 @@ export async function listUsers({
     filter === "new" ? sql`${user.createdAt} > now() - interval '7 days'` : undefined,
     filter === "unverified" ? eq(user.emailVerified, false) : undefined,
     filter === "banned" ? eq(user.banned, true) : undefined,
-    filter === "admins" ? inArray(user.role, ["admin", "owner"]) : undefined,
+    filter === "staff" ? inArray(user.role, ["moderator", "admin", "owner"]) : undefined,
   );
   const [rows, [{ total }]] = await db().batch([
     db()
@@ -229,13 +230,16 @@ type Guard = { ok: true } | { ok: false; error: string };
 const roleOf = async (userId: string) =>
   (await db().select({ role: user.role }).from(user).where(eq(user.id, userId)))[0]?.role ?? null;
 
-/** Staff can't act on themselves or on other admins with these tools: that needs a second admin. */
+/** Who is acting, for checks that depend on their role. */
+export type Actor = { id: string; role?: string | null };
+
+/** Staff can't suspend or delete themselves or other staff: remove the staff role first. */
 async function guardTarget(adminId: string, targetId: string): Promise<Guard> {
   if (adminId === targetId) return { ok: false, error: "You can't do this to your own account." };
   const [t] = await db().select({ role: user.role }).from(user).where(eq(user.id, targetId));
   if (!t) return { ok: false, error: "User not found." };
   if (isOwner(t.role)) return { ok: false, error: "This is the owner's account." };
-  if (isStaff(t.role)) return { ok: false, error: "Remove their admin role first." };
+  if (isStaff(t.role)) return { ok: false, error: "Remove their staff role first." };
   return { ok: true };
 }
 
@@ -300,14 +304,18 @@ export async function unbanUser(adminId: string, userId: string, note: string) {
   ]);
 }
 
-export async function revokeSessions(adminId: string, userId: string) {
-  if (adminId !== userId && isOwner(await roleOf(userId)))
-    return { ok: false as const, error: "This is the owner's account." };
+export async function revokeSessions(actor: Actor, userId: string): Promise<Guard> {
+  if (actor.id !== userId) {
+    const role = await roleOf(userId);
+    if (isOwner(role)) return { ok: false, error: "This is the owner's account." };
+    if (isStaff(role) && !isAdmin(actor.role))
+      return { ok: false, error: "Only an admin can sign out other staff." };
+  }
   await run([
     db().delete(session).where(eq(session.userId, userId)),
-    log(adminId, "admin.revoke_sessions", "user", userId),
+    log(actor.id, "admin.revoke_sessions", "user", userId),
   ]);
-  return { ok: true as const };
+  return { ok: true };
 }
 
 export async function verifyEmail(adminId: string, userId: string) {
@@ -317,20 +325,35 @@ export async function verifyEmail(adminId: string, userId: string) {
   ]);
 }
 
-export async function setRole(adminId: string, userId: string, role: "admin" | "user") {
-  if (adminId === userId) return { ok: false as const, error: "You can't change your own role." };
-  if (isOwner(await roleOf(userId)))
-    return { ok: false as const, error: "The owner's role can't be changed here." };
+/** Roles the console can give. The owner role is only ever set in the database. */
+export const ASSIGNABLE_ROLES = ["admin", "moderator", "user"] as const;
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+const RANK: Record<Role, number> = { moderator: 1, admin: 2, owner: 3 };
+const rank = (role: string | null | undefined) => {
+  const r = asRole(role);
+  return r ? RANK[r] : 0;
+};
+
+/**
+ * Admins can make people moderators or take that away; only the owner can give or remove the
+ * admin role. Nobody changes their own role or the owner's.
+ */
+export async function setRole(actor: Actor, userId: string, role: AssignableRole): Promise<Guard> {
+  if (!isAdmin(actor.role)) return { ok: false, error: "Only admins can change roles." };
+  if (actor.id === userId) return { ok: false, error: "You can't change your own role." };
+  const current = await roleOf(userId);
+  if (isOwner(current)) return { ok: false, error: "The owner's role can't be changed here." };
+  if ((role === "admin" || current === "admin") && !isOwner(actor.role))
+    return { ok: false, error: "Only the owner can give or take away the admin role." };
+  const next = role === "user" ? null : role;
   await run([
-    db()
-      .update(user)
-      .set({ role: role === "admin" ? "admin" : null })
-      .where(eq(user.id, userId)),
-    // A demoted admin must sign in again so the old role can't linger in a session.
-    ...(role === "user" ? [db().delete(session).where(eq(session.userId, userId))] : []),
-    log(adminId, "admin.set_role", "user", userId, { role }),
+    db().update(user).set({ role: next }).where(eq(user.id, userId)),
+    // Someone who loses powers signs in again, so nothing from the old role lingers in a session.
+    ...(rank(next) < rank(current) ? [db().delete(session).where(eq(session.userId, userId))] : []),
+    log(actor.id, "admin.set_role", "user", userId, { role, from: current ?? "user" }),
   ]);
-  return { ok: true as const };
+  return { ok: true };
 }
 
 export async function addNote(adminId: string, userId: string, note: string) {

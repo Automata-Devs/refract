@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { LAYOUT_INFO, LayoutSketch } from "@/components/profile/layout-sketch";
 import { PhoneFrame } from "@/components/profile/phone-frame";
 import { Scene } from "@/components/scene";
+import { inEarlyAccess } from "@/config/early-access";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { buttonClass } from "@/components/ui/button";
@@ -80,6 +81,23 @@ const PRIVACY = [
 ];
 
 const FAQ: { q: string; a: ReactNode }[] = [
+  ...(inEarlyAccess()
+    ? [
+        {
+          q: "What does early access mean?",
+          a: (
+            <>
+              Refract is new and still changing. Everything works, but expect the odd rough edge
+              while we finish it. Everyone who signs up now keeps the{" "}
+              <Link href="/badges" className="underline underline-offset-2 hover:text-ink-100">
+                Early supporter badge
+              </Link>{" "}
+              for good, and feedback goes straight to the people building it.
+            </>
+          ),
+        },
+      ]
+    : []),
   {
     q: "Is Refract free?",
     a: `Yes. Everything on this page is free right now, including up to ${FREE_PAGES} pages per account. No card needed to start.`,
@@ -165,9 +183,18 @@ export default function Home() {
 
       <main className="flex-1">
         <section className="mx-auto flex max-w-3xl flex-col items-center px-5 pt-16 text-center sm:pt-24">
-          <p className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[0.6875rem] tracking-[0.16em] text-ink-300 uppercase">
-            Link-in-bio for people who make things
-          </p>
+          {inEarlyAccess() ? (
+            <Link
+              href="/badges"
+              className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[0.6875rem] tracking-[0.16em] text-ink-300 uppercase transition-colors hover:border-white/20 hover:text-ink-100"
+            >
+              Early access · join now for the Early supporter badge
+            </Link>
+          ) : (
+            <p className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[0.6875rem] tracking-[0.16em] text-ink-300 uppercase">
+              Link-in-bio for people who make things
+            </p>
+          )}
           <h1 className="mt-6 animate-rise font-display text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95] tracking-[-0.02em] text-balance [animation-delay:60ms]">
             Your corner of the internet, <em className="text-(--accent)">refracted.</em>
           </h1>
@@ -177,7 +204,11 @@ export default function Home() {
           </p>
           <div className="mt-8 flex w-full animate-rise flex-col items-center gap-3 [animation-delay:180ms]">
             <ClaimForm id="claim" hero />
-            <p className="text-sm text-ink-400">Free to start. No card needed.</p>
+            <p className="text-sm text-ink-400">
+              {inEarlyAccess()
+                ? "Free during early access. No card needed."
+                : "Free to start. No card needed."}
+            </p>
           </div>
         </section>
 

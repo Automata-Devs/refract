@@ -11,6 +11,7 @@ const COLUMNS = [
       ["Features", "/#features"],
       ["Layouts", "/#layouts"],
       ["Questions", "/#faq"],
+      ["Badges", "/badges"],
       ["Create a page", "/signup"],
     ],
   },

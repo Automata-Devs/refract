@@ -90,7 +90,16 @@ export async function saveProfileDetails(pageId: unknown, input: unknown): Promi
 
 export async function saveExtras(pageId: unknown, input: unknown): Promise<ActionResult> {
   const { page, slug } = await ownerOf(pageId);
-  const parsed = profileExtrasSchema.safeParse(input);
+  const parsed = profileExtrasSchema.omit({ hiddenBadges: true }).safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  await profiles.updateExtras(page, parsed.data);
+  return done(slug);
+}
+
+/** Which badges are equipped: the page stores the ones taken off. */
+export async function saveBadges(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug } = await ownerOf(pageId);
+  const parsed = profileExtrasSchema.pick({ hiddenBadges: true }).safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   await profiles.updateExtras(page, parsed.data);
   return done(slug);

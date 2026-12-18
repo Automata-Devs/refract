@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
 import { MEDIA_KEY } from "@/lib/media";
-import { BADGE_IDS } from "@/lib/validation/details";
+import { GRANTED_BADGE_IDS } from "@/lib/validation/details";
 import { idSchema } from "@/lib/validation/profile";
 import { decisionSchema } from "@/lib/validation/report";
 import { usernameSchema } from "@/lib/validation/username";
@@ -13,21 +13,39 @@ import * as admin from "@/server/admin";
 import { audit } from "@/server/audit";
 import { decide, restorePage } from "@/server/moderation";
 import { setBadges } from "@/server/profiles";
-import { requireAdmin } from "@/server/session";
+import { requireAdmin, requireStaff } from "@/server/session";
 
-/** Every action re-checks the admin role on the server; the UI hiding buttons is not security. */
-async function guarded<S extends z.ZodType>(
+type Me = { id: string; role?: string | null };
+
+/**
+ * Every action re-checks the role on the server; the UI hiding buttons is not security. Staff
+ * actions are open to moderators too; `admin` ones need the admin or owner role.
+ */
+async function run<S extends z.ZodType>(
+  check: () => Promise<Me>,
   schema: S,
   input: unknown,
-  fn: (adminId: string, data: z.infer<S>) => Promise<ActionResult | void>,
+  fn: (me: Me, data: z.infer<S>) => Promise<ActionResult | void>,
 ): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await check();
   const parsed = schema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  const res = await fn(me.id, parsed.data);
+  const res = await fn(me, parsed.data);
   revalidatePath("/admin", "layout");
   return res ?? { ok: true };
 }
+
+const staff = <S extends z.ZodType>(
+  schema: S,
+  input: unknown,
+  fn: (me: Me, data: z.infer<S>) => Promise<ActionResult | void>,
+) => run(requireStaff, schema, input, fn);
+
+const adminOnly = <S extends z.ZodType>(
+  schema: S,
+  input: unknown,
+  fn: (me: Me, data: z.infer<S>) => Promise<ActionResult | void>,
+) => run(requireAdmin, schema, input, fn);
 
 const reason = z
   .string()
@@ -38,84 +56,88 @@ const note = z.string().trim().max(2000).default("");
 const userId = z.string().min(1).max(100);
 
 export async function decideReport(input: unknown) {
-  return guarded(decisionSchema, input, (id, data) => decide(id, data));
+  return staff(decisionSchema, input, (me, data) => decide(me.id, data));
 }
 
 export async function restoreReportedPage(input: unknown) {
-  return guarded(z.object({ profileId: idSchema, reason }), input, async (id, d) => {
-    await restorePage(id, d.profileId, d.reason);
+  return staff(z.object({ profileId: idSchema, reason }), input, async (me, d) => {
+    await restorePage(me.id, d.profileId, d.reason);
   });
 }
 
 export async function setProfileBadges(input: unknown) {
   const schema = z.object({
     slug: usernameSchema,
-    badges: z.array(z.enum(BADGE_IDS)).max(BADGE_IDS.length),
+    badges: z.array(z.enum(GRANTED_BADGE_IDS)).max(GRANTED_BADGE_IDS.length),
   });
-  return guarded(schema, input, async (id, d) => {
+  return adminOnly(schema, input, async (me, d) => {
     const badges = [...new Set(d.badges)];
     const row = await setBadges(d.slug, badges);
     if (!row) return { ok: false, error: "No page with that username" };
-    await audit(id, "profile.badges", { type: "profile", id: row.id }, { badges });
+    await audit(me.id, "profile.badges", { type: "profile", id: row.id }, { badges });
     revalidatePath(`/${row.slug}`);
   });
 }
 
 export async function banUser(input: unknown) {
-  return guarded(z.object({ userId, reason }), input, async (id, d) => {
-    const res = await admin.banUser(id, d.userId, d.reason);
+  return staff(z.object({ userId, reason }), input, async (me, d) => {
+    const res = await admin.banUser(me.id, d.userId, d.reason);
     if (!res.ok) return res;
   });
 }
 
 export async function unbanUser(input: unknown) {
-  return guarded(z.object({ userId, reason: note }), input, async (id, d) => {
-    await admin.unbanUser(id, d.userId, d.reason);
+  return staff(z.object({ userId, reason: note }), input, async (me, d) => {
+    await admin.unbanUser(me.id, d.userId, d.reason);
   });
 }
 
 export async function revokeSessions(input: unknown) {
-  return guarded(z.object({ userId }), input, async (id, d) => {
-    const res = await admin.revokeSessions(id, d.userId);
+  return staff(z.object({ userId }), input, async (me, d) => {
+    const res = await admin.revokeSessions(me, d.userId);
     if (!res.ok) return res;
   });
 }
 
 export async function verifyEmail(input: unknown) {
-  return guarded(z.object({ userId }), input, async (id, d) => {
-    await admin.verifyEmail(id, d.userId);
+  return adminOnly(z.object({ userId }), input, async (me, d) => {
+    await admin.verifyEmail(me.id, d.userId);
   });
 }
 
 export async function setRole(input: unknown) {
-  return guarded(z.object({ userId, role: z.enum(["admin", "user"]) }), input, async (id, d) => {
-    const res = await admin.setRole(id, d.userId, d.role);
-    if (!res.ok) return res;
-  });
+  return adminOnly(
+    z.object({ userId, role: z.enum(admin.ASSIGNABLE_ROLES) }),
+    input,
+    async (me, d) => {
+      const res = await admin.setRole(me, d.userId, d.role);
+      if (!res.ok) return res;
+    },
+  );
 }
 
 export async function addNote(input: unknown) {
-  return guarded(
+  return staff(
     z.object({ userId, reason: z.string().trim().min(2, "Write a note").max(2000) }),
     input,
-    async (id, d) => {
-      await admin.addNote(id, d.userId, d.reason);
+    async (me, d) => {
+      await admin.addNote(me.id, d.userId, d.reason);
     },
   );
 }
 
 export async function deleteUser(input: unknown) {
-  const res = await guarded(
+  const res = await adminOnly(
     z.object({ userId, reason, confirm: z.string() }),
     input,
-    async (id, d) => {
+    async (me, d) => {
       const detail = await admin.getUserDetail(d.userId);
       if (!detail) return { ok: false, error: "User not found." };
       const expected = detail.user.username ?? detail.user.email;
       if (d.confirm.trim() !== expected) {
         return { ok: false, error: `Type ${expected} to confirm.` };
       }
-      const r = await admin.deleteUser(id, d.userId, d.reason);
+      const r = await admin.deleteUser(me.id, d.userId, d.reason);
       if (!r.ok) return r;
     },
   );
@@ -124,27 +146,27 @@ export async function deleteUser(input: unknown) {
 }
 
 export async function suspendPage(input: unknown) {
-  return guarded(z.object({ profileId: idSchema, reason }), input, async (id, d) => {
-    await admin.suspendPage(id, d.profileId, d.reason);
+  return staff(z.object({ profileId: idSchema, reason }), input, async (me, d) => {
+    await admin.suspendPage(me.id, d.profileId, d.reason);
   });
 }
 
 export async function flagLink(input: unknown) {
-  return guarded(z.object({ blockId: idSchema, reason }), input, async (id, d) => {
-    if (!(await admin.setLinkSafety(id, d.blockId, "flagged", d.reason)))
+  return staff(z.object({ blockId: idSchema, reason }), input, async (me, d) => {
+    if (!(await admin.setLinkSafety(me.id, d.blockId, "flagged", d.reason)))
       return { ok: false, error: "Link not found." };
   });
 }
 
 export async function clearLink(input: unknown) {
-  return guarded(z.object({ blockId: idSchema, reason: note }), input, async (id, d) => {
-    if (!(await admin.setLinkSafety(id, d.blockId, "safe", d.reason)))
+  return staff(z.object({ blockId: idSchema, reason: note }), input, async (me, d) => {
+    if (!(await admin.setLinkSafety(me.id, d.blockId, "safe", d.reason)))
       return { ok: false, error: "Link not found." };
   });
 }
 
 export async function removeMedia(input: unknown) {
-  return guarded(z.object({ key: z.string().regex(MEDIA_KEY), reason }), input, async (id, d) => {
-    await admin.removeMedia(id, d.key, d.reason);
+  return staff(z.object({ key: z.string().regex(MEDIA_KEY), reason }), input, async (me, d) => {
+    await admin.removeMedia(me.id, d.key, d.reason);
   });
 }

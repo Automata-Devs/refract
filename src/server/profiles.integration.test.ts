@@ -260,6 +260,7 @@ describe.skipIf(!hasDb)("profile extras", async () => {
   const { profile, user } = await import("@/db/schema");
   const profiles = await import("./profiles");
   const { recordEvent } = await import("./analytics");
+  const { readExtras } = await import("@/lib/validation/details");
   const run = Date.now().toString(36);
   const owner = { id: `test-extras-${run}`, username: `extras_${run}` };
 
@@ -294,6 +295,11 @@ describe.skipIf(!hasDb)("profile extras", async () => {
       discordId: "94490510688792576",
       lastfm: "",
     });
+    await profiles.updateExtras((await profiles.firstPage(owner.id))!, { hiddenBadges: ["early"] });
+    expect(readExtras((await profiles.getOwnProfile(owner.id))!.details)).toMatchObject({
+      pronouns: "they/them",
+      hiddenBadges: ["early"],
+    });
     expect(await profiles.getPresenceSettings(own.id)).toBeNull(); // not published yet
     await profiles.setPublished((await profiles.firstPage(owner.id))!, true);
     expect(await profiles.getPresenceSettings(own.id)).toEqual({
@@ -324,15 +330,35 @@ describe.skipIf(!hasDb)("profile extras", async () => {
 
   it("sets badges only through the staff path and ignores unknown ones on read", async () => {
     expect(
-      await profiles.setBadges(owner.username.toUpperCase(), ["verified", "early"]),
+      await profiles.setBadges(owner.username.toUpperCase(), ["verified", "tester"]),
     ).toMatchObject({
       slug: owner.username,
     });
     await db()
       .update(profile)
-      .set({ badges: ["verified", "made-up"] })
+      .set({ badges: ["verified", "made-up", "staff"] })
       .where(eq(profile.userId, owner.id));
-    expect((await profiles.getPublicProfile(owner.username))?.badges).toEqual(["verified"]);
-    expect(await profiles.setBadges("nobody_here_zz", ["staff"])).toBeNull();
+    // Team badges come from the role, never from storage.
+    const page = await profiles.getPublicProfile(owner.username);
+    expect(page?.badges).toEqual(["verified"]);
+    expect(page?.team).toEqual([]);
+    expect(await profiles.setBadges("nobody_here_zz", ["verified"])).toBeNull();
+  });
+
+  it("gives team badges by role and doesn't send ones the owner took off", async () => {
+    await db().update(user).set({ role: "moderator" }).where(eq(user.id, owner.id));
+    try {
+      const page = (await profiles.firstPage(owner.id))!;
+      await profiles.updateExtras(page, { hiddenBadges: [] });
+      expect((await profiles.getPublicProfile(owner.username))?.team).toEqual([
+        "staff",
+        "moderator",
+      ]);
+      await profiles.updateExtras(page, { hiddenBadges: ["moderator"] });
+      expect((await profiles.getPublicProfile(owner.username))?.team).toEqual(["staff"]);
+      expect((await profiles.badgeFacts(owner.id)).team).toEqual(["staff", "moderator"]);
+    } finally {
+      await db().update(user).set({ role: null }).where(eq(user.id, owner.id));
+    }
   });
 });

@@ -4,14 +4,16 @@ import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
 import { readBadges, readExtras } from "@/lib/validation/details";
 import { readTheme } from "@/lib/validation/theme";
 import { getCurrentProfile } from "@/server/current-page";
+import { badgeFacts } from "@/server/profiles";
 import { listSavedThemes } from "@/server/themes";
 import type { EditorBlock } from "./blocks-editor";
 
 /** Everything the page editor screens need about the page being edited. */
 export async function loadEditor(userId: string, { themes = false } = {}) {
-  const [profile, savedThemes] = await Promise.all([
+  const [profile, savedThemes, facts] = await Promise.all([
     getCurrentProfile(userId).then((p) => p!),
     themes ? listSavedThemes(userId) : Promise.resolve([]),
+    badgeFacts(userId),
   ]);
   const blocks: EditorBlock[] = profile.blocks.map((b) => ({
     id: b.id,
@@ -33,6 +35,8 @@ export async function loadEditor(userId: string, { themes = false } = {}) {
       extras: readExtras(profile.details),
       badges: readBadges(profile.badges),
       viewCount: profile.viewCount,
+      joinedAt: facts.joinedAt,
+      team: facts.team,
       published: profile.published,
       lastfmAvailable: !!process.env.LASTFM_API_KEY,
       avatarKey: profile.avatarKey,

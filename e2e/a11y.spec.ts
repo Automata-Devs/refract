@@ -14,6 +14,7 @@ const PUBLIC_PAGES = [
   "/terms",
   "/privacy",
   "/cookies",
+  "/badges",
   "/contact",
   "/contact?profile=someone",
   "/this-page-does-not-exist",
@@ -65,6 +66,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
       "/analytics",
       "/settings",
       "/pages",
+      "/badges",
       "/appearance",
     ]) {
       await page.goto(`/dashboard${screen}`);
@@ -247,6 +249,20 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await del.getByRole("button", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/admin\/users\?deleted=1/);
   expect((await sql.query(`select 1 from "user" where username = $1`, [target])).length).toBe(0);
+
+  // A moderator gets the console without the admin-only parts, and the team badges.
+  await sql.query(`update "user" set role = 'moderator' where username = $1`, [username]);
+  await page.goto("/admin");
+  const adminNav = page.getByRole("navigation", { name: "Admin" });
+  await expect(adminNav.getByRole("link", { name: "Reports" })).toBeVisible();
+  await expect(adminNav.getByRole("link", { name: "Audit log" })).toHaveCount(0);
+  await expectAccessible(page, "admin overview as a moderator");
+  expect((await page.request.get("/admin/audit")).status()).toBe(404);
+  await page.goto("/dashboard/badges");
+  const mine = page.getByRole("region", { name: "Your badges" });
+  await expect(mine.getByRole("button", { name: /Moderator/ })).toBeVisible();
+  await expect(mine.getByRole("button", { name: /Refract staff/ })).toBeVisible();
+  await sql.query(`update "user" set role = null where username = $1`, [username]);
   expect(csp).toEqual([]);
 
   // Clean up through the UI, like a real user.
