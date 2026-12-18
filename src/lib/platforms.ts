@@ -100,6 +100,9 @@ const PLATFORMS: [string[], string, SimpleIcon][] = [
   [["wa.me", "whatsapp.com"], "WhatsApp", siWhatsapp],
 ];
 
+/** How many platforms get their own icon. */
+export const PLATFORM_COUNT = PLATFORMS.length;
+
 export function platformOf(url: string | null): Platform {
   if (!url) return { name: "Link", icon: null };
   if (url.startsWith("mailto:")) return { name: "Email", icon: null };

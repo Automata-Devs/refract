@@ -7,10 +7,10 @@ test("landing page renders the hero and claim form", async ({ page }) => {
   await expect(page.getByLabel("refract.to/")).toBeVisible();
 });
 
-test("claim form carries the username to sign-up", async ({ page }) => {
+test("the address form carries the username to sign-up", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("refract.to/").fill("nova");
-  await page.getByRole("button", { name: "Claim" }).click();
+  await page.getByRole("button", { name: "Get your link" }).click();
   await expect(page).toHaveURL(/\/signup\?username=nova$/);
 });
 
