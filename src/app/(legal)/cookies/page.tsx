@@ -60,6 +60,11 @@ export default function CookiesPage() {
         While you wait for a verification email, your browser&apos;s session storage remembers the
         address so the &ldquo;resend&rdquo; button works. It&apos;s cleared when you close the tab.
       </p>
+      <p>
+        When a page is marked as sensitive and you confirm you&apos;re 18 or older, session storage
+        remembers that for that page, so you aren&apos;t asked again on every visit. It&apos;s also
+        cleared when you close the tab.
+      </p>
 
       <h2>Analytics without cookies</h2>
       <p>

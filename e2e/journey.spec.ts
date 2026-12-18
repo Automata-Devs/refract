@@ -95,6 +95,27 @@ test("register → verify → build page → publish → visit → click → del
     .click();
   await expect(page.getByLabel("Featured")).toBeVisible();
 
+  // Creator tools: a password, a click limit, a short link and campaign tags on one link.
+  const code = `e2e-${Date.now().toString(36)}`;
+  await page.getByRole("button", { name: "Edit First link" }).click();
+  const linkForm = page.getByRole("region", { name: "Links" });
+  await linkForm.getByRole("radio", { name: "Password" }).click();
+  await linkForm.getByLabel("Password").fill("abc");
+  await linkForm.getByRole("switch", { name: /Click limit/ }).check({ force: true });
+  await linkForm.getByLabel("Clicks allowed").fill("5");
+  await linkForm.getByLabel("Short link").fill(code);
+  await linkForm.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
+  await linkForm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(linkForm.getByText("Use at least 4 characters")).toBeVisible();
+  await linkForm.getByLabel("Password").fill("hunter22");
+  await linkForm.getByRole("button", { name: "Save", exact: true }).click();
+  const firstRow = page.getByRole("list", { name: "Your links" }).getByRole("listitem").filter({
+    hasText: "First link",
+  });
+  await expect(firstRow).toContainText("Password");
+  await expect(firstRow).toContainText("0/5 clicks");
+  await expect(firstRow).toContainText(`/s/${code}`);
+
   // Avatar: the browser re-encodes, the server validates and stores it.
   await page.getByLabel("Avatar image").setInputFiles("e2e/fixtures/avatar.png");
   const avatar = page.getByRole("img", { name: "Your avatar" });
@@ -234,6 +255,35 @@ test("register → verify → build page → publish → visit → click → del
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/dashboard");
 
+  // A visitor opens the locked link through its short link; the address stays hidden until then.
+  const opener = await browser.newContext();
+  const op = await opener.newPage();
+  await op.route("https://github.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/plain", body: "destination" }),
+  );
+  await op.goto(`/${username}`);
+  expect(await op.content()).not.toContain("refract-e2e");
+  await op.goto(`/s/${code}`);
+  await expect(op).toHaveURL(/\/go\/[^/]+\/open$/);
+  await expect(op.getByRole("heading", { name: "Locked link" })).toBeVisible();
+  await expect(op.getByText("First link")).toBeVisible();
+  await op.getByLabel("Password").fill("wrong one");
+  await op.getByRole("button", { name: "Unlock" }).click();
+  await expect(op.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
+  await op.getByLabel("Password").fill("hunter22");
+  await op.getByRole("button", { name: "Unlock" }).click();
+  await op.waitForURL(/^https:\/\/github\.com\/refract-e2e/);
+  const landed = new URL(op.url());
+  expect(landed.searchParams.get("utm_source")).toBe("refract");
+  expect(landed.searchParams.get("utm_campaign")).toBe(username);
+  await opener.close();
+  await page.reload();
+  await expect(
+    page.getByRole("list", { name: "Your links" }).getByRole("listitem").filter({
+      hasText: "First link",
+    }),
+  ).toContainText("1/5 clicks");
+
   // The dashboard must fit a phone screen.
   await page.setViewportSize({ width: 360, height: 780 });
   expect(
@@ -272,6 +322,24 @@ test("register → verify → build page → publish → visit → click → del
   await expect(reporter.getByRole("status")).toContainText("Your reference is");
   await reporter.close();
 
+  // A page marked sensitive asks visitors to confirm their age first.
+  await page.goto("/dashboard");
+  const details = page.getByRole("region", { name: "Details and live status" });
+  await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(details.getByRole("status")).toHaveText("Saved");
+  const adult = await browser.newPage();
+  await adult.goto(`/${username}`);
+  const warning = adult.getByRole("dialog", { name: "Sensitive content" });
+  await expect(warning).toBeVisible();
+  await expect(adult.getByRole("heading", { name: "E2E Tester" })).toBeHidden();
+  expect(await adult.locator('meta[name="rating"]').getAttribute("content")).toBe("adult");
+  await warning.getByRole("button", { name: /18 or older/ }).click();
+  await expect(adult.getByRole("heading", { name: "E2E Tester" })).toBeVisible();
+  await adult.reload();
+  await expect(adult.getByRole("heading", { name: "E2E Tester" })).toBeVisible();
+  await adult.close();
+
   // Moderation is hidden from normal users; their data export works.
   expect((await page.request.get("/admin")).status()).toBe(404);
   await page.goto("/dashboard/settings");
@@ -281,7 +349,8 @@ test("register → verify → build page → publish → visit → click → del
   ]);
   const exported = JSON.parse(await readFile(await download.path(), "utf8"));
   expect(exported.user.username).toBe(username);
-  expect(JSON.stringify(exported)).not.toMatch(/token|password/i);
+  // No tokens or password hashes; a locked link only says that it's locked.
+  expect(JSON.stringify(exported)).not.toMatch(/token|"password"\s*:|"hash"|"salt"/i);
 
   // Log out and back in with the username.
   await page.goto("/dashboard");

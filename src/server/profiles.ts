@@ -1,4 +1,5 @@
 import "server-only";
+import { limitReached, publicLinkData, readLinkAccess } from "@/lib/validation/link-access";
 import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { toBlockRow } from "@/lib/validation/blocks";
@@ -107,7 +108,15 @@ export async function getPublicProfile(slug: string) {
     extras: readExtras(p.details),
     badges: readBadges(p.badges),
     viewCount: p.viewCount,
-    blocks,
+    // Links: drop ones whose click limit is used up, and never send lock secrets to the page.
+    blocks: blocks
+      .filter((b) => b.type !== "link" || !limitReached(readLinkAccess(b.data)))
+      .map((b) => {
+        if (b.type !== "link") return b;
+        const data = publicLinkData(b.data);
+        // A locked link's destination stays private until it's unlocked.
+        return { ...b, url: data.lock === "none" ? b.url : null, data };
+      }),
   };
 }
 
@@ -117,6 +126,9 @@ export async function getLinkTarget(blockId: string) {
   const [row] = await db()
     .select({
       url: block.url,
+      type: block.type,
+      title: block.title,
+      data: block.data,
       safety: block.safety,
       profileId: block.profileId,
       ownerId: profile.userId,
@@ -338,6 +350,36 @@ export async function updateLinkSettings(
       endsAt: data.endsAt ? new Date(data.endsAt) : null,
     })
     .where(and(ownsBlock(userId, blockId), eq(block.type, "link")));
+}
+
+/** A link's stored data, for the owner only. */
+export async function getOwnLinkData(userId: string, blockId: string) {
+  const [row] = await db()
+    .select({ data: block.data })
+    .from(block)
+    .where(and(ownsBlock(userId, blockId), eq(block.type, "link")));
+  return row ? (row.data ?? {}) : null;
+}
+
+/** Replaces a link's data. Fails (false) when the short code is taken by another link. */
+export async function setOwnLinkData(
+  userId: string,
+  blockId: string,
+  data: Record<string, unknown>,
+) {
+  try {
+    await db()
+      .update(block)
+      .set({ data })
+      .where(and(ownsBlock(userId, blockId), eq(block.type, "link")));
+    return true;
+  } catch (error) {
+    const code =
+      (error as { code?: string; cause?: { code?: string } }).code ??
+      (error as { cause?: { code?: string } }).cause?.code;
+    if (code === "23505") return false;
+    throw error;
+  }
 }
 
 export async function setLinkVisible(userId: string, blockId: string, visible: boolean) {

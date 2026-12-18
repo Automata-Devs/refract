@@ -8,6 +8,7 @@ describe("profile extras", () => {
       location: "",
       status: { emoji: "", text: "" },
       showViews: false,
+      sensitive: false,
       discordId: "",
       lastfm: "",
     });

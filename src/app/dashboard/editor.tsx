@@ -163,6 +163,7 @@ export function Editor(props: Props) {
           />
           <BlocksEditor
             blocks={content}
+            slug={props.slug}
             onOptimistic={(next) => optimisticBlocks([...next, ...socials])}
             onRollback={() => setOptimistic(null)}
           />

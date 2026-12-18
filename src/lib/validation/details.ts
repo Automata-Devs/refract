@@ -36,6 +36,8 @@ export const profileExtrasSchema = z.object({
   location: text(40),
   status: z.object({ emoji, text: text(80) }).prefault({}),
   showViews: z.boolean().catch(false).default(false),
+  /** Visitors see a content warning and confirm they're 18+ before the page shows. */
+  sensitive: z.boolean().catch(false).default(false),
   /** Live Discord status and Spotify via Lanyard (lanyard.rest). */
   discordId: z
     .string()

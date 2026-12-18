@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { cache } from "react";
 import { Logo } from "@/components/logo";
 import { ProfileView } from "@/components/profile/profile-view";
+import { SensitiveGate } from "@/components/profile/sensitive-gate";
 import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { ProfileEffects } from "@/components/profile/profile-effects";
@@ -45,6 +46,8 @@ export async function generateMetadata({ params }: PageProps<"/[username]">): Pr
       images: [image],
     },
     twitter: { card: "summary_large_image", title: p.displayName, description, images: [image] },
+    // Lets SafeSearch and similar filters know the owner marked the page as adult content.
+    ...(p.extras.sensitive ? { other: { rating: "adult" } } : {}),
   };
 }
 
@@ -55,7 +58,7 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
   if (p.blocks.some((b) => b.type === "card")) {
     after(() => refreshStaleCards(p.blocks).catch((e) => console.error("card refresh", e)));
   }
-  return (
+  const page = (
     <div style={themeVars(theme)} className="flex flex-1 flex-col">
       <ProfileBackground theme={theme} />
       {theme.motion ? <ProfileEffects effects={theme.effects} accent={theme.accent} /> : null}
@@ -82,4 +85,5 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
       </main>
     </div>
   );
+  return p.extras.sensitive ? <SensitiveGate slug={p.slug}>{page}</SensitiveGate> : page;
 }

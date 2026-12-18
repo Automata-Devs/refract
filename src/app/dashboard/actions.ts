@@ -21,6 +21,8 @@ import { themeSchema } from "@/lib/validation/theme";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
 import { SHARE_HASH, SHARE_IMAGE, shareImageHash } from "@/lib/share-image";
 import { readTheme } from "@/lib/validation/theme";
+import { linkAccessSchema } from "@/lib/validation/link-access";
+import { applyLinkAccess } from "@/server/link-access";
 import { getShareImageHash, putShareImage } from "@/server/share-image";
 import { audit, recentActions } from "@/server/audit";
 import {
@@ -115,6 +117,23 @@ export async function updateLinkSettings(id: unknown, input: unknown): Promise<A
   const parsed = linkSettingsSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   await profiles.updateLinkSettings(user.id, idSchema.parse(id), parsed.data);
+  return done(slug);
+}
+
+/** Password or 18+ lock, click limit, short link and UTM tags of one link. */
+export async function updateLinkAccess(id: unknown, input: unknown): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const parsed = linkAccessSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const blockId = idSchema.parse(id);
+  const existing = await profiles.getOwnLinkData(user.id, blockId);
+  if (!existing) return { ok: false, error: "That link no longer exists." };
+  const next = await applyLinkAccess(existing, parsed.data);
+  if (!next.ok) return { ok: false, error: next.error, fields: { [next.field]: next.error } };
+  if (!(await profiles.setOwnLinkData(user.id, blockId, next.data))) {
+    const error = "That short link is taken. Try another.";
+    return { ok: false, error, fields: { code: error } };
+  }
   return done(slug);
 }
 

@@ -1,3 +1,4 @@
+import { withoutSecrets } from "@/lib/validation/link-access";
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
 import { readBadges, readExtras } from "@/lib/validation/details";
 import { readTheme } from "@/lib/validation/theme";
@@ -34,7 +35,7 @@ export default async function DashboardPage() {
     type: b.type as EditorBlock["type"],
     title: b.title,
     url: b.url ?? "",
-    data: b.data,
+    data: withoutSecrets(b.data),
     visible: b.visible,
     featured: b.featured,
     startsAt: b.startsAt?.toISOString() ?? null,

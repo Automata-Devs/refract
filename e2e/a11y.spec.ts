@@ -72,6 +72,43 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Share" }).click();
   await expectAccessible(page, "share dialog");
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // Link access controls, the unlock page, and the sensitive-content screen.
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Edit Portfolio" }).click();
+    const form = page.getByRole("region", { name: "Links" });
+    await form.getByRole("radio", { name: "Password" }).click();
+    await form.getByRole("switch", { name: /Click limit/ }).check({ force: true });
+    await form.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
+    await form.getByRole("button", { name: "Generate" }).click();
+    await expectAccessible(page, `link access @${width}`);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      `link access @${width} overflows`,
+    ).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("region", { name: "Links" }).getByLabel("Password").fill("hunter22");
+  await page
+    .getByRole("region", { name: "Links" })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("Password");
+  const details = page.getByRole("region", { name: "Details and live status" });
+  await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(details.getByRole("status")).toHaveText("Saved");
+  await page.goto(`/${username}`);
+  await expect(page.getByRole("dialog", { name: "Sensitive content" })).toBeVisible();
+  await expectAccessible(page, "sensitive content screen");
+  await page.getByRole("button", { name: /18 or older/ }).click();
+  await expectAccessible(page, "public page with a locked link");
+  await page.getByRole("link", { name: /Portfolio/ }).click();
+  await expect(page.getByRole("heading", { name: "Locked link" })).toBeVisible();
+  await expectAccessible(page, "unlock page");
   expect(csp).toEqual([]);
 
   // Admin console: promote this account, act on a throwaway target, scan every screen.

@@ -198,6 +198,7 @@ describe.skipIf(!hasDb)("profile extras", async () => {
       location: "",
       status: { emoji: "", text: "" },
       showViews: true,
+      sensitive: false,
       discordId: "94490510688792576",
       lastfm: "",
     });

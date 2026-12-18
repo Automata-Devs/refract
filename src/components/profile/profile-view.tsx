@@ -1,4 +1,4 @@
-import { ArrowUpRight, Eye, MapPin } from "lucide-react";
+import { ArrowUpRight, Eye, Lock, MapPin } from "lucide-react";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
@@ -290,6 +290,10 @@ function Blocks({ data, preview }: { data: ProfileViewData; preview: boolean }) 
           );
         }
         if (b.type !== "link") return null;
+        // Public pages get `lock` as a string; the editor preview has the stored `{ type }`.
+        const rawLock = (b.data as { lock?: string | { type?: string } } | undefined)?.lock;
+        const lock = typeof rawLock === "string" ? rawLock : rawLock?.type;
+        const locked = lock === "password" || lock === "age";
         const inner = (
           <>
             <span className="min-w-0 flex-1">
@@ -301,10 +305,18 @@ function Blocks({ data, preview }: { data: ProfileViewData; preview: boolean }) 
               <span className="block truncate font-medium">{b.title}</span>
               {!b.featured && !minimal ? (
                 <span className="block truncate font-mono text-[0.6875rem] text-(--p-faint)">
-                  {hostOf(b.url)}
+                  {locked ? (lock === "age" ? "18+" : "locked") : hostOf(b.url)}
                 </span>
               ) : null}
             </span>
+            {locked ? (
+              <>
+                <Lock className="size-4 shrink-0 opacity-60" aria-hidden />
+                {b.featured || minimal ? (
+                  <span className="sr-only">{lock === "age" ? "(18+)" : "(locked)"}</span>
+                ) : null}
+              </>
+            ) : null}
             <ArrowUpRight
               className="size-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
               aria-hidden

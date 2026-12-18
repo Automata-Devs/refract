@@ -72,8 +72,10 @@ export default function PrivacyPage() {
           </tr>
           <tr>
             <td>
-              Your page: display name, bio, avatar, links, icons, embeds, appearance, saved themes
-              and the share card (a preview image made from your page)
+              Your page: display name, bio, avatar, links, icons, embeds, appearance, saved themes,
+              the share card (a preview image made from your page) and link settings such as short
+              links, click limits and campaign tags. Link passwords are stored only as a one-way
+              hash.
             </td>
             <td>Publishing your page. This content is public once you publish.</td>
             <td>Contract</td>
@@ -90,7 +92,10 @@ export default function PrivacyPage() {
           </tr>
           <tr>
             <td>Short-lived request counters keyed to an IP address</td>
-            <td>Limiting sign-in attempts, sign-ups and reports to stop abuse</td>
+            <td>
+              Limiting sign-in attempts, sign-ups, reports and password tries on locked links to
+              stop abuse
+            </td>
             <td>Legitimate interest in security</td>
             <td>Up to one day</td>
           </tr>

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
+import { withoutSecrets } from "@/lib/validation/link-access";
 import {
   account,
   auditLog,
@@ -121,7 +122,8 @@ export async function exportUserData(userId: string) {
       suspended: p.suspendedAt !== null,
       createdAt: p.createdAt,
     })),
-    blocks,
+    // The password hash of a locked link is a secret even from its owner: it isn't exported.
+    blocks: blocks.map((b) => ({ ...b, data: withoutSecrets(b.data) })),
     savedThemes: themes,
     analyticsDaily: analytics,
     moderationDecisions: decisions,

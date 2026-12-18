@@ -44,6 +44,7 @@ import { Field } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
 import { CONTENT_TYPES, type ContentType } from "@/lib/validation/blocks";
+import { readLinkAccess } from "@/lib/validation/link-access";
 import { LINK_TITLE_MAX } from "@/lib/validation/profile";
 import {
   addEmbed,
@@ -54,8 +55,10 @@ import {
   setLinkVisible,
   updateHeader,
   updateLink,
+  updateLinkAccess,
   updateLinkSettings,
 } from "./actions";
+import { accessInput, initialAccess, LinkAccessFields } from "./link-access-fields";
 import { CONTENT_LABELS, ContentForm } from "./content-forms";
 import { Switch } from "./controls";
 
@@ -277,9 +280,19 @@ function HeaderForm({
   );
 }
 
-function LinkSettingsForm({ link, onDone }: { link: EditorBlock; onDone: () => void }) {
+function LinkSettingsForm({
+  link,
+  slug,
+  onDone,
+}: {
+  link: EditorBlock;
+  slug: string;
+  onDone: () => void;
+}) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [featured, setFeatured] = useState(link.featured);
+  const isLink = link.type === "link";
+  const [access, setAccess] = useState(() => initialAccess(link.data, slug));
   const [pending, start] = useTransition();
   return (
     <form
@@ -297,7 +310,8 @@ function LinkSettingsForm({ link, onDone }: { link: EditorBlock; onDone: () => v
           const changed = content.title !== link.title || content.url !== link.url;
           const a = changed ? await updateLink(link.id, content) : ({ ok: true } as const);
           const b = a.ok ? await updateLinkSettings(link.id, settings) : a;
-          if (!b.ok) return setErrors(b.fields ?? { url: b.error });
+          const c = b.ok && isLink ? await updateLinkAccess(link.id, accessInput(access)) : b;
+          if (!c.ok) return setErrors(c.fields ?? { url: c.error });
           onDone();
         });
       }}
@@ -346,6 +360,9 @@ function LinkSettingsForm({ link, onDone }: { link: EditorBlock; onDone: () => v
           error={errors.endsAt}
         />
       </fieldset>
+      {isLink ? (
+        <LinkAccessFields data={link.data} value={access} onChange={setAccess} errors={errors} />
+      ) : null}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
           Cancel
@@ -356,6 +373,24 @@ function LinkSettingsForm({ link, onDone }: { link: EditorBlock; onDone: () => v
       </div>
     </form>
   );
+}
+
+/** Small tags in the list for a link's access controls. */
+function AccessBadges({ data }: { data: unknown }) {
+  const a = readLinkAccess(data);
+  const tags = [
+    a.lock === "password" ? "Password" : a.lock === "age" ? "18+" : null,
+    a.maxClicks !== null ? `${Math.min(a.clicks, a.maxClicks)}/${a.maxClicks} clicks` : null,
+    a.code ? `/s/${a.code}` : null,
+  ].filter(Boolean);
+  return tags.map((t) => (
+    <span
+      key={t}
+      className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[0.6875rem] text-ink-300"
+    >
+      {t}
+    </span>
+  ));
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
@@ -387,12 +422,14 @@ function summary(b: EditorBlock) {
 
 function SortableBlock({
   block,
+  slug,
   editing,
   onEdit,
   onToggle,
   onDelete,
 }: {
   block: EditorBlock;
+  slug: string;
   editing: boolean;
   onEdit: (open: boolean) => void;
   onToggle: () => void;
@@ -444,7 +481,7 @@ function SortableBlock({
         ) : content ? (
           <ContentForm type={content} stored={block} onDone={() => onEdit(false)} />
         ) : (
-          <LinkSettingsForm link={block} onDone={() => onEdit(false)} />
+          <LinkSettingsForm link={block} slug={slug} onDone={() => onEdit(false)} />
         )
       ) : (
         <div className="flex items-center gap-1.5">
@@ -503,6 +540,7 @@ function SortableBlock({
                     />
                   ) : null}
                   <span className="truncate">{block.title}</span>
+                  <AccessBadges data={block.data} />
                   {block.flagged ? (
                     <span className="shrink-0 rounded-full border border-danger/30 bg-danger/10 px-2 py-0.5 text-[0.6875rem] text-[#ffc2c8]">
                       Disabled by moderation
@@ -536,10 +574,12 @@ function SortableBlock({
  */
 export function BlocksEditor({
   blocks,
+  slug,
   onOptimistic,
   onRollback,
 }: {
   blocks: EditorBlock[];
+  slug: string;
   onOptimistic: (next: EditorBlock[]) => void;
   onRollback: () => void;
 }) {
@@ -610,6 +650,7 @@ export function BlocksEditor({
                 <SortableBlock
                   key={block.id}
                   block={block}
+                  slug={slug}
                   editing={editing === block.id}
                   onEdit={(open) => setEditing(open ? block.id : null)}
                   onToggle={() =>

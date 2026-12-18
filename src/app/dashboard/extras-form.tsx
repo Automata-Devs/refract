@@ -112,6 +112,12 @@ export function ExtrasForm({
           checked={values.showViews}
           onChange={(showViews) => edit({ showViews })}
         />
+        <Switch
+          label="Sensitive content"
+          description="Visitors see a warning and confirm they're 18 or older before your page shows."
+          checked={values.sensitive}
+          onChange={(sensitive) => edit({ sensitive })}
+        />
 
         <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <legend className="mb-1.5 text-sm font-medium text-ink-200">Live status</legend>
