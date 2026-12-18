@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { type ShareCardInput } from "@/lib/share-image";
 import { uploadShareImage } from "./actions";
+import { usePageId } from "./page-context";
 import { drawShareCard } from "./share-card";
 
 /**
@@ -18,6 +19,7 @@ export function ShareImageSync({
   hash: string;
   storedHash: string | null;
 }) {
+  const pageId = usePageId();
   const [url, setUrl] = useState<string | null>(null);
   const key = JSON.stringify(input);
 
@@ -33,6 +35,7 @@ export function ShareImageSync({
         const form = new FormData();
         form.set("image", blob, "share.jpg");
         form.set("hash", hash);
+        form.set("page", pageId);
         await uploadShareImage(form).catch(() => undefined);
       }
     }, 300);
@@ -41,7 +44,7 @@ export function ShareImageSync({
       clearTimeout(timer);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [key, hash, storedHash]);
+  }, [key, hash, storedHash, pageId]);
 
   return (
     <figure className="grid gap-2">

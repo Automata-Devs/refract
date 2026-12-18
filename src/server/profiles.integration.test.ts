@@ -30,7 +30,11 @@ describe.skipIf(!hasDb)("profile data access", async () => {
         displayName: u.username,
       });
     }
-    await profiles.addLink(alice.id, { title: "Alice's link", url: "https://example.com/" }, 50);
+    await profiles.addLink(
+      (await profiles.firstPage(alice.id))!,
+      { title: "Alice's link", url: "https://example.com/" },
+      50,
+    );
     aliceLink = (await profiles.getOwnProfile(alice.id))!.blocks[0].id;
   });
 
@@ -49,7 +53,9 @@ describe.skipIf(!hasDb)("profile data access", async () => {
     await profiles.updateLink(bob.id, aliceLink, { title: "pwned", url: "https://evil.example/" });
     await profiles.setLinkVisible(bob.id, aliceLink, false);
     await profiles.deleteLink(bob.id, aliceLink);
-    expect(await profiles.reorderLinks(bob.id, [aliceLink])).toBe(false);
+    expect(await profiles.reorderLinks((await profiles.firstPage(bob.id))!, [aliceLink])).toBe(
+      false,
+    );
     const [row] = await db().select().from(block).where(eq(block.id, aliceLink));
     expect(row).toMatchObject({
       title: "Alice's link",
@@ -59,14 +65,18 @@ describe.skipIf(!hasDb)("profile data access", async () => {
   });
 
   it("rejects reorders that don't list exactly the owner's links", async () => {
-    expect(await profiles.reorderLinks(alice.id, [])).toBe(false);
-    expect(await profiles.reorderLinks(alice.id, [aliceLink, aliceLink])).toBe(false);
-    expect(await profiles.reorderLinks(alice.id, [aliceLink])).toBe(true);
+    expect(await profiles.reorderLinks((await profiles.firstPage(alice.id))!, [])).toBe(false);
+    expect(
+      await profiles.reorderLinks((await profiles.firstPage(alice.id))!, [aliceLink, aliceLink]),
+    ).toBe(false);
+    expect(await profiles.reorderLinks((await profiles.firstPage(alice.id))!, [aliceLink])).toBe(
+      true,
+    );
   });
 
   it("hides drafts, suspended pages and hidden links from the public", async () => {
     expect(await profiles.getPublicProfile(alice.username)).toBeNull();
-    await profiles.setPublished(alice.id, true);
+    await profiles.setPublished((await profiles.firstPage(alice.id))!, true);
     expect((await profiles.getPublicProfile(alice.username))?.blocks).toHaveLength(1);
     expect(await profiles.getLinkTarget(aliceLink)).toMatchObject({ url: "https://example.com/" });
 
@@ -86,12 +96,20 @@ describe.skipIf(!hasDb)("profile data access", async () => {
 
   it("enforces the plan's link limit", async () => {
     expect(
-      await profiles.addLink(bob.id, { title: "x", url: "https://example.com/" }, 0),
+      await profiles.addLink(
+        (await profiles.firstPage(bob.id))!,
+        { title: "x", url: "https://example.com/" },
+        0,
+      ),
     ).toMatchObject({ ok: false });
   });
 
   it("blocks another user from changing a link's settings, a header or a theme", async () => {
-    const header = await profiles.addHeader(alice.id, { title: "Music" }, 50);
+    const header = await profiles.addHeader(
+      (await profiles.firstPage(alice.id))!,
+      { title: "Music" },
+      50,
+    );
     expect(header.ok).toBe(true);
     const headerId = header.ok ? header.id : "";
     await profiles.updateLinkSettings(bob.id, aliceLink, {
@@ -110,7 +128,7 @@ describe.skipIf(!hasDb)("profile data access", async () => {
   });
 
   it("hides scheduled links outside their window", async () => {
-    await profiles.setPublished(alice.id, true);
+    await profiles.setPublished((await profiles.firstPage(alice.id))!, true);
     await profiles.setLinkVisible(alice.id, aliceLink, true);
     const future = new Date(Date.now() + 86_400_000).toISOString();
     await profiles.updateLinkSettings(alice.id, aliceLink, {
@@ -128,23 +146,27 @@ describe.skipIf(!hasDb)("profile data access", async () => {
     expect((await profiles.getPublicProfile(alice.username))?.blocks[0]).toMatchObject({
       featured: true,
     });
-    await profiles.setPublished(alice.id, false);
+    await profiles.setPublished((await profiles.firstPage(alice.id))!, false);
   });
 
   it("swaps avatars and reports the previous key for cleanup", async () => {
     const a = "av-00000000-0000-4000-8000-000000000001.webp";
     const b = "av-00000000-0000-4000-8000-000000000002.webp";
-    expect(await profiles.setAvatar(alice.id, a)).toBeNull();
-    expect(await profiles.setAvatar(alice.id, b)).toBe(a);
+    expect(await profiles.setAvatar((await profiles.firstPage(alice.id))!, a)).toBeNull();
+    expect(await profiles.setAvatar((await profiles.firstPage(alice.id))!, b)).toBe(a);
     const { mediaKeysOf } = await import("./media");
     expect(await mediaKeysOf(alice.id)).toEqual([b]);
     expect(await mediaKeysOf(bob.id)).toEqual([]);
   });
 
   it("orders social icons separately from page content", async () => {
-    const social = await profiles.addSocial(alice.id, { url: "https://github.com/alice" }, 50);
+    const social = await profiles.addSocial(
+      (await profiles.firstPage(alice.id))!,
+      { url: "https://github.com/alice" },
+      50,
+    );
     const embed = await profiles.addEmbed(
-      alice.id,
+      (await profiles.firstPage(alice.id))!,
       {
         title: "",
         url: "https://youtu.be/dQw4w9WgXcQ",
@@ -153,10 +175,22 @@ describe.skipIf(!hasDb)("profile data access", async () => {
       50,
     );
     if (!social.ok || !embed.ok) throw new Error("insert failed");
-    expect(await profiles.reorderLinks(alice.id, [embed.id, aliceLink])).toBe(true);
-    expect(await profiles.reorderLinks(alice.id, [social.id])).toBe(true);
-    expect(await profiles.reorderLinks(alice.id, [social.id, aliceLink, embed.id])).toBe(false);
-    expect(await profiles.reorderLinks(bob.id, [social.id])).toBe(false);
+    expect(
+      await profiles.reorderLinks((await profiles.firstPage(alice.id))!, [embed.id, aliceLink]),
+    ).toBe(true);
+    expect(await profiles.reorderLinks((await profiles.firstPage(alice.id))!, [social.id])).toBe(
+      true,
+    );
+    expect(
+      await profiles.reorderLinks((await profiles.firstPage(alice.id))!, [
+        social.id,
+        aliceLink,
+        embed.id,
+      ]),
+    ).toBe(false);
+    expect(await profiles.reorderLinks((await profiles.firstPage(bob.id))!, [social.id])).toBe(
+      false,
+    );
     await profiles.deleteLink(alice.id, social.id);
     await profiles.deleteLink(alice.id, embed.id);
   });
@@ -193,7 +227,7 @@ describe.skipIf(!hasDb)("profile extras", async () => {
 
   it("only exposes presence settings of live pages, and never other details", async () => {
     const own = (await profiles.getOwnProfile(owner.id))!;
-    await profiles.updateExtras(owner.id, {
+    await profiles.updateExtras((await profiles.firstPage(owner.id))!, {
       pronouns: "they/them",
       location: "",
       status: { emoji: "", text: "" },
@@ -203,7 +237,7 @@ describe.skipIf(!hasDb)("profile extras", async () => {
       lastfm: "",
     });
     expect(await profiles.getPresenceSettings(own.id)).toBeNull(); // not published yet
-    await profiles.setPublished(owner.id, true);
+    await profiles.setPublished((await profiles.firstPage(owner.id))!, true);
     expect(await profiles.getPresenceSettings(own.id)).toEqual({
       discordId: "94490510688792576",
       lastfm: "",

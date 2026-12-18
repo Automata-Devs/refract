@@ -6,6 +6,7 @@ import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import type { ProfileExtras } from "@/lib/validation/details";
 import { saveExtras } from "./actions";
+import { usePageId } from "./page-context";
 import { Switch } from "./controls";
 
 const QUICK_EMOJI = ["🎧", "🎮", "💻", "🎨", "✈️", "📚", "🌙", "🔥"];
@@ -22,6 +23,7 @@ export function ExtrasForm({
   lastfmAvailable: boolean;
   published: boolean;
 }) {
+  const pageId = usePageId();
   const [saved, setSaved] = useState(values);
   const [justSaved, setJustSaved] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -42,7 +44,7 @@ export function ExtrasForm({
         onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
-            const res = await saveExtras(values);
+            const res = await saveExtras(pageId, values);
             if (res.ok) {
               setSaved(values);
               setJustSaved(true);

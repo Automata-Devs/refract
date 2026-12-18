@@ -9,6 +9,7 @@ import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import { platformOf } from "@/lib/platforms";
 import { addSocial, deleteLink } from "./actions";
+import { usePageId } from "./page-context";
 import type { EditorBlock } from "./blocks-editor";
 
 function Glyph({ url }: { url: string }) {
@@ -29,6 +30,7 @@ export function SocialsEditor({
   onOptimistic: (next: EditorBlock[]) => void;
   onRollback: () => void;
 }) {
+  const pageId = usePageId();
   const [error, setError] = useState<string>();
   const [listError, setListError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -48,7 +50,7 @@ export function SocialsEditor({
           const form = e.currentTarget;
           const url = String(new FormData(form).get("url") ?? "");
           start(async () => {
-            const res = await addSocial({ url });
+            const res = await addSocial(pageId, { url });
             setError(res.ok ? undefined : (res.fields?.url ?? res.error));
             if (res.ok) form.reset();
           });

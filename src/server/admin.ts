@@ -132,7 +132,14 @@ export async function listUsers({
         views: profile.viewCount,
       })
       .from(user)
-      .leftJoin(profile, eq(profile.userId, user.id))
+      // One row per account: its first (username) page, even when it has more.
+      .leftJoin(
+        profile,
+        eq(
+          profile.id,
+          sql`(select p2.id from ${profile} p2 where p2.user_id = ${user.id} order by p2.created_at limit 1)`,
+        ),
+      )
       .where(where)
       .orderBy(desc(user.createdAt))
       .limit(PAGE_SIZE)

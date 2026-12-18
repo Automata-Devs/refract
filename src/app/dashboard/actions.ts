@@ -43,86 +43,112 @@ async function done(slug?: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+/** After a block-level edit: the block can be on any of the user's pages. */
+async function doneFor(userId: string): Promise<ActionResult> {
+  revalidatePath("/dashboard");
+  for (const p of await profiles.listOwnPages(userId)) revalidatePath(`/${p.slug}`);
+  return { ok: true };
+}
+
+/** The signed-in user, for block-level edits (a block id already names its page). */
 async function owner() {
   const user = await requireUser();
-  const profile = await profiles.getOwnProfile(user.id);
-  if (!profile) throw new Error("Profile not found");
-  return { user, slug: profile.slug, plan: (user.plan ?? "free") as Plan };
+  return { user, plan: (user.plan ?? "free") as Plan };
 }
 
-export async function saveProfileDetails(input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+/**
+ * The signed-in user and one of their pages, for page-level edits. The client names the page it
+ * was opened for, so a page switch in another tab can't redirect its saves.
+ */
+async function ownerOf(pageId: unknown) {
+  const user = await requireUser();
+  const id = idSchema.safeParse(pageId);
+  const page = id.success
+    ? await profiles.getOwnPage({ userId: user.id, profileId: id.data })
+    : null;
+  if (!page) throw new Error("Page not found");
+  return {
+    user,
+    page: { userId: user.id, profileId: page.id },
+    profile: page,
+    slug: page.slug,
+    plan: (user.plan ?? "free") as Plan,
+  };
+}
+
+export async function saveProfileDetails(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug } = await ownerOf(pageId);
   const parsed = profileDetailsSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  await profiles.updateProfileDetails(user.id, parsed.data);
+  await profiles.updateProfileDetails(page, parsed.data);
   return done(slug);
 }
 
-export async function saveExtras(input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+export async function saveExtras(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug } = await ownerOf(pageId);
   const parsed = profileExtrasSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  await profiles.updateExtras(user.id, parsed.data);
+  await profiles.updateExtras(page, parsed.data);
   return done(slug);
 }
 
-export async function setPublished(published: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
-  await profiles.setPublished(user.id, z.boolean().parse(published));
+export async function setPublished(pageId: unknown, published: unknown): Promise<ActionResult> {
+  const { page, slug } = await ownerOf(pageId);
+  await profiles.setPublished(page, z.boolean().parse(published));
   return done(slug);
 }
 
-export async function addLink(input: unknown): Promise<ActionResult> {
-  const { user, slug, plan } = await owner();
+export async function addLink(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug, plan } = await ownerOf(pageId);
   const parsed = linkInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  const result = await profiles.addLink(user.id, parsed.data, limit(plan, "blocks"));
+  const result = await profiles.addLink(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
-export async function addHeader(input: unknown): Promise<ActionResult> {
-  const { user, slug, plan } = await owner();
+export async function addHeader(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug, plan } = await ownerOf(pageId);
   const parsed = headerInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  const result = await profiles.addHeader(user.id, parsed.data, limit(plan, "blocks"));
+  const result = await profiles.addHeader(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
-export async function addSocial(input: unknown): Promise<ActionResult> {
-  const { user, slug, plan } = await owner();
+export async function addSocial(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug, plan } = await ownerOf(pageId);
   const parsed = socialInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  const result = await profiles.addSocial(user.id, parsed.data, limit(plan, "blocks"));
+  const result = await profiles.addSocial(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
-export async function addEmbed(input: unknown): Promise<ActionResult> {
-  const { user, slug, plan } = await owner();
+export async function addEmbed(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { page, slug, plan } = await ownerOf(pageId);
   const parsed = embedInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  const result = await profiles.addEmbed(user.id, parsed.data, limit(plan, "blocks"));
+  const result = await profiles.addEmbed(page, parsed.data, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
 export async function updateHeader(id: unknown, input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   const parsed = headerInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   await profiles.updateHeader(user.id, idSchema.parse(id), parsed.data);
-  return done(slug);
+  return doneFor(user.id);
 }
 
 export async function updateLinkSettings(id: unknown, input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   const parsed = linkSettingsSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   await profiles.updateLinkSettings(user.id, idSchema.parse(id), parsed.data);
-  return done(slug);
+  return doneFor(user.id);
 }
 
 /** Password or 18+ lock, click limit, short link and UTM tags of one link. */
 export async function updateLinkAccess(id: unknown, input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   const parsed = linkAccessSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const blockId = idSchema.parse(id);
@@ -134,18 +160,18 @@ export async function updateLinkAccess(id: unknown, input: unknown): Promise<Act
     const error = "That short link is taken. Try another.";
     return { ok: false, error, fields: { code: error } };
   }
-  return done(slug);
+  return doneFor(user.id);
 }
 
-export async function saveTheme(input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+export async function saveTheme(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { user, page, slug } = await ownerOf(pageId);
   const parsed = themeSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "That theme isn't valid. Refresh and try again." };
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) {
     return { ok: false, error: "One of the files isn't available. Upload it again." };
   }
-  await profiles.saveTheme(user.id, parsed.data);
+  await profiles.saveTheme(page, parsed.data);
   after(() => collectUnusedMedia(user.id));
   return done(slug);
 }
@@ -155,7 +181,7 @@ const AVATAR_DAILY_LIMIT = 20;
 
 /** Accepts only the small WebP/JPEG the browser produced; anything else is refused before storage. */
 export async function uploadAvatar(form: FormData): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user, page, slug } = await ownerOf(form.get("page"));
   const file = form.get("avatar");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image" };
   if (file.size > AVATAR_MAX_BYTES) return { ok: false, error: "That image is too large" };
@@ -170,39 +196,39 @@ export async function uploadAvatar(form: FormData): Promise<ActionResult> {
   const bytes = stripJpegMetadata(raw);
   const key = newAvatarKey(info.type);
   await putMedia(key, bytes);
-  const old = await profiles.setAvatar(user.id, key);
+  const old = await profiles.setAvatar(page, key);
   await deleteMedia(old);
   await audit(user.id, "avatar.upload", { type: "media", id: key }, { bytes: bytes.length });
   return done(slug);
 }
 
-export async function removeAvatar(): Promise<ActionResult> {
-  const { user, slug } = await owner();
-  await deleteMedia(await profiles.setAvatar(user.id, null));
+export async function removeAvatar(pageId: unknown): Promise<ActionResult> {
+  const { page, slug } = await ownerOf(pageId);
+  await deleteMedia(await profiles.setAvatar(page, null));
   return done(slug);
 }
 
 export async function updateLink(id: unknown, input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   const parsed = linkInputSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   if (!(await profiles.updateLink(user.id, idSchema.parse(id), parsed.data))) {
     return { ok: false, error: "This link was disabled by moderation and can't be edited." };
   }
-  return done(slug);
+  return doneFor(user.id);
 }
 
 export async function setLinkVisible(id: unknown, visible: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   await profiles.setLinkVisible(user.id, idSchema.parse(id), z.boolean().parse(visible));
-  return done(slug);
+  return doneFor(user.id);
 }
 
 export async function deleteLink(id: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   await profiles.deleteLink(user.id, idSchema.parse(id));
   after(() => collectUnusedMedia(user.id));
-  return done(slug);
+  return doneFor(user.id);
 }
 
 /** Cards store what the API said about the repository or server when they were added. */
@@ -229,19 +255,19 @@ async function withCardData(row: ReturnType<typeof toBlockRow>) {
 
 const MEDIA_GONE = "One of the images isn't available. Upload it again.";
 
-export async function addContentBlock(input: unknown): Promise<ActionResult> {
-  const { user, slug, plan } = await owner();
+export async function addContentBlock(pageId: unknown, input: unknown): Promise<ActionResult> {
+  const { user, page, slug, plan } = await ownerOf(pageId);
   const parsed = contentBlockSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
   const row = await withCardData(toBlockRow(parsed.data));
   if ("error" in row) return { ok: false, error: row.error, fields: { url: row.error } };
-  const result = await profiles.addContent(user.id, row, limit(plan, "blocks"));
+  const result = await profiles.addContent(page, row, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
 export async function updateContentBlock(id: unknown, input: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+  const { user } = await owner();
   const parsed = contentBlockSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
@@ -250,13 +276,13 @@ export async function updateContentBlock(id: unknown, input: unknown): Promise<A
   const ok = await profiles.updateContent(user.id, idSchema.parse(id), row);
   if (!ok) return { ok: false, error: "That block can't be edited. Refresh and try again." };
   after(() => collectUnusedMedia(user.id));
-  return done(slug);
+  return doneFor(user.id);
 }
 
-export async function reorderLinks(ids: unknown): Promise<ActionResult> {
-  const { user, slug } = await owner();
+export async function reorderLinks(pageId: unknown, ids: unknown): Promise<ActionResult> {
+  const { page, slug } = await ownerOf(pageId);
   const parsed = z.array(idSchema).max(500).safeParse(ids);
-  if (!parsed.success || !(await profiles.reorderLinks(user.id, parsed.data))) {
+  if (!parsed.success || !(await profiles.reorderLinks(page, parsed.data))) {
     return { ok: false, error: "Couldn't reorder your links. Refresh and try again." };
   }
   return done(slug);
@@ -267,8 +293,7 @@ export async function reorderLinks(ids: unknown): Promise<ActionResult> {
  * accepted (the hash must match), which also means one upload per change at most.
  */
 export async function uploadShareImage(form: FormData): Promise<ActionResult> {
-  const { user } = await owner();
-  const p = await profiles.getOwnProfile(user.id);
+  const { profile: p } = await ownerOf(form.get("page"));
   const file = form.get("image");
   const hash = form.get("hash");
   if (!p || !(file instanceof File) || typeof hash !== "string" || !SHARE_HASH.test(hash)) {

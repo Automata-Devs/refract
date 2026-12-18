@@ -29,6 +29,12 @@ export async function putShareImage(profileId: string, bytes: Uint8Array, hash: 
   await store.put(hashKey(profileId), hash);
 }
 
+/** Removes one page's card, when the page is deleted. */
+export async function deleteShareImage(profileId: string) {
+  const store = await kv("MEDIA");
+  await Promise.all([store.delete(imageKey(profileId)), store.delete(hashKey(profileId))]);
+}
+
 /** Removes the cards of every page the user owns, before the account is deleted. */
 export async function deleteShareImages(userId: string) {
   const pages = await db()

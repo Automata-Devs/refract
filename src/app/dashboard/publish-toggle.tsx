@@ -3,8 +3,10 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { setPublished } from "./actions";
+import { usePageId } from "./page-context";
 
 export function PublishToggle({ published, slug }: { published: boolean; slug: string }) {
+  const pageId = usePageId();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -24,7 +26,7 @@ export function PublishToggle({ published, slug }: { published: boolean; slug: s
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const res = await setPublished(!published);
+            const res = await setPublished(pageId, !published);
             setError(res.ok ? null : res.error);
           })
         }

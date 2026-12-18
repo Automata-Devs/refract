@@ -15,7 +15,7 @@ import {
 } from "./firebase-mailer";
 import { deleteMedia, mediaKeysOf } from "./media";
 import { deleteShareImages } from "./share-image";
-import { createProfileForUser } from "./profiles";
+import { createProfileForUser, isExtraPageSlug } from "./profiles";
 import { authEmails } from "./auth-emails";
 
 /** Resend (our own templates) wins once configured; Firebase is the interim carrier. */
@@ -110,7 +110,9 @@ function createAuth() {
       username({
         minUsernameLength: USERNAME_MIN,
         maxUsernameLength: USERNAME_MAX,
-        usernameValidator: (value) => usernameSchema.safeParse(value).success,
+        // Extra pages share the username namespace: their addresses can't be taken as usernames.
+        usernameValidator: async (value) =>
+          usernameSchema.safeParse(value).success && !(await isExtraPageSlug(value)),
       }),
       admin(),
       nextCookies(),

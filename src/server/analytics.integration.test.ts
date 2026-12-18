@@ -42,7 +42,11 @@ describe.skipIf(!hasDb)("analytics", async () => {
         displayName: u.username,
       });
     }
-    await profiles.addLink(owner.id, { title: "Shop", url: "https://example.com/" }, 50);
+    await profiles.addLink(
+      (await profiles.firstPage(owner.id))!,
+      { title: "Shop", url: "https://example.com/" },
+      50,
+    );
     const own = (await profiles.getOwnProfile(owner.id))!;
     profileId = own.id;
     linkId = own.blocks[0].id;

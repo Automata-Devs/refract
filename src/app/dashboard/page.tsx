@@ -2,7 +2,7 @@ import { withoutSecrets } from "@/lib/validation/link-access";
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
 import { readBadges, readExtras } from "@/lib/validation/details";
 import { readTheme } from "@/lib/validation/theme";
-import { getOwnProfile } from "@/server/profiles";
+import { getCurrentProfile } from "@/server/current-page";
 import { requireUser } from "@/server/session";
 import type { EditorBlock } from "./blocks-editor";
 import { shareImageHash } from "@/lib/share-image";
@@ -15,7 +15,7 @@ import { ShareButton } from "./share-button";
 export default async function DashboardPage() {
   const user = await requireUser();
   const [profile, savedThemes] = await Promise.all([
-    getOwnProfile(user.id).then((p) => p!),
+    getCurrentProfile(user.id).then((p) => p!),
     listSavedThemes(user.id),
   ]);
   const shareInput = {

@@ -11,6 +11,7 @@ import { themeVars } from "@/lib/themes";
 import type { Badge, ProfileExtras } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { saveTheme } from "./actions";
+import { usePageId } from "./page-context";
 import { AppearanceEditor } from "./appearance-editor";
 import type { SavedThemeView } from "./theme-library";
 import { ShareImageSync } from "./share-image-sync";
@@ -67,6 +68,7 @@ function Preview({
 }
 
 export function Editor(props: Props) {
+  const pageId = usePageId();
   const [tab, setTab] = useState<"content" | "appearance">("content");
   const [details, setDetails] = useState(props.details);
   const [extras, setExtras] = useState(props.extras);
@@ -209,7 +211,7 @@ export function Editor(props: Props) {
               disabled={!themeDirty || themeStatus.pending}
               onClick={async () => {
                 setThemeStatus({ pending: true });
-                const res = await saveTheme(theme);
+                const res = await saveTheme(pageId, theme);
                 if (res.ok) setSavedTheme(theme);
                 setThemeStatus(res.ok ? {} : { error: res.error });
               }}

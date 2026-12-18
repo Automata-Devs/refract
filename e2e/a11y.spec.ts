@@ -32,7 +32,7 @@ for (const path of PUBLIC_PAGES) {
 test("signed-in screens have no detectable accessibility violations", async ({ page }, info) => {
   test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
   test.skip(info.project.name !== "desktop", "one sign-up per run; phone layout is checked below");
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const csp = cspViolations(page);
   const username = `a11y_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
@@ -66,6 +66,14 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await expectAccessible(page, `analytics @${width}`);
     await page.goto("/dashboard/settings");
     await expectAccessible(page, `settings @${width}`);
+    await page.goto("/dashboard/pages");
+    await expectAccessible(page, `pages @${width}`);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      `pages @${width} overflows`,
+    ).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: /Editing page/ }).click();
+    await expectAccessible(page, `page switcher @${width}`);
     await page.goto(`/${username}`);
     await expectAccessible(page, `public page @${width}`);
   }

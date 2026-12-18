@@ -6,6 +6,7 @@ import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
 import { saveProfileDetails } from "./actions";
+import { usePageId } from "./page-context";
 
 export type Details = { displayName: string; bio: string };
 
@@ -21,6 +22,7 @@ export function ProfileDetailsForm({
   limits: { displayName: number; bio: number };
   avatar: ReactNode;
 }) {
+  const pageId = usePageId();
   const [saved, setSaved] = useState(values);
   const [justSaved, setJustSaved] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -42,7 +44,7 @@ export function ProfileDetailsForm({
         onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
-            const res = await saveProfileDetails(values);
+            const res = await saveProfileDetails(pageId, values);
             if (res.ok) {
               setSaved(values);
               setJustSaved(true);

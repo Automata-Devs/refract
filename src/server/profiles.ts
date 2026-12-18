@@ -44,13 +44,41 @@ export async function isSlugTaken(slug: string) {
   return !!u;
 }
 
-export async function getOwnProfile(userId: string) {
-  const [p] = await db()
+/** A page and the account that must own it. Page-level writes are scoped to both. */
+export type PageRef = { userId: string; profileId: string };
+
+const ownedBy = (page: PageRef) =>
+  and(eq(profile.id, page.profileId), eq(profile.userId, page.userId));
+
+/** The user's pages, oldest (their username page) first. */
+export async function listOwnPages(userId: string) {
+  return db()
+    .select({
+      id: profile.id,
+      slug: profile.slug,
+      displayName: profile.displayName,
+      avatarKey: profile.avatarKey,
+      published: profile.published,
+      suspended: sql<boolean>`${profile.suspendedAt} is not null`,
+      viewCount: profile.viewCount,
+      createdAt: profile.createdAt,
+    })
+    .from(profile)
+    .where(eq(profile.userId, userId))
+    .orderBy(asc(profile.createdAt));
+}
+
+/**
+ * One of the user's pages with its blocks: `profileId` if they own it, otherwise their first page.
+ * Null only for accounts without any page (OAuth sign-ups before onboarding).
+ */
+export async function getOwnProfile(userId: string, profileId?: string | null) {
+  const rows = await db()
     .select()
     .from(profile)
     .where(eq(profile.userId, userId))
-    .orderBy(asc(profile.createdAt))
-    .limit(1);
+    .orderBy(asc(profile.createdAt));
+  const p = rows.find((r) => r.id === profileId) ?? rows[0];
   if (!p) return null;
   const blocks = await db()
     .select()
@@ -58,6 +86,92 @@ export async function getOwnProfile(userId: string) {
     .where(eq(block.profileId, p.id))
     .orderBy(asc(block.position));
   return { ...p, blocks };
+}
+
+/** The user's first page (their username page), as a reference for page-level writes. */
+export async function firstPage(userId: string): Promise<PageRef | null> {
+  const [row] = await db()
+    .select({ id: profile.id })
+    .from(profile)
+    .where(eq(profile.userId, userId))
+    .orderBy(asc(profile.createdAt))
+    .limit(1);
+  return row ? { userId, profileId: row.id } : null;
+}
+
+/** The page if the user owns it, without blocks. */
+export async function getOwnPage(page: PageRef) {
+  const [row] = await db().select().from(profile).where(ownedBy(page)).limit(1);
+  return row ?? null;
+}
+
+/**
+ * A new page for an existing account. Fails when the plan's page limit is reached or the address
+ * is taken (also by a username: page addresses and usernames share one namespace).
+ */
+export async function createPage(
+  userId: string,
+  input: { slug: string; displayName: string },
+  maxPages: number,
+): Promise<{ ok: true; id: string } | { ok: false; field?: "slug"; error: string }> {
+  const [{ n }] = await db()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(profile)
+    .where(eq(profile.userId, userId));
+  if (n >= maxPages) {
+    return { ok: false, error: `You can have up to ${maxPages} pages` };
+  }
+  const taken = { ok: false as const, field: "slug" as const, error: "This address is taken" };
+  if (await isSlugTaken(input.slug)) return taken;
+  try {
+    const [row] = await db()
+      .insert(profile)
+      .values({
+        userId,
+        slug: input.slug.toLowerCase(),
+        displayName: input.displayName,
+        theme: defaultTheme,
+      })
+      .returning({ id: profile.id });
+    return { ok: true, id: row.id };
+  } catch (error) {
+    const code =
+      (error as { code?: string }).code ?? (error as { cause?: { code?: string } }).cause?.code;
+    if (code === "23505") return taken;
+    throw error;
+  }
+}
+
+/**
+ * Deletes one of the user's pages and its blocks. The last page can't be deleted (delete the
+ * account instead). Returns the deleted page's slug, or null.
+ */
+export async function deletePage(page: PageRef) {
+  const [{ n }] = await db()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(profile)
+    .where(eq(profile.userId, page.userId));
+  if (n <= 1) return null;
+  const [row] = await db().delete(profile).where(ownedBy(page)).returning({ slug: profile.slug });
+  return row?.slug ?? null;
+}
+
+/**
+ * Whether a name is used by an extra page (not someone's username page). Sign-ups can't take it,
+ * since the address already belongs to that page.
+ */
+export async function isExtraPageSlug(slug: string) {
+  const [row] = await db()
+    .select({ id: profile.id })
+    .from(profile)
+    .where(
+      and(
+        sql`lower(${profile.slug}) = ${slug.toLowerCase()}`,
+        sql`not exists (select 1 from ${user} where lower(${user.username}) = ${slug.toLowerCase()})`,
+      ),
+    )
+    .limit(1);
+  return !!row;
 }
 
 /** Public view: only published, unsuspended pages of active users, and only live, visible blocks. */
@@ -164,24 +278,15 @@ export async function getLiveProfileOwner(profileId: string) {
   return row && !row.banned ? row.ownerId : null;
 }
 
-async function ownedProfileId(userId: string) {
-  const [p] = await db()
-    .select({ id: profile.id })
-    .from(profile)
-    .where(eq(profile.userId, userId))
-    .limit(1);
-  return p?.id ?? null;
-}
-
 export async function updateProfileDetails(
-  userId: string,
+  page: PageRef,
   data: { displayName: string; bio: string },
 ) {
-  await db().update(profile).set(data).where(eq(profile.userId, userId));
+  await db().update(profile).set(data).where(ownedBy(page));
 }
 
-export async function updateExtras(userId: string, extras: ProfileExtras) {
-  await db().update(profile).set({ details: extras }).where(eq(profile.userId, userId));
+export async function updateExtras(page: PageRef, extras: ProfileExtras) {
+  await db().update(profile).set({ details: extras }).where(ownedBy(page));
 }
 
 /** Staff only: callers must check the admin role. Returns the profile's slug, or null. */
@@ -223,27 +328,28 @@ export async function getPresenceSettings(profileId: string) {
   return discordId || lastfm ? { discordId, lastfm } : null;
 }
 
-export async function setPublished(userId: string, published: boolean) {
-  await db().update(profile).set({ published }).where(eq(profile.userId, userId));
+export async function setPublished(page: PageRef, published: boolean) {
+  await db().update(profile).set({ published }).where(ownedBy(page));
 }
 
-export async function saveTheme(userId: string, theme: Theme) {
-  await db().update(profile).set({ theme }).where(eq(profile.userId, userId));
+export async function saveTheme(page: PageRef, theme: Theme) {
+  await db().update(profile).set({ theme }).where(ownedBy(page));
 }
 
 /** Points the profile at a new avatar and returns the previous key so the caller can delete it. */
-export async function setAvatar(userId: string, avatarKey: string | null) {
+export async function setAvatar(page: PageRef, avatarKey: string | null) {
   const [old] = await db()
     .select({ avatarKey: profile.avatarKey })
     .from(profile)
-    .where(eq(profile.userId, userId))
+    .where(ownedBy(page))
     .limit(1);
-  await db().update(profile).set({ avatarKey }).where(eq(profile.userId, userId));
-  return old?.avatarKey ?? null;
+  if (!old) return null;
+  await db().update(profile).set({ avatarKey }).where(ownedBy(page));
+  return old.avatarKey ?? null;
 }
 
 async function insertBlock(
-  userId: string,
+  page: PageRef,
   values: {
     type: (typeof block.$inferInsert)["type"];
     title: string;
@@ -252,8 +358,8 @@ async function insertBlock(
   },
   maxBlocks: number,
 ) {
-  const profileId = await ownedProfileId(userId);
-  if (!profileId) throw new Error("No profile");
+  if (!(await getOwnPage(page))) throw new Error("No profile");
+  const profileId = page.profileId;
   const [{ count, top }] = await db()
     .select({ count: sql<number>`count(*)::int`, top: max(block.position) })
     .from(block)
@@ -267,28 +373,28 @@ async function insertBlock(
   return { ok: true as const, id: row.id };
 }
 
-export const addLink = (userId: string, data: { title: string; url: string }, maxBlocks: number) =>
-  insertBlock(userId, { type: "link", ...data }, maxBlocks);
+export const addLink = (page: PageRef, data: { title: string; url: string }, maxBlocks: number) =>
+  insertBlock(page, { type: "link", ...data }, maxBlocks);
 
-export const addHeader = (userId: string, data: { title: string }, maxBlocks: number) =>
-  insertBlock(userId, { type: "header", ...data }, maxBlocks);
+export const addHeader = (page: PageRef, data: { title: string }, maxBlocks: number) =>
+  insertBlock(page, { type: "header", ...data }, maxBlocks);
 
-export const addSocial = (userId: string, data: { url: string }, maxBlocks: number) =>
-  insertBlock(userId, { type: "social", title: "", url: data.url }, maxBlocks);
+export const addSocial = (page: PageRef, data: { url: string }, maxBlocks: number) =>
+  insertBlock(page, { type: "social", title: "", url: data.url }, maxBlocks);
 
 export const addEmbed = (
-  userId: string,
+  page: PageRef,
   data: { title: string; url: string; embed: Embed },
   maxBlocks: number,
 ) =>
   insertBlock(
-    userId,
+    page,
     { type: "embed", title: data.title, url: data.url, data: data.embed },
     maxBlocks,
   );
 
-export const addContent = (userId: string, row: ReturnType<typeof toBlockRow>, maxBlocks: number) =>
-  insertBlock(userId, row, maxBlocks);
+export const addContent = (page: PageRef, row: ReturnType<typeof toBlockRow>, maxBlocks: number) =>
+  insertBlock(page, row, maxBlocks);
 
 /** Replaces a content block's settings; the type can't change. A new image link is re-checked. */
 export async function updateContent(
@@ -394,9 +500,9 @@ export async function deleteLink(userId: string, blockId: string) {
  * Rewrites positions in one atomic batch. Social icons and page content are ordered separately,
  * so `orderedIds` must be exactly the owner's blocks of one of those groups.
  */
-export async function reorderLinks(userId: string, orderedIds: string[]) {
-  const profileId = await ownedProfileId(userId);
-  if (!profileId || orderedIds.length === 0) return false;
+export async function reorderLinks(page: PageRef, orderedIds: string[]) {
+  if (orderedIds.length === 0 || !(await getOwnPage(page))) return false;
+  const profileId = page.profileId;
   const current = await db()
     .select({ id: block.id, type: block.type })
     .from(block)

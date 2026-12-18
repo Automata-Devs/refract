@@ -41,7 +41,7 @@ describe.skipIf(!hasDb)("admin tools", async () => {
         displayName: u.username,
       });
     }
-    await profiles.setPublished(target.id, true);
+    await profiles.setPublished((await profiles.firstPage(target.id))!, true);
   });
 
   afterAll(async () => {
@@ -110,7 +110,11 @@ describe.skipIf(!hasDb)("admin tools", async () => {
   });
 
   it("disables and re-enables a link", async () => {
-    const res = await profiles.addLink(target.id, { title: "x", url: "https://example.com/" }, 50);
+    const res = await profiles.addLink(
+      (await profiles.firstPage(target.id))!,
+      { title: "x", url: "https://example.com/" },
+      50,
+    );
     if (!res.ok) throw new Error(res.error);
     expect(await admin.setLinkSafety(staff.id, res.id, "flagged", "Malware download")).toBe(true);
     expect(await profiles.getLinkTarget(res.id)).toMatchObject({ safety: "flagged" });
@@ -124,7 +128,7 @@ describe.skipIf(!hasDb)("admin tools", async () => {
     const key = media.newAvatarKey("webp");
     await media.putMedia(key, new Uint8Array([1, 2, 3]));
     await audit(target.id, "avatar.upload", { type: "media", id: key });
-    await profiles.setAvatar(target.id, key);
+    await profiles.setAvatar((await profiles.firstPage(target.id))!, key);
     expect((await admin.listMedia(0)).rows.some((m) => m.key === key)).toBe(true);
     await admin.removeMedia(staff.id, key, "Graphic violence, terms §4");
     expect(await media.getMedia(key)).toBeNull();

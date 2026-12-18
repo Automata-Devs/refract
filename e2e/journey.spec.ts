@@ -20,7 +20,7 @@ test("register → verify → build page → publish → visit → click → del
   request,
   browser,
 }, info) => {
-  test.setTimeout(120_000); // one long journey through most of the product
+  test.setTimeout(180_000); // one long journey through most of the product
   const username = `e2e_${info.project.name.slice(0, 3)}_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
   const password = "correct horse battery staple";
@@ -152,6 +152,43 @@ test("register → verify → build page → publish → visit → click → del
   expect((await request.get(`/${username}`)).status()).toBe(404);
   await page.getByRole("button", { name: `Publish refract.to/${username}` }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
+
+  // A second page: its own address, content and draft state; the first page is untouched.
+  const second = `${username}_b`;
+  await page.getByRole("button", { name: /Editing page/ }).click();
+  await page.getByRole("link", { name: "Manage pages" }).click();
+  await expect(page.getByRole("heading", { name: "Pages" })).toBeVisible();
+  await page.getByLabel("Address").fill(username); // taken: it's our own username
+  await page.getByLabel("Display name").fill("Side B");
+  await page.getByRole("button", { name: "Create page" }).click();
+  await expect(page.getByText("This address is taken")).toBeVisible();
+  await page.getByLabel("Address").fill(second);
+  await page.getByRole("button", { name: "Create page" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("button", { name: /Editing page/ })).toContainText(`@${second}`);
+  await expect(page.getByLabel("Display name")).toHaveValue("Side B");
+  await expect(page.getByText("First link", { exact: true })).toHaveCount(0);
+  await addLink(page, "B link", "example.org");
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("B link");
+  await page.getByRole("button", { name: `Publish refract.to/${second}` }).click();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  const sideB = await request.get(`/${second}`);
+  expect(sideB.status()).toBe(200);
+  expect(await sideB.text()).toContain("B link");
+  expect(await (await request.get(`/${username}`)).text()).not.toContain("B link");
+  await page.getByRole("button", { name: /Editing page/ }).click();
+  await page.getByRole("button", { name: new RegExp(`@${username}$`) }).click();
+  await expect(page.getByRole("button", { name: /Editing page/ })).toContainText(`@${username}`);
+  await expect(page.getByLabel("Display name")).toHaveValue("E2E Tester");
+  await expect(page.getByRole("list", { name: "Your links" })).not.toContainText("B link");
+  await page.goto("/dashboard/pages");
+  await page.getByRole("button", { name: `Delete @${second}` }).click();
+  await page.getByLabel(`Type ${second} to confirm`).fill(second);
+  await page.getByRole("button", { name: "Delete page" }).click();
+  await expect(page.getByRole("list", { name: "Your pages" }).getByRole("listitem")).toHaveCount(1);
+  expect((await request.get(`/${second}`)).status()).toBe(404);
+  await expect(page.getByRole("button", { name: `Delete @${username}` })).toHaveCount(0);
+  await page.goto("/dashboard");
 
   // Shared links get the page's own card, drawn in the editor and stored after saving.
   const og = (await (await request.get(`/${username}`)).text()).match(

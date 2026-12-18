@@ -67,7 +67,11 @@ describe.skipIf(!hasDb)("uploaded media", async () => {
 
   it("keeps files a page shows and deletes them once nothing does", async () => {
     const key = await upload(alice.id);
-    const added = await profiles.addContent(alice.id, imageRow(key), 50);
+    const added = await profiles.addContent(
+      (await profiles.firstPage(alice.id))!,
+      imageRow(key),
+      50,
+    );
     expect(added.ok).toBe(true);
     expect(await media.referencedMedia(alice.id)).toContain(key);
 
@@ -88,7 +92,11 @@ describe.skipIf(!hasDb)("uploaded media", async () => {
 
   it("stops another user from editing a content block", async () => {
     const key = await upload(alice.id);
-    const added = await profiles.addContent(alice.id, imageRow(key), 50);
+    const added = await profiles.addContent(
+      (await profiles.firstPage(alice.id))!,
+      imageRow(key),
+      50,
+    );
     if (!added.ok) throw new Error(added.error);
     const bobKey = await upload(bob.id);
     expect(await profiles.updateContent(bob.id, added.id, imageRow(bobKey))).toBe(false);

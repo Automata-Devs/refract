@@ -90,7 +90,7 @@ describe.skipIf(!hasDb)("saved themes and share cards", async () => {
   it("stores, serves and removes share cards", async () => {
     const p = (await profiles.getOwnProfile(a.id))!;
     expect(await profiles.getPublicProfileId(a.username)).toBeNull(); // still a draft
-    await profiles.setPublished(a.id, true);
+    await profiles.setPublished((await profiles.firstPage(a.id))!, true);
     expect(await profiles.getPublicProfileId(a.username.toUpperCase())).toBe(p.id);
 
     await share.putShareImage(p.id, new Uint8Array([0xff, 0xd8, 0xff]), "0123456789abcdef");

@@ -47,8 +47,16 @@ describe.skipIf(!hasDb)("moderation", async () => {
       displayName: owner.username,
     });
     await db().update(profile).set({ published: true }).where(eq(profile.userId, owner.id));
-    await profiles.addLink(owner.id, { title: "Bank", url: "https://bank.example/" }, 50);
-    await profiles.addLink(owner.id, { title: "Blog", url: "https://blog.example/" }, 50);
+    await profiles.addLink(
+      (await profiles.firstPage(owner.id))!,
+      { title: "Bank", url: "https://bank.example/" },
+      50,
+    );
+    await profiles.addLink(
+      (await profiles.firstPage(owner.id))!,
+      { title: "Blog", url: "https://blog.example/" },
+      50,
+    );
     linkId = (await profiles.getOwnProfile(owner.id))!.blocks.find((b) => b.title === "Bank")!.id;
   });
 

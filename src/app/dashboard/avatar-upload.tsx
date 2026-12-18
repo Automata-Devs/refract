@@ -4,6 +4,7 @@ import { ImageUp, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { removeAvatar, uploadAvatar } from "./actions";
+import { usePageId } from "./page-context";
 
 const SIZE = 400;
 const MAX_INPUT_BYTES = 15 * 1024 * 1024;
@@ -47,6 +48,7 @@ export function AvatarUpload({
   avatarKey: string | null;
   initial: string;
 }) {
+  const pageId = usePageId();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -84,7 +86,7 @@ export function AvatarUpload({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const res = await removeAvatar();
+                  const res = await removeAvatar(pageId);
                   setError(res.ok ? null : res.error);
                 })
               }
@@ -115,6 +117,7 @@ export function AvatarUpload({
               }
               const form = new FormData();
               form.set("avatar", image);
+              form.set("page", pageId);
               const res = await uploadAvatar(form).catch(() => null);
               setError(res?.ok ? null : (res?.error ?? "Upload failed. Try again."));
             });

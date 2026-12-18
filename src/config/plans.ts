@@ -7,7 +7,7 @@ export type Plan = (typeof PLANS)[number];
 
 const entitlements = {
   free: {
-    profiles: 1,
+    profiles: 3,
     blocks: 50,
     analyticsDays: 30,
     customDomain: false,
@@ -16,7 +16,7 @@ const entitlements = {
     videoBackground: false,
   },
   pro: {
-    profiles: 1,
+    profiles: 5,
     blocks: 200,
     analyticsDays: 365,
     customDomain: true,

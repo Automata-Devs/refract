@@ -48,6 +48,16 @@ export default function CookiesPage() {
             <td>Protect the sign-in flow when you use Google or Discord</td>
             <td>A few minutes</td>
           </tr>
+          <tr>
+            <td>
+              <code>refract_page</code>
+            </td>
+            <td>
+              Remembers which of your pages the dashboard shows, if you have more than one. Only set
+              when you create or switch pages.
+            </td>
+            <td>One year, or until you switch again</td>
+          </tr>
         </tbody>
       </table>
       <p>

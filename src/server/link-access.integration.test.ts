@@ -37,10 +37,18 @@ describe.skipIf(!hasDb)("link access controls", async () => {
           emailVerified: true,
         });
       await profiles.createProfileForUser({ userId: u.id, username: u.username, displayName: "L" });
-      await profiles.setPublished(u.id, true);
+      await profiles.setPublished((await profiles.firstPage(u.id))!, true);
     }
-    const ra = await profiles.addLink(a.id, { title: "Shop", url: "https://shop.example/" }, 50);
-    const rb = await profiles.addLink(b.id, { title: "Other", url: "https://other.example/" }, 50);
+    const ra = await profiles.addLink(
+      (await profiles.firstPage(a.id))!,
+      { title: "Shop", url: "https://shop.example/" },
+      50,
+    );
+    const rb = await profiles.addLink(
+      (await profiles.firstPage(b.id))!,
+      { title: "Other", url: "https://other.example/" },
+      50,
+    );
     if (!ra.ok || !rb.ok) throw new Error("setup");
     linkA = ra.id;
     linkB = rb.id;

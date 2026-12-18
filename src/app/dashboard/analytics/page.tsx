@@ -7,7 +7,7 @@ import { limit, type Plan } from "@/config/plans";
 import { RANGES, type Range } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { getStats, type Stats } from "@/server/analytics";
-import { getOwnProfile } from "@/server/profiles";
+import { getCurrentProfile } from "@/server/current-page";
 import { requireUser } from "@/server/session";
 import { TrafficChart } from "./traffic-chart";
 
@@ -110,7 +110,7 @@ function referrerLabel(host: string | null) {
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/dashboard/analytics">) {
   const user = await requireUser();
-  const profile = (await getOwnProfile(user.id))!;
+  const profile = (await getCurrentProfile(user.id))!;
   const maxDays = limit((user.plan ?? "free") as Plan, "analyticsDays");
   const requested = Number((await searchParams).range);
   const range: Range =

@@ -58,6 +58,7 @@ import {
   updateLinkAccess,
   updateLinkSettings,
 } from "./actions";
+import { usePageId } from "./page-context";
 import { accessInput, initialAccess, LinkAccessFields } from "./link-access-fields";
 import { CONTENT_LABELS, ContentForm } from "./content-forms";
 import { Switch } from "./controls";
@@ -98,6 +99,7 @@ const CONTENT_ICONS: Record<ContentType, typeof Heading> = {
 const isContent = (t: string): t is ContentType => (CONTENT_TYPES as readonly string[]).includes(t);
 
 function AddForms() {
+  const pageId = usePageId();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<"header" | "embed" | ContentType | null>(null);
   const [pending, start] = useTransition();
@@ -111,7 +113,7 @@ function AddForms() {
           const formEl = e.currentTarget;
           const values = Object.fromEntries(new FormData(formEl)) as { title: string; url: string };
           start(async () => {
-            const res = await addLink(values);
+            const res = await addLink(pageId, values);
             if (!res.ok) return setErrors(res.fields ?? { url: res.error });
             setErrors({});
             // Clear only if the user hasn't started typing the next link meanwhile.
@@ -150,7 +152,7 @@ function AddForms() {
           submitLabel="Add header"
           onCancel={() => setExtra(null)}
           onSubmit={async (v) => {
-            const res = await addHeader(v);
+            const res = await addHeader(pageId, v);
             if (res.ok) setExtra(null);
             return res;
           }}
@@ -187,6 +189,7 @@ function AddForms() {
 }
 
 function EmbedForm({ onDone }: { onDone: () => void }) {
+  const pageId = usePageId();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   return (
@@ -196,7 +199,7 @@ function EmbedForm({ onDone }: { onDone: () => void }) {
         e.preventDefault();
         const values = Object.fromEntries(new FormData(e.currentTarget));
         start(async () => {
-          const res = await addEmbed(values);
+          const res = await addEmbed(pageId, values);
           if (!res.ok) return setErrors(res.fields ?? { url: res.error });
           onDone();
         });
@@ -583,6 +586,7 @@ export function BlocksEditor({
   onOptimistic: (next: EditorBlock[]) => void;
   onRollback: () => void;
 }) {
+  const pageId = usePageId();
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -605,7 +609,12 @@ export function BlocksEditor({
     const from = blocks.findIndex((b) => b.id === active.id);
     const to = blocks.findIndex((b) => b.id === over.id);
     const next = arrayMove(blocks, from, to);
-    run(next, () => reorderLinks(next.map((b) => b.id)));
+    run(next, () =>
+      reorderLinks(
+        pageId,
+        next.map((b) => b.id),
+      ),
+    );
   };
 
   const title = (id: unknown) => blocks.find((b) => b.id === id)?.title ?? "item";

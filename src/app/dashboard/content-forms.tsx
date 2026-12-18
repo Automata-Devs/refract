@@ -17,6 +17,7 @@ import {
   type ContentType,
 } from "@/lib/validation/blocks";
 import { addContentBlock, updateContentBlock } from "./actions";
+import { usePageId } from "./page-context";
 import { Segmented } from "./controls";
 import { MediaUpload } from "./media-upload";
 
@@ -79,6 +80,7 @@ export function ContentForm({
   stored?: { id: string; title: string; url: string; data: Record<string, unknown> };
   onDone: () => void;
 }) {
+  const pageId = usePageId();
   const [draft, setDraft] = useState<ContentBlock>(
     () => (stored && fromBlockRow({ ...stored, type })) || blank(type),
   );
@@ -96,7 +98,7 @@ export function ContentForm({
         start(async () => {
           const res = stored
             ? await updateContentBlock(stored.id, draft)
-            : await addContentBlock(draft);
+            : await addContentBlock(pageId, draft);
           if (!res.ok) {
             setErrors(res.fields ?? {});
             setFormError(res.fields ? null : res.error);
