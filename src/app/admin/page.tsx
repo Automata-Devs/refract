@@ -4,9 +4,12 @@ import { Logo } from "@/components/logo";
 import { Badge } from "@/components/ui/badge";
 import { Glass } from "@/components/ui/glass";
 import { REPORT_REASONS, type ModerationAction } from "@/lib/validation/report";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/input";
 import { listReports } from "@/server/moderation";
+import { getBadges } from "@/server/profiles";
 import { requireAdmin } from "@/server/session";
-import { DecisionForm, RestoreForm } from "./forms";
+import { BadgeForm, DecisionForm, RestoreForm } from "./forms";
 
 export const metadata: Metadata = { title: "Moderation", robots: { index: false } };
 
@@ -77,7 +80,10 @@ function ReportCard({ r }: { r: Report }) {
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
-  const view = (await searchParams).view === "handled" ? "handled" : "open";
+  const query = await searchParams;
+  const view = query.view === "handled" ? "handled" : "open";
+  const badgeSlug = typeof query.badges === "string" ? query.badges.trim().slice(0, 40) : "";
+  const badgeTarget = badgeSlug ? await getBadges(badgeSlug) : null;
   const reports = await listReports(view);
   const tab = (v: "open" | "handled", label: string) => (
     <Link
@@ -99,6 +105,41 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           {tab("handled", "Handled")}
         </nav>
       </header>
+      <Glass as="section" aria-labelledby="badges-heading" className="grid gap-4 p-5">
+        <h2 id="badges-heading" className="font-medium">
+          Badges
+        </h2>
+        <form className="flex items-end gap-2" action="/admin">
+          <Field
+            label="Username"
+            name="badges"
+            defaultValue={badgeSlug}
+            className="min-w-0 flex-1"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <Button type="submit" variant="ghost">
+            Find
+          </Button>
+        </form>
+        {badgeSlug ? (
+          badgeTarget ? (
+            <div className="grid gap-3">
+              <p className="text-sm text-ink-300">
+                {badgeTarget.displayName}{" "}
+                <span className="font-mono text-ink-400">@{badgeTarget.slug}</span>
+              </p>
+              <BadgeForm
+                key={badgeTarget.slug}
+                slug={badgeTarget.slug}
+                current={badgeTarget.badges}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-ink-400">No page with that username.</p>
+          )
+        ) : null}
+      </Glass>
       <h1 className="font-display text-4xl tracking-tight">Moderation</h1>
       {reports.length === 0 ? (
         <p className="text-ink-400">

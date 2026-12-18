@@ -161,3 +161,85 @@ describe.skipIf(!hasDb)("profile data access", async () => {
     await profiles.deleteLink(alice.id, embed.id);
   });
 });
+
+describe.skipIf(!hasDb)("profile extras", async () => {
+  process.env.KV_FS_FALLBACK = "1";
+  const { db } = await import("@/db");
+  const { profile, user } = await import("@/db/schema");
+  const profiles = await import("./profiles");
+  const { recordEvent } = await import("./analytics");
+  const run = Date.now().toString(36);
+  const owner = { id: `test-extras-${run}`, username: `extras_${run}` };
+
+  beforeAll(async () => {
+    await db()
+      .insert(user)
+      .values({
+        id: owner.id,
+        name: owner.username,
+        email: `${owner.username}@example.test`,
+        username: owner.username,
+        emailVerified: true,
+      });
+    await profiles.createProfileForUser({
+      userId: owner.id,
+      username: owner.username,
+      displayName: owner.username,
+    });
+  });
+  afterAll(async () => {
+    await db().delete(user).where(eq(user.id, owner.id));
+  });
+
+  it("only exposes presence settings of live pages, and never other details", async () => {
+    const own = (await profiles.getOwnProfile(owner.id))!;
+    await profiles.updateExtras(owner.id, {
+      pronouns: "they/them",
+      location: "",
+      status: { emoji: "", text: "" },
+      showViews: true,
+      discordId: "94490510688792576",
+      lastfm: "",
+    });
+    expect(await profiles.getPresenceSettings(own.id)).toBeNull(); // not published yet
+    await profiles.setPublished(owner.id, true);
+    expect(await profiles.getPresenceSettings(own.id)).toEqual({
+      discordId: "94490510688792576",
+      lastfm: "",
+    });
+    expect((await profiles.getPublicProfile(owner.username))?.extras.pronouns).toBe("they/them");
+  });
+
+  it("counts each visitor's view once and keeps a running total", async () => {
+    const own = (await profiles.getOwnProfile(owner.id))!;
+    const headers = (ip: string) =>
+      new Headers({
+        "user-agent":
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        "cf-connecting-ip": ip,
+      });
+    for (const ip of ["198.51.100.1", "198.51.100.1", "198.51.100.2"]) {
+      await recordEvent({
+        type: "view",
+        headers: headers(ip),
+        profileId: own.id,
+        ownerId: owner.id,
+      });
+    }
+    expect((await profiles.getPublicProfile(owner.username))?.viewCount).toBe(2);
+  });
+
+  it("sets badges only through the staff path and ignores unknown ones on read", async () => {
+    expect(
+      await profiles.setBadges(owner.username.toUpperCase(), ["verified", "early"]),
+    ).toMatchObject({
+      slug: owner.username,
+    });
+    await db()
+      .update(profile)
+      .set({ badges: ["verified", "made-up"] })
+      .where(eq(profile.userId, owner.id));
+    expect((await profiles.getPublicProfile(owner.username))?.badges).toEqual(["verified"]);
+    expect(await profiles.setBadges("nobody_here_zz", ["staff"])).toBeNull();
+  });
+});

@@ -147,6 +147,9 @@ export default function PrivacyPage() {
         Nothing is loaded from those services until a visitor presses play; from then on, their own
         privacy policies apply. Cards for GitHub repositories and Discord servers are fetched by our
         server from those services&apos; public APIs, so visitors&apos; browsers never contact them.
+        If a page owner adds their Discord user ID or Last.fm username, our server asks Lanyard
+        (lanyard.rest) or Last.fm for their current status and track; again, visitors&apos; browsers
+        aren&apos;t involved. Owners can remove these at any time.
       </p>
       <p>We don&apos;t sell personal data and we don&apos;t show ads.</p>
 

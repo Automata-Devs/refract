@@ -8,16 +8,24 @@ import { ProfileView } from "@/components/profile/profile-view";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
+import type { Badge, ProfileExtras } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { saveTheme } from "./actions";
 import { AppearanceEditor } from "./appearance-editor";
 import { AvatarUpload } from "./avatar-upload";
 import { BlocksEditor, type EditorBlock } from "./blocks-editor";
 import { ProfileDetailsForm, type Details } from "./profile-details-form";
+import { ExtrasForm } from "./extras-form";
 import { SocialsEditor } from "./socials-editor";
 
 type Props = {
+  id: string;
   slug: string;
+  extras: ProfileExtras;
+  badges: Badge[];
+  viewCount: number;
+  published: boolean;
+  lastfmAvailable: boolean;
   avatarKey: string | null;
   details: Details;
   theme: Theme;
@@ -55,6 +63,7 @@ function Preview({
 export function Editor(props: Props) {
   const [tab, setTab] = useState<"content" | "appearance">("content");
   const [details, setDetails] = useState(props.details);
+  const [extras, setExtras] = useState(props.extras);
   const [theme, setTheme] = useState(props.theme);
   const [savedTheme, setSavedTheme] = useState(props.theme);
   const [themeStatus, setThemeStatus] = useState<{ pending?: boolean; error?: string }>({});
@@ -75,6 +84,10 @@ export function Editor(props: Props) {
     theme,
     avatarKey: props.avatarKey,
     blocks: blocks.filter((b) => b.visible && !b.flagged),
+    id: props.id,
+    extras,
+    badges: props.badges,
+    viewCount: props.viewCount,
   };
 
   const tabs = [
@@ -130,6 +143,12 @@ export function Editor(props: Props) {
                 initial={(details.displayName.trim()[0] ?? props.slug[0]).toUpperCase()}
               />
             }
+          />
+          <ExtrasForm
+            values={extras}
+            onChange={setExtras}
+            lastfmAvailable={props.lastfmAvailable}
+            published={props.published}
           />
           <SocialsEditor
             socials={socials}

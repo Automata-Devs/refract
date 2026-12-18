@@ -47,8 +47,14 @@ test("register → verify → build page → publish → visit → click → del
 
   await page.getByLabel("Display name").fill("E2E Tester");
   await page.getByLabel("Bio").fill("Testing <b>everything</b>");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("region", { name: "Profile" }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  const extras = page.getByRole("region", { name: "Details and live status" });
+  await extras.getByLabel("Pronouns").fill("they/them");
+  await extras.getByRole("button", { name: "Use 🎧" }).click();
+  await extras.getByLabel("Status text").fill("Testing things");
+  await extras.getByRole("button", { name: "Save" }).click();
+  await expect(extras.getByRole("status")).toHaveText("Saved");
 
   // Add two links back to back without waiting: the second must not be lost to the first's refresh.
   const form = page.getByRole("region", { name: "Links" });
@@ -212,6 +218,8 @@ test("register → verify → build page → publish → visit → click → del
   await page.goto(`/${username}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("E2E Tester");
   await expect(page.getByText("Testing <b>everything</b>")).toBeVisible(); // rendered as text, not HTML
+  await expect(page.getByText("they/them")).toBeVisible();
+  await expect(page.getByText("Testing things")).toBeVisible();
   const items = page.getByRole("list", { name: "Links" }).getByRole("link");
   await expect(items).toHaveText([/Second link/, /Featured\s*First link/]);
   await expect(page.getByRole("list", { name: "Links" })).toContainText("Elsewhere");

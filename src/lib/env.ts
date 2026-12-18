@@ -21,6 +21,8 @@ const schema = z.object({
   EMAIL_FROM: z.string().default("Refract <hello@localhost>"),
   TURNSTILE_SECRET_KEY: optional,
   SAFE_BROWSING_API_KEY: optional,
+  /** Enables Last.fm "now playing" on profiles (free key from last.fm/api). */
+  LASTFM_API_KEY: optional,
 });
 
 export type Env = z.infer<typeof schema>;

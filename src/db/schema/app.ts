@@ -54,12 +54,29 @@ export const profile = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Running total of counted views, shown on the page if the owner turns it on. */
+    viewCount: bigint({ mode: "number" }).notNull().default(0),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("profile_slug_idx").on(sql`lower(${t.slug})`),
     index("profile_user_idx").on(t.userId),
   ],
+);
+
+/** Themes an owner saved to reuse or duplicate across their pages. */
+export const savedTheme = pgTable(
+  "saved_theme",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    theme: jsonb().$type<Theme>().notNull(),
+    ...timestamps,
+  },
+  (t) => [index("saved_theme_user_idx").on(t.userId)],
 );
 
 export const blockType = pgEnum("block_type", [

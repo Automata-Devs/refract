@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, countDistinct, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { PLANS, limit } from "@/config/plans";
 import { db } from "@/db";
-import { block, event } from "@/db/schema";
+import { block, event, profile } from "@/db/schema";
 import { countryOf, deviceOf, isBot, referrerHostOf, visitorHash } from "@/lib/analytics";
 import { auth } from "./auth";
 import { kv } from "./kv";
@@ -74,7 +74,7 @@ export async function recordEvent({ type, headers, profileId, ownerId, blockId, 
   if (seen) return false;
 
   const host = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost").hostname;
-  await db()
+  const insert = db()
     .insert(event)
     .values({
       profileId,
@@ -85,6 +85,17 @@ export async function recordEvent({ type, headers, profileId, ownerId, blockId, 
       country: countryOf(headers.get("cf-ipcountry")),
       device: deviceOf(ua!),
     });
+  if (type === "view") {
+    await db().batch([
+      insert,
+      db()
+        .update(profile)
+        .set({ viewCount: sql`${profile.viewCount} + 1` })
+        .where(eq(profile.id, profileId)),
+    ]);
+  } else {
+    await insert;
+  }
   if (Math.random() < 0.01) await purgeExpired();
   return true;
 }

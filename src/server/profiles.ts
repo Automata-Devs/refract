@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { toBlockRow } from "@/lib/validation/blocks";
+import { readBadges, readExtras, type Badge, type ProfileExtras } from "@/lib/validation/details";
 import { block, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
@@ -103,6 +104,9 @@ export async function getPublicProfile(slug: string) {
     theme: p.theme,
     avatarKey: p.avatarKey,
     verifiedDomain: p.verifiedDomain,
+    extras: readExtras(p.details),
+    badges: readBadges(p.badges),
+    viewCount: p.viewCount,
     blocks,
   };
 }
@@ -162,6 +166,49 @@ export async function updateProfileDetails(
   data: { displayName: string; bio: string },
 ) {
   await db().update(profile).set(data).where(eq(profile.userId, userId));
+}
+
+export async function updateExtras(userId: string, extras: ProfileExtras) {
+  await db().update(profile).set({ details: extras }).where(eq(profile.userId, userId));
+}
+
+/** Staff only: callers must check the admin role. Returns the profile's slug, or null. */
+export async function setBadges(slug: string, badges: Badge[]) {
+  const [row] = await db()
+    .update(profile)
+    .set({ badges })
+    .where(sql`lower(${profile.slug}) = ${slug.toLowerCase()}`)
+    .returning({ id: profile.id, slug: profile.slug });
+  return row ?? null;
+}
+
+export async function getBadges(slug: string) {
+  const [row] = await db()
+    .select({ slug: profile.slug, displayName: profile.displayName, badges: profile.badges })
+    .from(profile)
+    .where(sql`lower(${profile.slug}) = ${slug.toLowerCase()}`)
+    .limit(1);
+  return row ? { ...row, badges: readBadges(row.badges) } : null;
+}
+
+/** Integration settings of a live public page, or null. */
+export async function getPresenceSettings(profileId: string) {
+  const [row] = await db()
+    .select({ details: profile.details })
+    .from(profile)
+    .innerJoin(user, eq(user.id, profile.userId))
+    .where(
+      and(
+        eq(profile.id, profileId),
+        eq(profile.published, true),
+        isNull(profile.suspendedAt),
+        or(isNull(user.banned), eq(user.banned, false)),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const { discordId, lastfm } = readExtras(row.details);
+  return discordId || lastfm ? { discordId, lastfm } : null;
 }
 
 export async function setPublished(userId: string, published: boolean) {

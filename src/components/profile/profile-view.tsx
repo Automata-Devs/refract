@@ -1,11 +1,14 @@
-import { ArrowUpRight } from "lucide-react";
-import type { CSSProperties } from "react";
+import { ArrowUpRight, Eye, MapPin } from "lucide-react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
+import type { Badge, ProfileExtras } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { CONTENT_TYPES } from "@/lib/validation/blocks";
 import { ContentBlock } from "./content-block";
+import { Badges } from "./badges";
 import { EmbedBlock } from "./embed-block";
+import { LivePresence } from "./presence";
 import { MusicPlayer } from "./music-player";
 import { SocialRow } from "./social-row";
 
@@ -18,12 +21,17 @@ export type ProfileViewBlock = {
   data?: unknown;
 };
 export type ProfileViewData = {
+  /** Absent in contexts without a saved profile id; disables live presence. */
+  id?: string;
   slug: string;
   displayName: string;
   bio: string;
   theme: Theme;
   avatarKey: string | null;
   blocks: ProfileViewBlock[];
+  extras?: ProfileExtras;
+  badges?: Badge[];
+  viewCount?: number;
 };
 
 export function hostOf(url: string | null) {
@@ -150,9 +158,47 @@ function Name({ text, effect }: { text: string; effect: Theme["effects"]["name"]
   );
 }
 
+/** @username, pronouns, location and the view counter. */
+function MetaLine({ data }: { data: ProfileViewData }) {
+  const x = data.extras;
+  const items: ReactNode[] = [];
+  if (data.theme.style.showUsername) items.push(<span className="font-mono">@{data.slug}</span>);
+  if (x?.pronouns) items.push(<span>{x.pronouns}</span>);
+  if (x?.location)
+    items.push(
+      <span className="inline-flex items-center gap-1">
+        <MapPin className="size-3" aria-hidden />
+        <span className="sr-only">Location:</span>
+        {x.location}
+      </span>,
+    );
+  if (x?.showViews && data.viewCount !== undefined)
+    items.push(
+      <span className="inline-flex items-center gap-1">
+        <Eye className="size-3" aria-hidden />
+        {new Intl.NumberFormat("en").format(data.viewCount)}{" "}
+        {data.viewCount === 1 ? "view" : "views"}
+      </span>,
+    );
+  if (items.length === 0) return null;
+  return (
+    <p
+      className={cn(
+        "mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-(--p-faint)",
+        data.theme.style.align === "left" ? "justify-start" : "justify-center",
+      )}
+    >
+      {items.map((item, i) => (
+        <Fragment key={i}>{item}</Fragment>
+      ))}
+    </p>
+  );
+}
+
 function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) {
   const { style, effects, banner, music } = data.theme;
   const left = style.align === "left";
+  const x = data.extras;
   return (
     <div
       className={cn("flex flex-col", left ? "items-start text-left" : "items-center text-center")}
@@ -173,11 +219,21 @@ function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) 
       <div className={cn(banner && "relative -mt-12", banner && left && "ml-4")}>
         <Avatar data={data} />
       </div>
-      <div className="mt-5">
+      <div
+        className={cn(
+          "mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1",
+          left ? "justify-start" : "justify-center",
+        )}
+      >
         <Name text={data.displayName} effect={effects.name} />
+        <Badges badges={data.badges ?? []} />
       </div>
-      {style.showUsername ? (
-        <p className="mt-0.5 font-mono text-xs text-(--p-faint)">@{data.slug}</p>
+      <MetaLine data={data} />
+      {x?.status.text || x?.status.emoji ? (
+        <p className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-(--p-border) bg-(--p-item) px-3 py-1 text-[0.8125em] text-(--p-muted)">
+          {x.status.emoji ? <span aria-hidden>{x.status.emoji}</span> : null}
+          <span className="truncate">{x.status.text}</span>
+        </p>
       ) : null}
       {data.bio ? (
         <p className="mt-4 max-w-sm text-[0.9375em] leading-relaxed break-words whitespace-pre-line text-(--p-muted)">
@@ -189,6 +245,9 @@ function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) 
         preview={preview}
         align={style.align}
       />
+      {data.id && (x?.discordId || x?.lastfm) ? (
+        <LivePresence profileId={data.id} preview={preview} align={style.align} />
+      ) : null}
       {music ? (
         <MusicPlayer src={`/media/${music.key}`} title={music.title} preview={preview} />
       ) : null}

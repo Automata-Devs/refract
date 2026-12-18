@@ -1,4 +1,5 @@
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
+import { readBadges, readExtras } from "@/lib/validation/details";
 import { readTheme } from "@/lib/validation/theme";
 import { getOwnProfile } from "@/server/profiles";
 import { requireUser } from "@/server/session";
@@ -37,7 +38,13 @@ export default async function DashboardPage() {
         </div>
       </div>
       <Editor
+        id={profile.id}
         slug={profile.slug}
+        extras={readExtras(profile.details)}
+        badges={readBadges(profile.badges)}
+        viewCount={profile.viewCount}
+        published={profile.published}
+        lastfmAvailable={!!process.env.LASTFM_API_KEY}
         avatarKey={profile.avatarKey}
         details={{ displayName: profile.displayName, bio: profile.bio }}
         theme={readTheme(profile.theme)}

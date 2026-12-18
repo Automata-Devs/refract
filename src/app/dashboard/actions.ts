@@ -16,6 +16,7 @@ import {
 } from "@/lib/validation/profile";
 import { cardUrl, parseCardUrl } from "@/lib/cards";
 import { contentBlockSchema, toBlockRow } from "@/lib/validation/blocks";
+import { profileExtrasSchema } from "@/lib/validation/details";
 import { themeSchema } from "@/lib/validation/theme";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
 import { audit, recentActions } from "@/server/audit";
@@ -49,6 +50,14 @@ export async function saveProfileDetails(input: unknown): Promise<ActionResult> 
   const parsed = profileDetailsSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   await profiles.updateProfileDetails(user.id, parsed.data);
+  return done(slug);
+}
+
+export async function saveExtras(input: unknown): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const parsed = profileExtrasSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  await profiles.updateExtras(user.id, parsed.data);
   return done(slug);
 }
 
