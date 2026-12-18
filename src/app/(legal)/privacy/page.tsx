@@ -71,7 +71,10 @@ export default function PrivacyPage() {
             <td>Until you unlink it or delete your account</td>
           </tr>
           <tr>
-            <td>Your page: display name, bio, avatar, links, icons, embeds and appearance</td>
+            <td>
+              Your page: display name, bio, avatar, links, icons, embeds, appearance, saved themes
+              and the share card (a preview image made from your page)
+            </td>
             <td>Publishing your page. This content is public once you publish.</td>
             <td>Contract</td>
             <td>Until you remove it or delete your account</td>

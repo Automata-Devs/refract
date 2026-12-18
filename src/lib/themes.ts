@@ -10,82 +10,365 @@ export type PresetTheme = Omit<
   effects?: Partial<Theme["effects"]>;
 };
 
-export const PRESETS: { id: string; name: string; theme: PresetTheme }[] = [
+export const TEMPLATE_CATEGORIES = ["dark", "light", "vivid", "minimal", "retro"] as const;
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
+
+type Preset = { id: string; name: string; category: TemplateCategory; theme: PresetTheme };
+
+const grad = (from: string, to: string, angle = 160) =>
+  ({ type: "gradient", from, to, angle }) as const;
+const solid = (color: string) => ({ type: "solid", color }) as const;
+const scene = (s: "aurora" | "nebula" | "grid" | "dusk") => ({ type: "scene", scene: s }) as const;
+
+/**
+ * Templates: complete looks (colours, type, layout and effects). Ids are stored on profiles, so
+ * an id never changes or gets reused.
+ */
+export const PRESETS: Preset[] = [
   {
     id: "graphite",
     name: "Graphite",
+    category: "dark",
     theme: {
       mode: "dark",
       accent: "#d4ff4f",
       font: "geist",
-      background: { type: "scene", scene: "aurora" },
+      background: scene("aurora"),
       button: "glass",
     },
   },
   {
     id: "midnight",
     name: "Midnight",
+    category: "dark",
     theme: {
       mode: "dark",
       accent: "#7cc4ff",
       font: "grotesk",
-      background: { type: "scene", scene: "nebula" },
+      background: scene("nebula"),
       button: "glass",
+    },
+  },
+  {
+    id: "cosmos",
+    name: "Cosmos",
+    category: "dark",
+    theme: {
+      mode: "dark",
+      accent: "#a78bfa",
+      font: "tech",
+      background: scene("nebula"),
+      button: "glass",
+      style: { radius: 18, buttonShape: "pill" },
+      effects: { particles: "stars", cursor: "ring", tilt: true },
+    },
+  },
+  {
+    id: "forest",
+    name: "Forest",
+    category: "dark",
+    theme: {
+      mode: "dark",
+      accent: "#86efac",
+      font: "serif",
+      background: grad("#052e16", "#030806", 170),
+      button: "glass",
+      style: { spacing: "relaxed" },
+      effects: { particles: "fireflies", avatarFrame: "accent" },
+    },
+  },
+  {
+    id: "ocean",
+    name: "Deep sea",
+    category: "dark",
+    theme: {
+      mode: "dark",
+      accent: "#38bdf8",
+      font: "rounded",
+      background: grad("#082f49", "#020617", 180),
+      button: "glass",
+      style: { buttonShape: "pill" },
+      effects: { particles: "bubbles", trail: "bubbles" },
+    },
+  },
+  {
+    id: "overcast",
+    name: "Overcast",
+    category: "dark",
+    theme: {
+      mode: "dark",
+      accent: "#cbd5e1",
+      font: "geist",
+      background: grad("#1e293b", "#0b1120", 180),
+      button: "glass",
+      style: { blur: 32, cardOpacity: 40 },
+      effects: { particles: "rain" },
     },
   },
   {
     id: "ember",
     name: "Ember",
+    category: "dark",
     theme: {
       mode: "dark",
       accent: "#ff7a45",
       font: "serif",
-      background: { type: "scene", scene: "dusk" },
+      background: scene("dusk"),
       button: "solid",
     },
   },
   {
-    id: "terminal",
-    name: "Terminal",
+    id: "luxe",
+    name: "Luxe",
+    category: "minimal",
     theme: {
       mode: "dark",
-      accent: "#4ade80",
-      font: "mono",
-      background: { type: "scene", scene: "grid" },
+      accent: "#d4af37",
+      font: "elegant",
+      background: solid("#0c0a09"),
       button: "outline",
+      style: { layout: "full", buttonShape: "square", spacing: "relaxed", radius: 0 },
+      effects: { avatarFrame: "accent", name: "glow" },
     },
   },
   {
-    id: "arcade",
-    name: "Arcade",
+    id: "noir",
+    name: "Noir",
+    category: "minimal",
     theme: {
       mode: "dark",
-      accent: "#ff4fd8",
-      font: "pixel",
-      background: { type: "gradient", from: "#1a0b2e", to: "#05060a", angle: 160 },
+      accent: "#f5f5f5",
+      font: "elegant",
+      background: solid("#000000"),
+      button: "outline",
+      style: { layout: "minimal", buttonShape: "square", radius: 0, linkHover: "shine" },
+      effects: { avatarFrame: "none", avatarShape: "square" },
+    },
+  },
+  {
+    id: "mono",
+    name: "Mono",
+    category: "minimal",
+    theme: {
+      mode: "light",
+      accent: "#111111",
+      font: "mono",
+      background: solid("#ffffff"),
+      button: "outline",
+      style: {
+        layout: "minimal",
+        align: "left",
+        spacing: "compact",
+        buttonShape: "square",
+        radius: 0,
+      },
+      effects: { avatarFrame: "none", avatarShape: "square" },
+    },
+  },
+  {
+    id: "studio",
+    name: "Studio",
+    category: "minimal",
+    theme: {
+      mode: "dark",
+      accent: "#f97316",
+      font: "grotesk",
+      background: scene("grid"),
       button: "solid",
+      style: { layout: "split", align: "left", radius: 10 },
+      effects: { avatarShape: "rounded" },
     },
   },
   {
     id: "paper",
     name: "Paper",
+    category: "light",
     theme: {
       mode: "light",
       accent: "#1f2937",
       font: "serif",
-      background: { type: "solid", color: "#f5f4f0" },
+      background: solid("#f5f4f0"),
       button: "outline",
     },
   },
   {
     id: "sorbet",
     name: "Sorbet",
+    category: "light",
     theme: {
       mode: "light",
       accent: "#e11d48",
       font: "rounded",
-      background: { type: "gradient", from: "#ffe4e6", to: "#e0f2fe", angle: 135 },
+      background: grad("#ffe4e6", "#e0f2fe", 135),
       button: "solid",
+    },
+  },
+  {
+    id: "glacier",
+    name: "Glacier",
+    category: "light",
+    theme: {
+      mode: "light",
+      accent: "#0369a1",
+      font: "tech",
+      background: grad("#e0f2fe", "#f8fafc", 180),
+      button: "glass",
+      style: { radius: 20 },
+      effects: { particles: "snow" },
+    },
+  },
+  {
+    id: "sakura",
+    name: "Sakura",
+    category: "light",
+    theme: {
+      mode: "light",
+      accent: "#be185d",
+      font: "hand",
+      background: grad("#fff1f2", "#fdf2f8", 160),
+      button: "solid",
+      style: { buttonShape: "pill", textSize: "lg" },
+      effects: { particles: "petals", avatarFrame: "accent" },
+    },
+  },
+  {
+    id: "lavender",
+    name: "Lavender",
+    category: "light",
+    theme: {
+      mode: "light",
+      accent: "#6d28d9",
+      font: "rounded",
+      background: grad("#ede9fe", "#fdf4ff", 150),
+      button: "glass",
+      style: { buttonShape: "pill", buttonShadow: "soft" },
+      effects: { particles: "sparkles" },
+    },
+  },
+  {
+    id: "dune",
+    name: "Dune",
+    category: "light",
+    theme: {
+      mode: "light",
+      accent: "#9a3412",
+      font: "serif",
+      background: grad("#fef3c7", "#fed7aa", 170),
+      button: "solid",
+      style: { layout: "full", spacing: "relaxed" },
+    },
+  },
+  {
+    id: "neon",
+    name: "Neon",
+    category: "vivid",
+    theme: {
+      mode: "dark",
+      accent: "#22d3ee",
+      font: "wide",
+      background: grad("#0f0c29", "#302b63", 150),
+      button: "solid",
+      style: { buttonShadow: "glow", buttonShape: "pill", linkHover: "glow" },
+      effects: { cursor: "glow", particles: "stars", name: "glow" },
+    },
+  },
+  {
+    id: "sunset",
+    name: "Sunset",
+    category: "vivid",
+    theme: {
+      mode: "dark",
+      accent: "#fbbf24",
+      font: "condensed",
+      background: grad("#7c2d12", "#3b0764", 180),
+      button: "solid",
+      style: { layout: "full", textSize: "lg" },
+      effects: { name: "gradient" },
+    },
+  },
+  {
+    id: "brutal",
+    name: "Brutal",
+    category: "vivid",
+    theme: {
+      mode: "light",
+      accent: "#ff3e00",
+      font: "grotesk",
+      background: solid("#f2f0e9"),
+      button: "solid",
+      style: { buttonShape: "square", buttonShadow: "hard", radius: 0, cardOpacity: 100, blur: 0 },
+      effects: { avatarShape: "square", avatarFrame: "none" },
+    },
+  },
+  {
+    id: "candy",
+    name: "Candy",
+    category: "vivid",
+    theme: {
+      mode: "light",
+      accent: "#db2777",
+      font: "rounded",
+      background: grad("#fce7f3", "#fef9c3", 135),
+      button: "solid",
+      style: { buttonShape: "pill", buttonShadow: "hard" },
+      effects: { trail: "hearts", avatarFrame: "pulse" },
+    },
+  },
+  {
+    id: "arcade",
+    name: "Arcade",
+    category: "retro",
+    theme: {
+      mode: "dark",
+      accent: "#ff4fd8",
+      font: "pixel",
+      background: grad("#1a0b2e", "#05060a", 160),
+      button: "solid",
+    },
+  },
+  {
+    id: "synthwave",
+    name: "Synthwave",
+    category: "retro",
+    theme: {
+      mode: "dark",
+      accent: "#ff2a6d",
+      font: "retro",
+      background: grad("#2b1055", "#0d0221", 180),
+      button: "outline",
+      style: { buttonShadow: "hard", buttonShape: "square", textSize: "sm" },
+      effects: { name: "gradient", particles: "stars", cursor: "crosshair" },
+    },
+  },
+  {
+    id: "terminal",
+    name: "Terminal",
+    category: "retro",
+    theme: {
+      mode: "dark",
+      accent: "#4ade80",
+      font: "mono",
+      background: scene("grid"),
+      button: "outline",
+    },
+  },
+  {
+    id: "matrix",
+    name: "Matrix",
+    category: "retro",
+    theme: {
+      mode: "dark",
+      accent: "#22c55e",
+      font: "mono",
+      background: solid("#000000"),
+      button: "minimal",
+      style: { align: "left", layout: "minimal" },
+      effects: {
+        name: "typewriter",
+        particles: "rain",
+        cursor: "crosshair",
+        avatarFrame: "accent",
+      },
     },
   },
 ];
@@ -179,3 +462,18 @@ export function applyPreset(
     music: keep.music ?? null,
   });
 }
+
+/** A CSS background that stands in for a theme's backdrop in small previews. */
+export function swatchBackground(t: Pick<Theme, "mode" | "accent" | "background">) {
+  const bg = t.background;
+  if (bg.type === "solid") return bg.color;
+  if (bg.type === "gradient") return `linear-gradient(${bg.angle}deg, ${bg.from}, ${bg.to})`;
+  const base = t.mode === "light" ? "#f5f4f0" : "#07080a";
+  return `radial-gradient(120% 80% at 30% 0%, color-mix(in oklab, ${t.accent} 35%, transparent), transparent 60%), ${base}`;
+}
+
+/** Every template as a complete theme, for previews. */
+export const TEMPLATES = PRESETS.map((p) => ({
+  ...p,
+  full: applyPreset(p.id, p.theme, { motion: true }),
+}));

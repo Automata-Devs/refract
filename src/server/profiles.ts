@@ -377,3 +377,21 @@ export async function reorderLinks(userId: string, orderedIds: string[]) {
   if (updates.length) await db().batch(updates as [(typeof updates)[number], ...typeof updates]);
   return true;
 }
+
+/** Id of a live public page, without its blocks. Null for drafts, hidden pages and bans. */
+export async function getPublicProfileId(slug: string) {
+  const [row] = await db()
+    .select({ id: profile.id })
+    .from(profile)
+    .innerJoin(user, eq(user.id, profile.userId))
+    .where(
+      and(
+        sql`lower(${profile.slug}) = ${slug.toLowerCase()}`,
+        eq(profile.published, true),
+        isNull(profile.suspendedAt),
+        or(isNull(user.banned), eq(user.banned, false)),
+      ),
+    )
+    .limit(1);
+  return row?.id ?? null;
+}

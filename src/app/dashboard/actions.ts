@@ -19,6 +19,9 @@ import { contentBlockSchema, toBlockRow } from "@/lib/validation/blocks";
 import { profileExtrasSchema } from "@/lib/validation/details";
 import { themeSchema } from "@/lib/validation/theme";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
+import { SHARE_HASH, SHARE_IMAGE, shareImageHash } from "@/lib/share-image";
+import { readTheme } from "@/lib/validation/theme";
+import { getShareImageHash, putShareImage } from "@/server/share-image";
 import { audit, recentActions } from "@/server/audit";
 import {
   collectUnusedMedia,
@@ -238,4 +241,40 @@ export async function reorderLinks(ids: unknown): Promise<ActionResult> {
     return { ok: false, error: "Couldn't reorder your links. Refresh and try again." };
   }
   return done(slug);
+}
+
+/**
+ * Stores the share card the editor drew. Only a card for the page as it is saved now is
+ * accepted (the hash must match), which also means one upload per change at most.
+ */
+export async function uploadShareImage(form: FormData): Promise<ActionResult> {
+  const { user } = await owner();
+  const p = await profiles.getOwnProfile(user.id);
+  const file = form.get("image");
+  const hash = form.get("hash");
+  if (!p || !(file instanceof File) || typeof hash !== "string" || !SHARE_HASH.test(hash)) {
+    return { ok: false, error: "Invalid share image" };
+  }
+  const expected = shareImageHash({
+    slug: p.slug,
+    displayName: p.displayName,
+    bio: p.bio,
+    avatarKey: p.avatarKey,
+    theme: readTheme(p.theme),
+  });
+  if (hash !== expected)
+    return { ok: false, error: "The page changed. Reload to update the card." };
+  if ((await getShareImageHash(p.id)) === hash) return { ok: true };
+  if (file.size > SHARE_IMAGE.maxBytes) return { ok: false, error: "Share image too large" };
+  const raw = new Uint8Array(await file.arrayBuffer());
+  const info = imageInfo(raw);
+  if (
+    info?.type !== "jpeg" ||
+    info.width !== SHARE_IMAGE.width ||
+    info.height !== SHARE_IMAGE.height
+  ) {
+    return { ok: false, error: "Invalid share image" };
+  }
+  await putShareImage(p.id, stripJpegMetadata(raw), hash);
+  return { ok: true };
 }

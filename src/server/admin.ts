@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { account, auditLog, block, profile, report, session, user } from "@/db/schema";
 import { readBadges } from "@/lib/validation/details";
 import { deleteMedia, mediaKeysOf } from "./media";
+import { deleteShareImages } from "./share-image";
 
 /*
  * Staff tools. Every function here assumes the caller already checked `requireAdmin()`; every
@@ -329,6 +330,7 @@ export async function deleteUser(adminId: string, userId: string, reason: string
     .where(eq(user.id, userId));
   const keys = await mediaKeysOf(userId);
   await Promise.all(keys.map(deleteMedia));
+  await deleteShareImages(userId).catch(() => undefined);
   const { deleteFirebaseMirror } = await import("./firebase-mailer");
   await deleteFirebaseMirror(u.email).catch(() => undefined);
   // The audit row keeps the username for the record, never the email address.

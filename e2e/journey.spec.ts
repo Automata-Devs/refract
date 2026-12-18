@@ -111,12 +111,38 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByText("Unsaved changes")).toBeVisible();
   await page.getByRole("button", { name: "Save appearance" }).click();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
+
+  // Keep the look as a named theme, switch away, then bring it back.
+  const themes = page.getByRole("region", { name: "Themes" });
+  await themes.getByRole("radio", { name: /My themes/ }).click();
+  await themes.getByLabel("Save the current look").fill("Paper days");
+  await themes.getByRole("button", { name: "Save theme" }).click();
+  await expect(themes.getByRole("button", { name: "Apply Paper days" })).toBeVisible();
+  await themes.getByRole("radio", { name: /Templates/ }).click();
+  await themes.getByRole("button", { name: "Neon" }).click();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await themes.getByRole("radio", { name: /My themes/ }).click();
+  await themes.getByRole("button", { name: "Apply Paper days" }).click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await expect(page.getByRole("img", { name: "Preview of your share card" })).toBeVisible();
   await page.getByRole("tab", { name: "Content" }).click();
 
   // Draft pages are not public.
   expect((await request.get(`/${username}`)).status()).toBe(404);
   await page.getByRole("button", { name: `Publish refract.to/${username}` }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
+
+  // Shared links get the page's own card, drawn in the editor and stored after saving.
+  const og = (await (await request.get(`/${username}`)).text()).match(
+    /property="og:image" content="([^"]+)"/,
+  )![1];
+  expect(og).toContain(`/${username}/share.jpg?v=`);
+  await expect
+    .poll(async () => {
+      const res = await request.get(new URL(og).pathname, { maxRedirects: 0 });
+      return res.headers()["content-type"];
+    })
+    .toBe("image/jpeg");
 
   // Social icon and a click-to-load embed.
   await page.getByLabel("Profile link").fill("github.com/refract-e2e");

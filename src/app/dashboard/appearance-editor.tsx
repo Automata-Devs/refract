@@ -1,10 +1,9 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
-import { applyPreset, FONT_LABELS, FONT_VARS, PRESETS } from "@/lib/themes";
+import { FONT_LABELS, FONT_VARS } from "@/lib/themes";
 import {
   AVATAR_FRAMES,
   AVATAR_SHAPES,
@@ -25,6 +24,7 @@ import {
 } from "@/lib/validation/theme";
 import { ColorField, SectionTitle, Segmented, Slider, Switch } from "./controls";
 import { MediaUpload } from "./media-upload";
+import { ThemeLibrary, type SavedThemeView } from "./theme-library";
 
 const SCENE_LABELS: Record<(typeof SCENES)[number], string> = {
   aurora: "Aurora",
@@ -33,14 +33,6 @@ const SCENE_LABELS: Record<(typeof SCENES)[number], string> = {
   dusk: "Dusk",
   none: "Plain",
 };
-
-function presetBackground(t: (typeof PRESETS)[number]["theme"]) {
-  const bg = t.background;
-  if (bg.type === "solid") return bg.color;
-  if (bg.type === "gradient") return `linear-gradient(${bg.angle}deg, ${bg.from}, ${bg.to})`;
-  const base = t.mode === "light" ? "#f5f4f0" : "#07080a";
-  return `radial-gradient(120% 80% at 30% 0%, color-mix(in oklab, ${t.accent} 35%, transparent), transparent 60%), ${base}`;
-}
 
 const LABELS: Record<string, string> = {
   card: "Card",
@@ -99,9 +91,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /** Edits a draft theme. Every change is reflected in the live preview; nothing saves until asked. */
 export function AppearanceEditor({
   theme,
+  saved,
   onChange,
 }: {
   theme: Theme;
+  saved: SavedThemeView[];
   onChange: (t: Theme) => void;
 }) {
   // Any manual tweak turns the theme into a custom one.
@@ -115,49 +109,7 @@ export function AppearanceEditor({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <Glass as="section" aria-labelledby="presets-heading" className="p-5 sm:p-6">
-        <h2 id="presets-heading" className="font-medium">
-          Themes
-        </h2>
-        <p className="mt-1 text-sm text-ink-400">Start from a theme, then make it yours below.</p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {PRESETS.map((p) => {
-            const active = theme.preset === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChange(applyPreset(p.id, p.theme, theme))}
-                className={cn(
-                  "group relative overflow-hidden rounded-(--radius-control) border text-left transition-[border-color,transform] duration-200 hover:-translate-y-0.5",
-                  active ? "border-(--accent)" : "border-white/10 hover:border-white/20",
-                )}
-              >
-                <span
-                  className="flex h-20 flex-col items-center justify-center gap-1.5"
-                  style={{ background: presetBackground(p.theme) }}
-                >
-                  <span
-                    className="text-lg"
-                    style={{
-                      fontFamily: FONT_VARS[p.theme.font],
-                      color: p.theme.mode === "light" ? "#111418" : "#ebecee",
-                    }}
-                  >
-                    Aa
-                  </span>
-                  <span className="h-2 w-12 rounded-full" style={{ background: p.theme.accent }} />
-                </span>
-                <span className="flex items-center justify-between bg-ink-900/80 px-3 py-2 text-sm">
-                  {p.name}
-                  {active ? <Check className="size-4 text-(--accent)" aria-hidden /> : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </Glass>
+      <ThemeLibrary theme={theme} saved={saved} onChange={onChange} />
 
       <Glass as="section" aria-labelledby="style-heading" className="grid gap-6 p-5 sm:p-6">
         <h2 id="style-heading" className="font-medium">

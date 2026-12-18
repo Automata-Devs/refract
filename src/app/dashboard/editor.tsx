@@ -12,6 +12,10 @@ import type { Badge, ProfileExtras } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { saveTheme } from "./actions";
 import { AppearanceEditor } from "./appearance-editor";
+import type { SavedThemeView } from "./theme-library";
+import { ShareImageSync } from "./share-image-sync";
+import { Glass } from "@/components/ui/glass";
+import type { ShareCardInput } from "@/lib/share-image";
 import { AvatarUpload } from "./avatar-upload";
 import { BlocksEditor, type EditorBlock } from "./blocks-editor";
 import { ProfileDetailsForm, type Details } from "./profile-details-form";
@@ -29,6 +33,8 @@ type Props = {
   avatarKey: string | null;
   details: Details;
   theme: Theme;
+  savedThemes: SavedThemeView[];
+  share: { input: ShareCardInput; hash: string; storedHash: string | null };
   blocks: EditorBlock[];
   /** Changes whenever the server's block list changes; optimistic edits from older versions are dropped. */
   version: string;
@@ -169,7 +175,17 @@ export function Editor(props: Props) {
           hidden={tab !== "appearance"}
           className="grid grid-cols-[minmax(0,1fr)] gap-6 pb-20"
         >
-          <AppearanceEditor theme={theme} onChange={setTheme} />
+          <AppearanceEditor theme={theme} saved={props.savedThemes} onChange={setTheme} />
+          <Glass
+            as="section"
+            aria-labelledby="share-card-heading"
+            className="grid gap-4 p-5 sm:p-6"
+          >
+            <h2 id="share-card-heading" className="font-medium">
+              Share card
+            </h2>
+            <ShareImageSync {...props.share} />
+          </Glass>
           <div
             className={cn(
               "sticky bottom-4 z-20 flex flex-wrap items-center justify-end gap-3 rounded-(--radius-control) border border-white/10 bg-ink-850/95 px-4 py-3 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.8)] backdrop-blur-xl transition-opacity",

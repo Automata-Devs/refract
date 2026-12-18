@@ -14,6 +14,7 @@ import {
   sendVerificationViaFirebase,
 } from "./firebase-mailer";
 import { deleteMedia, mediaKeysOf } from "./media";
+import { deleteShareImages } from "./share-image";
 import { createProfileForUser } from "./profiles";
 import { authEmails } from "./auth-emails";
 
@@ -83,6 +84,7 @@ function createAuth() {
         // Media lives outside Postgres, so the cascade can't reach it.
         beforeDelete: async (user) => {
           await Promise.all((await mediaKeysOf(user.id)).map(deleteMedia));
+          await deleteShareImages(user.id).catch(() => undefined);
           await deleteFirebaseMirror(user.email);
         },
       },

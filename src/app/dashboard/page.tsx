@@ -4,13 +4,31 @@ import { readTheme } from "@/lib/validation/theme";
 import { getOwnProfile } from "@/server/profiles";
 import { requireUser } from "@/server/session";
 import type { EditorBlock } from "./blocks-editor";
+import { shareImageHash } from "@/lib/share-image";
+import { getShareImageHash } from "@/server/share-image";
+import { listSavedThemes } from "@/server/themes";
 import { Editor } from "./editor";
 import { PublishToggle } from "./publish-toggle";
 import { ShareButton } from "./share-button";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const profile = (await getOwnProfile(user.id))!;
+  const [profile, savedThemes] = await Promise.all([
+    getOwnProfile(user.id).then((p) => p!),
+    listSavedThemes(user.id),
+  ]);
+  const shareInput = {
+    slug: profile.slug,
+    displayName: profile.displayName,
+    bio: profile.bio,
+    avatarKey: profile.avatarKey,
+    theme: readTheme(profile.theme),
+  };
+  const share = {
+    input: shareInput,
+    hash: shareImageHash(shareInput),
+    storedHash: await getShareImageHash(profile.id),
+  };
   const blocks: EditorBlock[] = profile.blocks.map((b) => ({
     id: b.id,
     type: b.type as EditorBlock["type"],
@@ -48,6 +66,8 @@ export default async function DashboardPage() {
         avatarKey={profile.avatarKey}
         details={{ displayName: profile.displayName, bio: profile.bio }}
         theme={readTheme(profile.theme)}
+        share={share}
+        savedThemes={savedThemes.map(({ id, name, theme }) => ({ id, name, theme }))}
         blocks={blocks}
         version={profile.blocks
           .map((b) => `${b.id}:${b.updatedAt.getTime()}:${b.position}`)

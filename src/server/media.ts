@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, block, profile } from "@/db/schema";
+import { auditLog, block, profile, savedTheme } from "@/db/schema";
 import { MEDIA_KEY, type MediaFormat, type MediaKind } from "@/lib/media";
 import { kv } from "./kv";
 
@@ -86,13 +86,18 @@ export async function referencedMedia(userId: string) {
     .from(profile)
     .where(eq(profile.userId, userId));
   const ids = profiles.map((p) => p.id);
-  const blocks = ids.length
-    ? await db().select({ data: block.data }).from(block).where(inArray(block.profileId, ids))
-    : [];
+  const [blocks, themes] = await Promise.all([
+    ids.length
+      ? db().select({ data: block.data }).from(block).where(inArray(block.profileId, ids))
+      : [],
+    // Saved themes keep their files too, so applying one later still works.
+    db().select({ theme: savedTheme.theme }).from(savedTheme).where(eq(savedTheme.userId, userId)),
+  ]);
   return new Set(
     [
       ...profiles.flatMap((p) => [p.avatarKey, p.bannerKey, ...keysIn(p.theme)]),
       ...blocks.flatMap((b) => keysIn(b.data)),
+      ...themes.flatMap((t) => keysIn(t.theme)),
     ].filter((k): k is string => !!k),
   );
 }

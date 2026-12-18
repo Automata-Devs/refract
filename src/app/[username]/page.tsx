@@ -9,6 +9,7 @@ import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { ProfileEffects } from "@/components/profile/profile-effects";
 import { site } from "@/config/site";
+import { SHARE_IMAGE, shareImageHash } from "@/lib/share-image";
 import { themeVars } from "@/lib/themes";
 import { readTheme } from "@/lib/validation/theme";
 import { usernameSchema } from "@/lib/validation/username";
@@ -24,6 +25,13 @@ export async function generateMetadata({ params }: PageProps<"/[username]">): Pr
   const p = await load((await params).username);
   if (!p) return { title: "Page not found", robots: { index: false } };
   const description = p.bio || `${p.displayName} on ${site.name}`;
+  const v = shareImageHash({ ...p, theme: readTheme(p.theme) });
+  const image = {
+    url: `/${p.slug}/share.jpg?v=${v}`,
+    width: SHARE_IMAGE.width,
+    height: SHARE_IMAGE.height,
+    alt: `${p.displayName} on ${site.name}`,
+  };
   return {
     title: `${p.displayName} (@${p.slug})`,
     description,
@@ -34,8 +42,9 @@ export async function generateMetadata({ params }: PageProps<"/[username]">): Pr
       description,
       url: `/${p.slug}`,
       username: p.slug,
+      images: [image],
     },
-    twitter: { card: "summary", title: p.displayName, description },
+    twitter: { card: "summary_large_image", title: p.displayName, description, images: [image] },
   };
 }
 

@@ -60,6 +60,8 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await expectAccessible(page, `dashboard content @${width}`);
     await page.getByRole("tab", { name: "Appearance" }).click();
     await expectAccessible(page, `dashboard appearance @${width}`);
+    await page.getByRole("radio", { name: /My themes/ }).click();
+    await expectAccessible(page, `my themes @${width}`);
     await page.goto("/dashboard/analytics");
     await expectAccessible(page, `analytics @${width}`);
     await page.goto("/dashboard/settings");

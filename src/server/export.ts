@@ -2,7 +2,17 @@ import "server-only";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { account, auditLog, block, event, profile, report, session, user } from "@/db/schema";
+import {
+  account,
+  auditLog,
+  block,
+  event,
+  profile,
+  report,
+  savedTheme,
+  session,
+  user,
+} from "@/db/schema";
 
 /**
  * Everything we hold about a user (GDPR art. 15 and 20), as plain JSON. Secrets are left out:
@@ -27,7 +37,7 @@ export async function exportUserData(userId: string) {
   const ofProfiles = (col: AnyPgColumn) =>
     profileIds.length ? inArray(col, profileIds) : sql`false`;
 
-  const [accounts, sessions, blocks, analytics, decisions, activity] = await Promise.all([
+  const [accounts, sessions, blocks, analytics, decisions, activity, themes] = await Promise.all([
     db()
       .select({ provider: account.providerId, createdAt: account.createdAt })
       .from(account)
@@ -83,6 +93,16 @@ export async function exportUserData(userId: string) {
       .from(auditLog)
       .where(eq(auditLog.actorId, userId))
       .orderBy(asc(auditLog.createdAt)),
+    db()
+      .select({
+        name: savedTheme.name,
+        theme: savedTheme.theme,
+        createdAt: savedTheme.createdAt,
+        updatedAt: savedTheme.updatedAt,
+      })
+      .from(savedTheme)
+      .where(eq(savedTheme.userId, userId))
+      .orderBy(asc(savedTheme.createdAt)),
   ]);
 
   return {
@@ -102,6 +122,7 @@ export async function exportUserData(userId: string) {
       createdAt: p.createdAt,
     })),
     blocks,
+    savedThemes: themes,
     analyticsDaily: analytics,
     moderationDecisions: decisions,
     securityLog: activity,
