@@ -2,9 +2,76 @@ import { z } from "zod";
 
 export const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex colour like #d4ff4f");
 
-export const FONTS = ["geist", "serif", "mono", "grotesk", "rounded", "pixel"] as const;
+export const FONTS = [
+  "geist",
+  "serif",
+  "mono",
+  "grotesk",
+  "rounded",
+  "pixel",
+  "tech",
+  "elegant",
+  "hand",
+  "retro",
+  "condensed",
+  "wide",
+] as const;
 export const SCENES = ["aurora", "nebula", "grid", "dusk", "none"] as const;
 export const BUTTONS = ["glass", "solid", "outline", "minimal"] as const;
+
+export const LAYOUTS = ["card", "full", "split", "minimal"] as const;
+export const SPACINGS = ["compact", "normal", "relaxed"] as const;
+export const TEXT_SIZES = ["sm", "md", "lg"] as const;
+export const ALIGNS = ["center", "left"] as const;
+export const BUTTON_SHAPES = ["rounded", "pill", "square"] as const;
+export const BUTTON_SHADOWS = ["none", "soft", "glow", "hard"] as const;
+export const LINK_HOVERS = ["lift", "glow", "shine", "none"] as const;
+
+export const CURSORS = ["default", "dot", "ring", "glow", "crosshair"] as const;
+export const TRAILS = ["none", "sparkle", "comet", "bubbles", "hearts"] as const;
+export const NAME_EFFECTS = ["none", "typewriter", "glitch", "gradient", "glow", "wave"] as const;
+export const PARTICLES = [
+  "none",
+  "snow",
+  "rain",
+  "stars",
+  "sparkles",
+  "fireflies",
+  "bubbles",
+  "petals",
+] as const;
+export const AVATAR_FRAMES = ["gradient", "none", "accent", "glow", "pulse", "dashed"] as const;
+export const AVATAR_SHAPES = ["circle", "rounded", "square", "hexagon"] as const;
+
+const int = (min: number, max: number, fallback: number) =>
+  z.number().int().min(min).max(max).catch(fallback).default(fallback);
+
+/** Layout and spacing. Every field has a default, so older stored themes keep working. */
+export const styleSchema = z.object({
+  layout: z.enum(LAYOUTS).catch("card").default("card"),
+  align: z.enum(ALIGNS).catch("center").default("center"),
+  spacing: z.enum(SPACINGS).catch("normal").default("normal"),
+  textSize: z.enum(TEXT_SIZES).catch("md").default("md"),
+  radius: int(0, 32, 14),
+  cardOpacity: int(0, 100, 55),
+  blur: int(0, 40, 24),
+  buttonShape: z.enum(BUTTON_SHAPES).catch("rounded").default("rounded"),
+  buttonShadow: z.enum(BUTTON_SHADOWS).catch("none").default("none"),
+  linkHover: z.enum(LINK_HOVERS).catch("lift").default("lift"),
+  showUsername: z.boolean().catch(true).default(true),
+});
+
+/** Decorative effects. All of them are skipped for visitors who prefer reduced motion. */
+export const effectsSchema = z.object({
+  cursor: z.enum(CURSORS).catch("default").default("default"),
+  trail: z.enum(TRAILS).catch("none").default("none"),
+  name: z.enum(NAME_EFFECTS).catch("none").default("none"),
+  particles: z.enum(PARTICLES).catch("none").default("none"),
+  avatarFrame: z.enum(AVATAR_FRAMES).catch("gradient").default("gradient"),
+  avatarShape: z.enum(AVATAR_SHAPES).catch("circle").default("circle"),
+  tilt: z.boolean().catch(false).default(false),
+  spotlight: z.boolean().catch(false).default(false),
+});
 
 export const themeSchema = z.object({
   preset: z.string().max(32).default("graphite"),
@@ -25,6 +92,8 @@ export const themeSchema = z.object({
     .default({ type: "scene", scene: "aurora" }),
   button: z.enum(BUTTONS).default("glass"),
   motion: z.boolean().default(true),
+  style: styleSchema.prefault({}),
+  effects: effectsSchema.prefault({}),
 });
 
 export type Theme = z.infer<typeof themeSchema>;

@@ -1,10 +1,10 @@
 import { ArrowUpRight } from "lucide-react";
-import { Glass } from "@/components/ui/glass";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
+import type { Theme } from "@/lib/validation/theme";
 import { EmbedBlock } from "./embed-block";
 import { SocialRow } from "./social-row";
-import type { Theme } from "@/lib/validation/theme";
 
 export type ProfileViewBlock = {
   id: string;
@@ -39,12 +39,223 @@ const buttonStyles: Record<Theme["button"], string> = {
     "border border-[color-mix(in_oklab,var(--accent)_35%,transparent)] bg-[color-mix(in_oklab,var(--accent)_16%,transparent)] hover:bg-[color-mix(in_oklab,var(--accent)_24%,transparent)]",
   outline:
     "border-[1.5px] border-[color-mix(in_oklab,var(--p-text)_30%,transparent)] hover:border-(--accent)",
-  minimal: "rounded-none border-b border-(--p-border) px-1 hover:border-(--accent)",
+  minimal: "rounded-none! border-b border-(--p-border) px-1 hover:border-(--accent)",
 };
 
+const buttonShadows: Record<Theme["style"]["buttonShadow"], string> = {
+  none: "",
+  soft: "shadow-[0_10px_28px_-14px_rgb(0_0_0/0.6)]",
+  glow: "shadow-[0_0_26px_-8px_var(--accent)]",
+  hard: "shadow-[4px_4px_0_0_var(--accent)] hover:shadow-[2px_2px_0_0_var(--accent)]",
+};
+
+const linkHovers: Record<Theme["style"]["linkHover"], string> = {
+  lift: "hover:-translate-y-0.5",
+  glow: "hover:shadow-[0_0_30px_-6px_var(--accent)]",
+  shine: "p-shine",
+  none: "",
+};
+
+const avatarShapes: Record<Theme["effects"]["avatarShape"], string> = {
+  circle: "rounded-full",
+  rounded: "rounded-[30%]",
+  square: "rounded-lg",
+  hexagon: "[clip-path:polygon(25%_3%,75%_3%,100%_50%,75%_97%,25%_97%,0_50%)]",
+};
+
+const avatarFrames: Record<Theme["effects"]["avatarFrame"], string> = {
+  gradient: "p-[2px] bg-[conic-gradient(from_200deg,var(--accent),#7cc4ff,#ff8a6b,var(--accent))]",
+  none: "",
+  accent: "p-[3px] bg-(--accent)",
+  glow: "p-[2px] bg-(--accent) drop-shadow-[0_0_18px_var(--accent)]",
+  pulse: "p-[2px] bg-(--accent) p-avatar-pulse",
+  dashed: "p-[3px] p-avatar-dashed",
+};
+
+const nameEffects: Record<Theme["effects"]["name"], string> = {
+  none: "",
+  typewriter: "p-name-typewriter",
+  glitch: "p-name-glitch",
+  gradient: "p-name-gradient",
+  glow: "p-name-glow",
+  wave: "p-name-wave",
+};
+
+function Avatar({ data }: { data: ProfileViewData }) {
+  const { avatarShape, avatarFrame } = data.theme.effects;
+  const initial = (data.displayName.trim()[0] ?? data.slug[0] ?? "?").toUpperCase();
+  const shape = avatarShapes[avatarShape];
+  return (
+    <div className={cn("size-24 shrink-0", shape, avatarFrames[avatarFrame])}>
+      {data.avatarKey ? (
+        // Avatars are pre-sized 400×400 WebP served from our own origin.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/media/${data.avatarKey}`}
+          alt=""
+          width={96}
+          height={96}
+          className={cn("size-full bg-ink-900 object-cover", shape)}
+        />
+      ) : (
+        <div
+          className={cn(
+            "grid size-full place-items-center bg-ink-900 font-display text-4xl text-ink-100",
+            shape,
+          )}
+          aria-hidden
+        >
+          {initial}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Name({ text, effect }: { text: string; effect: Theme["effects"]["name"] }) {
+  const cls = "text-2xl font-semibold tracking-tight text-balance break-words";
+  if (effect === "wave") {
+    // Each letter bobs on its own delay; screen readers get the plain name.
+    return (
+      <h1 className={cls} aria-label={text}>
+        {Array.from(text).map((ch, i) => (
+          <span
+            key={i}
+            aria-hidden
+            className="p-wave-letter inline-block whitespace-pre"
+            style={{ "--i": i } as CSSProperties}
+          >
+            {ch}
+          </span>
+        ))}
+      </h1>
+    );
+  }
+  return (
+    <h1
+      className={cn(cls, nameEffects[effect])}
+      data-text={text}
+      style={
+        effect === "typewriter"
+          ? ({ "--chars": Array.from(text).length } as CSSProperties)
+          : undefined
+      }
+    >
+      {text}
+    </h1>
+  );
+}
+
+function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) {
+  const { style, effects } = data.theme;
+  const left = style.align === "left";
+  return (
+    <div
+      className={cn("flex flex-col", left ? "items-start text-left" : "items-center text-center")}
+    >
+      <Avatar data={data} />
+      <div className="mt-5">
+        <Name text={data.displayName} effect={effects.name} />
+      </div>
+      {style.showUsername ? (
+        <p className="mt-0.5 font-mono text-xs text-(--p-faint)">@{data.slug}</p>
+      ) : null}
+      {data.bio ? (
+        <p className="mt-4 max-w-sm text-[0.9375em] leading-relaxed break-words whitespace-pre-line text-(--p-muted)">
+          {data.bio}
+        </p>
+      ) : null}
+      <SocialRow
+        socials={data.blocks.filter((b) => b.type === "social")}
+        preview={preview}
+        align={style.align}
+      />
+    </div>
+  );
+}
+
+function Blocks({ data, preview }: { data: ProfileViewData; preview: boolean }) {
+  const { theme } = data;
+  const { style } = theme;
+  const minimal = style.layout === "minimal";
+  return (
+    <ul className="grid gap-(--p-gap)" aria-label="Links">
+      {data.blocks.map((b) => {
+        if (b.type === "header") {
+          return (
+            <li
+              key={b.id}
+              className={cn(
+                "pt-4 pb-0.5 font-mono text-[0.6875rem] tracking-[0.18em] text-(--p-faint) uppercase",
+                style.align === "left" ? "text-left" : "text-center",
+              )}
+            >
+              {b.title}
+            </li>
+          );
+        }
+        if (b.type === "embed") {
+          return (
+            <li key={b.id}>
+              <EmbedBlock url={b.url ?? ""} title={b.title} preview={preview} />
+            </li>
+          );
+        }
+        if (b.type !== "link") return null;
+        const inner = (
+          <>
+            <span className="min-w-0 flex-1">
+              {b.featured ? (
+                <span className="block text-[0.625rem] font-semibold tracking-wider uppercase opacity-70">
+                  Featured
+                </span>
+              ) : null}
+              <span className="block truncate font-medium">{b.title}</span>
+              {!b.featured && !minimal ? (
+                <span className="block truncate font-mono text-[0.6875rem] text-(--p-faint)">
+                  {hostOf(b.url)}
+                </span>
+              ) : null}
+            </span>
+            <ArrowUpRight
+              className="size-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              aria-hidden
+            />
+          </>
+        );
+        const cls = cn(
+          "group relative flex items-center gap-3 overflow-hidden rounded-(--radius-control) px-4 py-3.5 transition-[transform,background-color,border-color,box-shadow] duration-200 ease-(--ease-spring)",
+          b.featured
+            ? "bg-(--accent) py-4 text-(--on-accent) shadow-[0_10px_30px_-12px_var(--accent)]"
+            : minimal
+              ? buttonStyles.minimal
+              : buttonStyles[theme.button],
+          !b.featured && buttonShadows[style.buttonShadow],
+          linkHovers[style.linkHover],
+          !preview && "active:scale-[0.985]",
+        );
+        return (
+          <li key={b.id}>
+            {preview ? (
+              <div className={cls}>{inner}</div>
+            ) : (
+              <a href={`/go/${b.id}`} className={cls} rel="nofollow ugc">
+                {inner}
+              </a>
+            )}
+          </li>
+        );
+      })}
+      {data.blocks.every((b) => b.type === "social") ? (
+        <li className="mt-2 text-center text-sm text-(--p-faint)">Nothing here yet.</li>
+      ) : null}
+    </ul>
+  );
+}
+
 /**
- * A profile's card: avatar, name, bio and blocks, styled entirely by theme variables.
- * Has no client JS. `preview` renders links as inert so the dashboard never records clicks.
+ * A profile: avatar, name, bio and blocks, styled entirely by theme variables. Has no client JS
+ * of its own. `preview` renders links as inert so the dashboard never records clicks.
  */
 export function ProfileView({
   data,
@@ -56,115 +267,36 @@ export function ProfileView({
   className?: string;
 }) {
   const { theme } = data;
-  const initial = (data.displayName.trim()[0] ?? data.slug[0] ?? "?").toUpperCase();
+  const { layout } = theme.style;
+  const carded = layout === "card" || layout === "split";
+  const header = <Header data={data} preview={preview} />;
+  const blocks = <Blocks data={data} preview={preview} />;
   return (
     <div
       style={themeVars(theme)}
+      data-layout={layout}
       className={cn(
-        "mx-auto w-full max-w-[34rem] font-(family-name:--p-font) text-(--p-text)",
+        "mx-auto w-full font-(family-name:--p-font) text-(--p-text)",
+        layout === "split" && !preview ? "max-w-[58rem]" : "max-w-[34rem]",
+        layout === "full" && "max-w-[40rem]",
         theme.motion && !preview && "animate-rise",
+        !theme.motion && "p-still",
         className,
       )}
     >
-      <Glass prism={theme.mode === "dark"} className="px-5 pt-8 pb-6 sm:px-8">
-        <div className="flex flex-col items-center text-center">
-          <div className="size-24 rounded-full bg-[conic-gradient(from_200deg,var(--accent),#7cc4ff,#ff8a6b,var(--accent))] p-[2px]">
-            {data.avatarKey ? (
-              // Avatars are pre-sized 400×400 WebP served from our own origin.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={`/media/${data.avatarKey}`}
-                alt=""
-                width={96}
-                height={96}
-                className="size-full rounded-full bg-ink-900 object-cover"
-              />
-            ) : (
-              <div
-                className="grid size-full place-items-center rounded-full bg-ink-900 font-display text-4xl text-ink-100"
-                aria-hidden
-              >
-                {initial}
-              </div>
-            )}
-          </div>
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight text-balance break-words">
-            {data.displayName}
-          </h1>
-          <p className="mt-0.5 font-mono text-xs text-(--p-faint)">@{data.slug}</p>
-          {data.bio ? (
-            <p className="mt-4 max-w-sm text-[0.9375rem] leading-relaxed break-words whitespace-pre-line text-(--p-muted)">
-              {data.bio}
-            </p>
-          ) : null}
-          <SocialRow socials={data.blocks.filter((b) => b.type === "social")} preview={preview} />
-        </div>
-
-        <ul className="mt-8 grid gap-2.5" aria-label="Links">
-          {data.blocks.map((b) => {
-            if (b.type === "header") {
-              return (
-                <li
-                  key={b.id}
-                  className="pt-4 pb-0.5 text-center font-mono text-[0.6875rem] tracking-[0.18em] text-(--p-faint) uppercase"
-                >
-                  {b.title}
-                </li>
-              );
-            }
-            if (b.type === "embed") {
-              return (
-                <li key={b.id}>
-                  <EmbedBlock url={b.url ?? ""} title={b.title} preview={preview} />
-                </li>
-              );
-            }
-            if (b.type !== "link") return null;
-            const inner = (
-              <>
-                <span className="min-w-0 flex-1">
-                  {b.featured ? (
-                    <span className="block text-[0.625rem] font-semibold tracking-wider uppercase opacity-70">
-                      Featured
-                    </span>
-                  ) : null}
-                  <span className="block truncate font-medium">{b.title}</span>
-                  {!b.featured ? (
-                    <span className="block truncate font-mono text-[0.6875rem] text-(--p-faint)">
-                      {hostOf(b.url)}
-                    </span>
-                  ) : null}
-                </span>
-                <ArrowUpRight
-                  className="size-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  aria-hidden
-                />
-              </>
-            );
-            const cls = cn(
-              "group flex items-center gap-3 rounded-(--radius-control) px-4 py-3.5 transition-[transform,background-color,border-color] duration-200 ease-(--ease-spring)",
-              b.featured
-                ? "bg-(--accent) py-4 text-(--on-accent) shadow-[0_10px_30px_-12px_var(--accent)]"
-                : buttonStyles[theme.button],
-              !preview && "active:scale-[0.985]",
-            );
-            return (
-              <li key={b.id}>
-                {preview ? (
-                  <div className={cls}>{inner}</div>
-                ) : (
-                  <a href={`/go/${b.id}`} className={cls} rel="nofollow ugc">
-                    {inner}
-                  </a>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {data.blocks.every((b) => b.type === "social") ? (
-          <p className="mt-2 text-center text-sm text-(--p-faint)">Nothing here yet.</p>
-        ) : null}
-      </Glass>
+      <div
+        data-profile-card={carded ? "" : undefined}
+        className={cn(
+          carded ? "glass rounded-(--radius-pane) px-5 pt-8 pb-6 sm:px-8" : "px-1 pt-4 pb-2",
+          carded && theme.mode === "dark" && "glass-prism",
+          layout === "split" &&
+            !preview &&
+            "md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:items-start md:gap-10 md:p-10",
+        )}
+      >
+        <div className={cn(layout === "split" && !preview && "md:sticky md:top-10")}>{header}</div>
+        <div className={cn("mt-8", layout === "split" && !preview && "md:mt-0")}>{blocks}</div>
+      </div>
     </div>
   );
 }

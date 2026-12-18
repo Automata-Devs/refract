@@ -107,8 +107,8 @@
       inset 0 -1px 0 rgb(var(--glass-tint) / 0.03),
       0 1px 2px rgb(0 0 0 / 0.4),
       0 24px 48px -24px rgb(0 0 0 / 0.7);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    backdrop-filter: blur(var(--glass-blur, 22px)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(150%);
   }
 
   /* Hairline prism: a barely-there spectrum along the top edge, the brand's signature detail. */
@@ -267,4 +267,191 @@
       content: var(--c4);
     }
   }
+}
+
+/* ---- Profile effects. All decorative: off for reduced motion (global rule above) and p-still. ---- */
+.p-still,
+.p-still * {
+  animation: none !important;
+}
+
+.p-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.22) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.7s var(--ease-out-quint);
+  pointer-events: none;
+}
+.p-shine:hover::after {
+  transform: translateX(120%);
+}
+
+.p-avatar-pulse {
+  animation: p-pulse 2.4s ease-out infinite;
+}
+@keyframes p-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+.p-avatar-dashed {
+  background: conic-gradient(
+      var(--accent) 0 25%,
+      transparent 0 50%,
+      var(--accent) 0 75%,
+      transparent 0
+    )
+    border-box;
+  animation: p-spin 8s linear infinite;
+}
+.p-avatar-dashed > * {
+  animation: p-spin 8s linear infinite reverse;
+}
+@keyframes p-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.p-name-gradient {
+  background: linear-gradient(90deg, var(--accent), #7cc4ff, #ff8a6b, var(--accent));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: p-pan 6s linear infinite;
+}
+@keyframes p-pan {
+  to {
+    background-position: 300% 0;
+  }
+}
+.p-name-glow {
+  text-shadow:
+    0 0 12px color-mix(in oklab, var(--accent) 70%, transparent),
+    0 0 32px color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.p-name-typewriter {
+  display: inline-block;
+  padding-right: 0.15em;
+  border-right: 2px solid var(--accent);
+  clip-path: inset(0 0 0 0);
+  animation:
+    p-type calc(var(--chars, 10) * 90ms) steps(var(--chars, 10)) 0.3s both,
+    p-caret 0.9s step-end infinite;
+}
+@keyframes p-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes p-caret {
+  50% {
+    border-color: transparent;
+  }
+}
+.p-name-glitch {
+  position: relative;
+}
+.p-name-glitch::before,
+.p-name-glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.p-name-glitch::before {
+  color: #ff4fd8;
+  animation: p-glitch 2.6s infinite steps(1);
+  mix-blend-mode: screen;
+}
+.p-name-glitch::after {
+  color: #4fd8ff;
+  animation: p-glitch 2.6s infinite steps(1) reverse;
+  mix-blend-mode: screen;
+}
+@keyframes p-glitch {
+  0%,
+  86%,
+  100% {
+    clip-path: inset(0 0 100% 0);
+    translate: 0;
+  }
+  88% {
+    clip-path: inset(10% 0 55% 0);
+    translate: -3px 0;
+  }
+  92% {
+    clip-path: inset(60% 0 8% 0);
+    translate: 3px 0;
+  }
+  96% {
+    clip-path: inset(35% 0 40% 0);
+    translate: -2px 0;
+  }
+}
+.p-wave-letter {
+  animation: p-wave 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes p-wave {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -0.18em;
+  }
+}
+
+/* Custom cursors replace the native one only while the profile's effects are running. */
+@media (pointer: fine) {
+  html[data-cursor],
+  html[data-cursor] * {
+    cursor: none !important;
+  }
+}
+.p-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  transform: translate3d(-100px, -100px, 0);
+}
+.p-cursor::before {
+  content: "";
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 999px;
+}
+.p-cursor-dot::before {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+}
+.p-cursor-ring::before {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+.p-cursor-glow::before {
+  width: 14px;
+  height: 14px;
+  background: var(--accent);
+  box-shadow:
+    0 0 18px 6px color-mix(in oklab, var(--accent) 60%, transparent),
+    0 0 50px 14px color-mix(in oklab, var(--accent) 25%, transparent);
 }

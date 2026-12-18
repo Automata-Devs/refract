@@ -1,8 +1,13 @@
 import type { CSSProperties } from "react";
-import type { Theme } from "./validation/theme";
+import { themeSchema, type Theme } from "./validation/theme";
 
 /** Starting points. Picking a preset copies its values; users can then tweak any of them. */
-export const PRESETS: { id: string; name: string; theme: Omit<Theme, "preset" | "motion"> }[] = [
+export type PresetTheme = Omit<Theme, "preset" | "motion" | "style" | "effects"> & {
+  style?: Partial<Theme["style"]>;
+  effects?: Partial<Theme["effects"]>;
+};
+
+export const PRESETS: { id: string; name: string; theme: PresetTheme }[] = [
   {
     id: "graphite",
     name: "Graphite",
@@ -89,6 +94,12 @@ export const FONT_LABELS: Record<Theme["font"], string> = {
   grotesk: "Bricolage",
   rounded: "Nunito",
   pixel: "Pixelify",
+  tech: "Space Grotesk",
+  elegant: "Playfair",
+  hand: "Caveat",
+  retro: "Press Start",
+  condensed: "Oswald",
+  wide: "Unbounded",
 };
 
 export const FONT_VARS: Record<Theme["font"], string> = {
@@ -98,6 +109,12 @@ export const FONT_VARS: Record<Theme["font"], string> = {
   grotesk: "var(--font-bricolage)",
   rounded: "var(--font-nunito)",
   pixel: "var(--font-pixelify)",
+  tech: "var(--font-tech)",
+  elegant: "var(--font-elegant)",
+  hand: "var(--font-hand)",
+  retro: "var(--font-retro)",
+  condensed: "var(--font-condensed)",
+  wide: "var(--font-wide)",
 };
 
 /** Relative luminance, used to pick readable text on the accent colour. */
@@ -116,18 +133,36 @@ function luminance(hex: string) {
 export function themeVars(theme: Theme): CSSProperties {
   const light = theme.mode === "light";
   const onAccent = luminance(theme.accent) > 0.4 ? "#07080a" : "#ffffff";
+  const { style } = theme;
+  const alpha = style.cardOpacity / 100;
   return {
     "--accent": theme.accent,
     "--on-accent": onAccent,
     "--p-text": light ? "#111418" : "#ebecee",
     "--p-muted": light ? "#4b535e" : "#a9afb8",
-    "--p-faint": light ? "#7c8490" : "#7c8490",
-    "--p-surface": light ? "rgb(255 255 255 / 0.72)" : "rgb(12 14 17 / 0.55)",
+    "--p-faint": light ? "#5f6670" : "#8a919c",
+    "--p-surface": light ? `rgb(255 255 255 / ${alpha + 0.17})` : `rgb(12 14 17 / ${alpha})`,
     "--p-item": light ? "rgb(255 255 255 / 0.7)" : "rgb(255 255 255 / 0.045)",
     "--p-item-hover": light ? "rgb(255 255 255 / 0.95)" : "rgb(255 255 255 / 0.08)",
     "--p-border": light ? "rgb(17 20 24 / 0.1)" : "rgb(255 255 255 / 0.09)",
     "--p-font": FONT_VARS[theme.font],
-    "--glass-tint": light ? "255 255 255" : "255 255 255",
+    "--glass-tint": "255 255 255",
+    "--glass-blur": `${style.blur}px`,
+    "--radius-pane": `${style.radius + 10}px`,
+    "--p-radius": `${style.radius}px`,
+    "--radius-control":
+      style.buttonShape === "pill"
+        ? "999px"
+        : style.buttonShape === "square"
+          ? "0px"
+          : `${style.radius}px`,
+    "--p-gap": { compact: "0.375rem", normal: "0.625rem", relaxed: "1rem" }[style.spacing],
+    fontSize: { sm: "0.9375rem", md: "1rem", lg: "1.0625rem" }[style.textSize],
     colorScheme: light ? "light" : "dark",
   } as CSSProperties;
+}
+
+/** A preset applied on top of the defaults (and the user's motion preference). */
+export function applyPreset(id: string, t: PresetTheme, motion: boolean): Theme {
+  return themeSchema.parse({ ...t, preset: id, motion });
 }

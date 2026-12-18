@@ -6,6 +6,7 @@ import { Logo } from "@/components/logo";
 import { ProfileView } from "@/components/profile/profile-view";
 import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
+import { ProfileEffects } from "@/components/profile/profile-effects";
 import { site } from "@/config/site";
 import { themeVars } from "@/lib/themes";
 import { readTheme } from "@/lib/validation/theme";
@@ -43,6 +44,7 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
   return (
     <div style={themeVars(theme)} className="flex flex-1 flex-col">
       <ProfileBackground theme={theme} />
+      {theme.motion ? <ProfileEffects effects={theme.effects} accent={theme.accent} /> : null}
       <ViewBeacon profileId={p.id} />
       <main className="flex flex-1 flex-col items-center px-4 pt-10 pb-12 sm:pt-16">
         <ProfileView data={{ ...p, theme }} />

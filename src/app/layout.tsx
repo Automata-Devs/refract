@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import {
   Bricolage_Grotesque,
+  Caveat,
   Geist,
   Geist_Mono,
   Instrument_Serif,
   Nunito,
+  Oswald,
   Pixelify_Sans,
+  Playfair_Display,
+  Press_Start_2P,
+  Space_Grotesk,
+  Unbounded,
 } from "next/font/google";
 import { PointerLight } from "@/components/pointer-light";
 import { site } from "@/config/site";
@@ -28,6 +34,24 @@ const bricolage = Bricolage_Grotesque({
 });
 const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"], preload: false });
 const pixelify = Pixelify_Sans({ variable: "--font-pixelify", subsets: ["latin"], preload: false });
+const spaceGrotesk = Space_Grotesk({ variable: "--font-tech", subsets: ["latin"], preload: false });
+const playfair = Playfair_Display({
+  variable: "--font-elegant",
+  subsets: ["latin"],
+  preload: false,
+});
+const caveat = Caveat({ variable: "--font-hand", subsets: ["latin"], preload: false });
+const pressStart = Press_Start_2P({
+  variable: "--font-retro",
+  subsets: ["latin"],
+  weight: "400",
+  preload: false,
+});
+const oswald = Oswald({ variable: "--font-condensed", subsets: ["latin"], preload: false });
+const unbounded = Unbounded({ variable: "--font-wide", subsets: ["latin"], preload: false });
+const profileFonts = [spaceGrotesk, playfair, caveat, pressStart, oswald, unbounded]
+  .map((f) => f.variable)
+  .join(" ");
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -52,7 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${bricolage.variable} ${nunito.variable} ${pixelify.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${bricolage.variable} ${nunito.variable} ${pixelify.variable} ${profileFonts} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
         <PointerLight />

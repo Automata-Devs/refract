@@ -3,9 +3,26 @@
 import { Check } from "lucide-react";
 import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
-import { FONT_LABELS, FONT_VARS, PRESETS } from "@/lib/themes";
-import { BUTTONS, FONTS, SCENES, type Theme } from "@/lib/validation/theme";
-import { ColorField, SectionTitle, Segmented, Switch } from "./controls";
+import { applyPreset, FONT_LABELS, FONT_VARS, PRESETS } from "@/lib/themes";
+import {
+  AVATAR_FRAMES,
+  AVATAR_SHAPES,
+  BUTTON_SHADOWS,
+  BUTTON_SHAPES,
+  BUTTONS,
+  CURSORS,
+  FONTS,
+  LAYOUTS,
+  LINK_HOVERS,
+  NAME_EFFECTS,
+  PARTICLES,
+  SCENES,
+  SPACINGS,
+  TEXT_SIZES,
+  TRAILS,
+  type Theme,
+} from "@/lib/validation/theme";
+import { ColorField, SectionTitle, Segmented, Slider, Switch } from "./controls";
 
 const SCENE_LABELS: Record<(typeof SCENES)[number], string> = {
   aurora: "Aurora",
@@ -23,6 +40,60 @@ function presetBackground(t: (typeof PRESETS)[number]["theme"]) {
   return `radial-gradient(120% 80% at 30% 0%, color-mix(in oklab, ${t.accent} 35%, transparent), transparent 60%), ${base}`;
 }
 
+const LABELS: Record<string, string> = {
+  card: "Card",
+  full: "Open",
+  split: "Split",
+  minimal: "Minimal",
+  sm: "Small",
+  md: "Medium",
+  lg: "Large",
+  compact: "Compact",
+  normal: "Normal",
+  relaxed: "Relaxed",
+  rounded: "Rounded",
+  pill: "Pill",
+  square: "Square",
+  none: "None",
+  soft: "Soft",
+  glow: "Glow",
+  hard: "Hard",
+  lift: "Lift",
+  shine: "Shine",
+  default: "Default",
+  dot: "Dot",
+  ring: "Ring",
+  crosshair: "Crosshair",
+  sparkle: "Sparkle",
+  comet: "Comet",
+  bubbles: "Bubbles",
+  hearts: "Hearts",
+  typewriter: "Typewriter",
+  glitch: "Glitch",
+  gradient: "Gradient",
+  wave: "Wave",
+  snow: "Snow",
+  rain: "Rain",
+  stars: "Stars",
+  sparkles: "Sparkles",
+  fireflies: "Fireflies",
+  petals: "Petals",
+  circle: "Circle",
+  hexagon: "Hexagon",
+  accent: "Accent",
+  pulse: "Pulse",
+  dashed: "Spinning",
+};
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid content-start gap-1.5">
+      <SectionTitle>{label}</SectionTitle>
+      {children}
+    </div>
+  );
+}
+
 /** Edits a draft theme. Every change is reflected in the live preview; nothing saves until asked. */
 export function AppearanceEditor({
   theme,
@@ -33,6 +104,10 @@ export function AppearanceEditor({
 }) {
   // Any manual tweak turns the theme into a custom one.
   const set = (patch: Partial<Theme>) => onChange({ ...theme, ...patch, preset: "custom" });
+  const setStyle = (patch: Partial<Theme["style"]>) => set({ style: { ...theme.style, ...patch } });
+  const setFx = (patch: Partial<Theme["effects"]>) =>
+    set({ effects: { ...theme.effects, ...patch } });
+  const { style, effects } = theme;
   const bg = theme.background;
 
   return (
@@ -50,7 +125,7 @@ export function AppearanceEditor({
                 key={p.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onChange({ ...p.theme, preset: p.id, motion: theme.motion })}
+                onClick={() => onChange(applyPreset(p.id, p.theme, theme.motion))}
                 className={cn(
                   "group relative overflow-hidden rounded-(--radius-control) border text-left transition-[border-color,transform] duration-200 hover:-translate-y-0.5",
                   active ? "border-(--accent)" : "border-white/10 hover:border-white/20",
@@ -211,7 +286,180 @@ export function AppearanceEditor({
             onChange={(button) => set({ button })}
           />
         </div>
+      </Glass>
 
+      <Glass as="section" aria-labelledby="layout-heading" className="grid gap-6 p-5 sm:p-6">
+        <h2 id="layout-heading" className="font-medium">
+          Layout
+        </h2>
+        <Field label="Page layout">
+          <Segmented
+            label="Page layout"
+            value={style.layout}
+            options={LAYOUTS.map((v) => ({ value: v, label: LABELS[v] }))}
+            onChange={(layout) => setStyle({ layout })}
+          />
+        </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Alignment">
+            <Segmented
+              label="Alignment"
+              value={style.align}
+              options={[
+                { value: "center", label: "Centre" },
+                { value: "left", label: "Left" },
+              ]}
+              onChange={(align) => setStyle({ align })}
+            />
+          </Field>
+          <Field label="Text size">
+            <Segmented
+              label="Text size"
+              value={style.textSize}
+              options={TEXT_SIZES.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(textSize) => setStyle({ textSize })}
+            />
+          </Field>
+          <Field label="Spacing">
+            <Segmented
+              label="Spacing"
+              value={style.spacing}
+              options={SPACINGS.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(spacing) => setStyle({ spacing })}
+            />
+          </Field>
+          <Field label="Button shape">
+            <Segmented
+              label="Button shape"
+              value={style.buttonShape}
+              options={BUTTON_SHAPES.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(buttonShape) => setStyle({ buttonShape })}
+            />
+          </Field>
+          <Field label="Button shadow">
+            <Segmented
+              label="Button shadow"
+              value={style.buttonShadow}
+              options={BUTTON_SHADOWS.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(buttonShadow) => setStyle({ buttonShadow })}
+            />
+          </Field>
+          <Field label="Link hover">
+            <Segmented
+              label="Link hover"
+              value={style.linkHover}
+              options={LINK_HOVERS.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(linkHover) => setStyle({ linkHover })}
+            />
+          </Field>
+          <Slider
+            label="Corner radius"
+            value={style.radius}
+            min={0}
+            max={32}
+            unit="px"
+            onChange={(radius) => setStyle({ radius })}
+          />
+          <Slider
+            label="Card opacity"
+            value={style.cardOpacity}
+            min={0}
+            max={100}
+            step={5}
+            unit="%"
+            onChange={(cardOpacity) => setStyle({ cardOpacity })}
+          />
+          <Slider
+            label="Glass blur"
+            value={style.blur}
+            min={0}
+            max={40}
+            unit="px"
+            onChange={(blur) => setStyle({ blur })}
+          />
+        </div>
+        <Switch
+          label="Show @username"
+          description="Shown under your name."
+          checked={style.showUsername}
+          onChange={(showUsername) => setStyle({ showUsername })}
+        />
+      </Glass>
+
+      <Glass as="section" aria-labelledby="effects-heading" className="grid gap-6 p-5 sm:p-6">
+        <div>
+          <h2 id="effects-heading" className="font-medium">
+            Effects
+          </h2>
+          <p className="mt-1 text-sm text-ink-400">
+            Cursor effects only show on your live page, with a mouse. Visitors who prefer reduced
+            motion see none of them.
+          </p>
+        </div>
+        <Field label="Name effect">
+          <Segmented
+            label="Name effect"
+            value={effects.name}
+            options={NAME_EFFECTS.map((v) => ({ value: v, label: LABELS[v] }))}
+            onChange={(name) => setFx({ name })}
+          />
+        </Field>
+        <Field label="Particles">
+          <Segmented
+            label="Particles"
+            value={effects.particles}
+            options={PARTICLES.map((v) => ({ value: v, label: LABELS[v] }))}
+            onChange={(particles) => setFx({ particles })}
+          />
+        </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Avatar shape">
+            <Segmented
+              label="Avatar shape"
+              value={effects.avatarShape}
+              options={AVATAR_SHAPES.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(avatarShape) => setFx({ avatarShape })}
+            />
+          </Field>
+          <Field label="Avatar frame">
+            <Segmented
+              label="Avatar frame"
+              value={effects.avatarFrame}
+              options={AVATAR_FRAMES.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(avatarFrame) => setFx({ avatarFrame })}
+            />
+          </Field>
+          <Field label="Cursor">
+            <Segmented
+              label="Cursor"
+              value={effects.cursor}
+              options={CURSORS.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(cursor) => setFx({ cursor })}
+            />
+          </Field>
+          <Field label="Cursor trail">
+            <Segmented
+              label="Cursor trail"
+              value={effects.trail}
+              options={TRAILS.map((v) => ({ value: v, label: LABELS[v] }))}
+              onChange={(trail) => setFx({ trail })}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Switch
+            label="3D tilt"
+            description="The card leans toward the cursor."
+            checked={effects.tilt}
+            onChange={(tilt) => setFx({ tilt })}
+          />
+          <Switch
+            label="Spotlight"
+            description="A soft light follows the cursor across the card."
+            checked={effects.spotlight}
+            onChange={(spotlight) => setFx({ spotlight })}
+          />
+        </div>
         <Switch
           label="Animations"
           description="Entrance and background motion. Visitors who prefer reduced motion never see it."

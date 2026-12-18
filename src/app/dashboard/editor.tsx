@@ -3,6 +3,7 @@
 import { Eye, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ProfileBackground } from "@/components/profile/profile-background";
+import { ProfileEffects } from "@/components/profile/profile-effects";
 import { ProfileView } from "@/components/profile/profile-view";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -41,6 +42,9 @@ function Preview({
       className="relative isolate overflow-hidden rounded-[2rem] border border-white/10"
     >
       <ProfileBackground theme={theme} contained />
+      {theme.motion && theme.effects.particles !== "none" ? (
+        <ProfileEffects effects={theme.effects} accent={theme.accent} contained />
+      ) : null}
       <div className="max-h-[calc(100dvh-9rem)] overflow-y-auto px-3 py-8">
         <ProfileView preview data={data} />
       </div>

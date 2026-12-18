@@ -31,7 +31,7 @@ export function EmbedBlock({
       <iframe
         src={embedSrc(embed)}
         title={label}
-        className={`w-full rounded-(--radius-control) border-0 ${size}`}
+        className={`w-full rounded-(--p-radius) border-0 ${size}`}
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
@@ -45,7 +45,7 @@ export function EmbedBlock({
       type="button"
       onClick={() => setLoaded(true)}
       disabled={preview}
-      className={`group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-(--radius-control) border border-(--p-border) bg-(--p-item) p-4 text-center transition-colors enabled:hover:bg-(--p-item-hover) ${size}`}
+      className={`group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-(--p-radius) border border-(--p-border) bg-(--p-item) p-4 text-center transition-colors enabled:hover:bg-(--p-item-hover) ${size}`}
     >
       <span className="grid size-12 place-items-center rounded-full bg-(--accent) text-(--on-accent) shadow-[0_8px_24px_-8px_var(--accent)] transition-transform group-enabled:group-hover:scale-105">
         <Play className="size-5 translate-x-px fill-current" aria-hidden />

@@ -124,3 +124,43 @@ export function Switch({
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h3 className="text-xs font-medium tracking-wider text-ink-400 uppercase">{children}</h3>;
 }
+
+/** Labelled range input showing its current value. */
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit = "",
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="grid gap-1.5">
+      <span className="flex justify-between text-sm font-medium text-ink-200">
+        {label}
+        <span className="font-mono text-xs text-ink-400 tabular-nums">
+          {value}
+          {unit}
+        </span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="accent-(--accent)"
+      />
+    </label>
+  );
+}

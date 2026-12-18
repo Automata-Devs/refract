@@ -1,13 +1,28 @@
 import { Globe, Mail, Phone } from "lucide-react";
 import { BrandIcon } from "@/components/ui/brand-icon";
+import { cn } from "@/lib/cn";
 import { platformOf } from "@/lib/platforms";
 
 type Social = { id: string; url: string | null };
 
-export function SocialRow({ socials, preview }: { socials: Social[]; preview?: boolean }) {
+export function SocialRow({
+  socials,
+  preview,
+  align = "center",
+}: {
+  socials: Social[];
+  preview?: boolean;
+  align?: "center" | "left";
+}) {
   if (socials.length === 0) return null;
   return (
-    <ul className="mt-5 flex flex-wrap justify-center gap-1.5" aria-label="Social profiles">
+    <ul
+      className={cn(
+        "mt-5 flex flex-wrap gap-1.5",
+        align === "left" ? "-ml-2.5 justify-start" : "justify-center",
+      )}
+      aria-label="Social profiles"
+    >
       {socials.map((s) => {
         const p = platformOf(s.url);
         const glyph = p.icon ? (
