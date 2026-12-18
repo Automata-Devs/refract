@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLine, LegalPage } from "@/components/legal-page";
-import { inEarlyAccess } from "@/config/early-access";
+import { inClosedBeta, inEarlyAccess } from "@/config/early-access";
 import { legal } from "@/config/legal";
 
 export const metadata: Metadata = {
@@ -118,8 +118,12 @@ export default function TermsPage() {
       </p>
       {inEarlyAccess() ? (
         <p>
-          Refract is currently in early access, a public beta. Features may change or move while we
-          finish it, and we&apos;re glad to hear what works and what doesn&apos;t.
+          Refract is currently in early access
+          {inClosedBeta()
+            ? ", a closed beta: new accounts need an invite, which we hand out from the waitlist and our community at our discretion. Joining the waitlist doesn't guarantee an invite."
+            : ", a public beta."}{" "}
+          Features may change or move while we finish it, and we&apos;re glad to hear what works and
+          what doesn&apos;t.
         </p>
       ) : null}
       <p>

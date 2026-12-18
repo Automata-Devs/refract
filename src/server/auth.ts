@@ -18,6 +18,9 @@ import { deleteMedia, mediaKeysOf } from "./media";
 import { deleteShareImages } from "./share-image";
 import { createProfileForUser, isExtraPageSlug } from "./profiles";
 import { authEmails } from "./auth-emails";
+import { inClosedBeta } from "@/config/early-access";
+import { consumeInvite, INVITE_COOKIE } from "./invites";
+import { APIError } from "better-auth/api";
 
 const NO_PLUGIN_POWERS = defaultAc.newRole({ user: [], session: [] });
 
@@ -66,6 +69,18 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
+          // Closed beta: a new account needs an invite code, carried in a cookie set by /invite so
+          // OAuth sign-ups are covered too. Staff creating accounts in the console skip it.
+          before: async (_user, ctx) => {
+            if (!inClosedBeta() || ctx?.path?.startsWith("/admin/")) return;
+            if (!(await consumeInvite(ctx?.getCookie(INVITE_COOKIE)))) {
+              // Not 403: sign-up hides 403s behind a fake success, and this person should be told.
+              throw new APIError("BAD_REQUEST", {
+                code: "INVITE_REQUIRED",
+                message: "Refract is in closed beta. You need an invite to create an account.",
+              });
+            }
+          },
           // Email sign-ups pick a username up front; OAuth users choose one in /onboarding.
           after: async (user) => {
             const username = (user as { username?: string | null }).username;

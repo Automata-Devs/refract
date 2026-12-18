@@ -121,6 +121,8 @@ export async function purgeExpired() {
       sql`delete from report where status <> 'open' and handled_at < now() - interval '12 months'`,
     ),
     db().execute(sql`delete from audit_log where created_at < now() - interval '12 months'`),
+    // Invited waitlist entries: 30 days to use the invite, then the email goes.
+    db().execute(sql`delete from waitlist where invited_at < now() - interval '30 days'`),
   ]);
 }
 

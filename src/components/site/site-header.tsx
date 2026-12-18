@@ -1,3 +1,4 @@
+import { inClosedBeta } from "@/config/early-access";
 import Link from "next/link";
 import { BetaTag } from "@/components/beta-tag";
 import { Logo } from "@/components/logo";
@@ -36,7 +37,7 @@ export function SiteHeader() {
             Log in
           </Link>
           <Link href="/signup" className={buttonClass({ size: "sm" })}>
-            Get started
+            {inClosedBeta() ? "Join the waitlist" : "Get started"}
           </Link>
         </div>
       </div>

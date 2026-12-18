@@ -12,7 +12,16 @@ const meta = {
   google: { label: "Google", icon: siGoogle },
 } as const;
 
-export function OAuthButtons({ providers, next }: { providers: OAuthProvider[]; next: string }) {
+export function OAuthButtons({
+  providers,
+  next,
+  errorURL,
+}: {
+  providers: OAuthProvider[];
+  next: string;
+  /** Where a failed sign-in lands, with `?error=CODE` (for example INVITE_REQUIRED). */
+  errorURL: string;
+}) {
   const [pending, setPending] = useState<OAuthProvider | null>(null);
   if (!providers.length) return null;
   return (
@@ -30,6 +39,7 @@ export function OAuthButtons({ providers, next }: { providers: OAuthProvider[]; 
                 provider: p,
                 callbackURL: next,
                 newUserCallbackURL: "/onboarding",
+                errorCallbackURL: errorURL,
               });
               if (res.error) setPending(null);
             }}

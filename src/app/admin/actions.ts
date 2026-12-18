@@ -11,6 +11,10 @@ import { decisionSchema } from "@/lib/validation/report";
 import { usernameSchema } from "@/lib/validation/username";
 import * as admin from "@/server/admin";
 import { audit } from "@/server/audit";
+import { authEmails } from "@/server/auth-emails";
+import { sendEmail } from "@/server/email";
+import * as invites from "@/server/invites";
+import { env } from "@/lib/env";
 import { decide, restorePage } from "@/server/moderation";
 import { setBadges } from "@/server/profiles";
 import { requireAdmin, requireStaff } from "@/server/session";
@@ -169,5 +173,56 @@ export async function clearLink(input: unknown) {
 export async function removeMedia(input: unknown) {
   return staff(z.object({ key: z.string().regex(MEDIA_KEY), reason }), input, async (me, d) => {
     await admin.removeMedia(me.id, d.key, d.reason);
+  });
+}
+
+// Closed beta -------------------------------------------------------------------------------
+
+export async function createInviteCodes(input: unknown) {
+  const schema = z.object({
+    count: z.coerce.number().int().min(1).max(50),
+    maxUses: z.coerce.number().int().min(1).max(10_000),
+    note: z.string().trim().max(200).default(""),
+    expiresInDays: z.coerce.number().int().min(0).max(365).default(0),
+  });
+  return adminOnly(schema, input, async (me, d) => {
+    const codes = await invites.createInvites(me.id, {
+      ...d,
+      expiresInDays: d.expiresInDays || null,
+    });
+    revalidatePath("/admin/invites");
+    return { ok: true, message: codes.join("\n") };
+  });
+}
+
+export async function revokeInviteCode(input: unknown) {
+  return adminOnly(z.object({ code: z.string().min(1).max(40) }), input, async (me, d) => {
+    if (!(await invites.revokeInvite(me.id, d.code)))
+      return { ok: false, error: "That code is already revoked." };
+  });
+}
+
+export async function sendWaitlistInvite(input: unknown) {
+  return adminOnly(z.object({ id: z.string().min(1).max(100) }), input, async (me, d) => {
+    const sent = await invites.inviteFromWaitlist(me.id, d.id);
+    if (!sent) return { ok: false, error: "That person isn't on the waitlist any more." };
+    const url = invites.inviteUrl(env().NEXT_PUBLIC_APP_URL, sent.code, sent.username);
+    try {
+      await sendEmail({ to: sent.email, ...authEmails.invite(url, sent.code) });
+      return { ok: true, message: `Invite emailed to ${sent.email}.` };
+    } catch {
+      // Email may not be set up yet (Firebase only carries auth emails). The invite still exists.
+      return {
+        ok: true,
+        message: `Email couldn't be sent, so send this link to ${sent.email} yourself: ${url}`,
+      };
+    }
+  });
+}
+
+export async function removeWaitlistEntry(input: unknown) {
+  return adminOnly(z.object({ id: z.string().min(1).max(100) }), input, async (me, d) => {
+    if (!(await invites.removeFromWaitlist(me.id, d.id)))
+      return { ok: false, error: "That entry is already gone." };
   });
 }

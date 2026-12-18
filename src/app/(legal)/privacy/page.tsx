@@ -61,6 +61,24 @@ export default function PrivacyPage() {
             <td>Contract; legitimate interest in security (art. 6(1)(f))</td>
             <td>Until you sign out or the session expires (at most 30 days)</td>
           </tr>
+          <tr id="waitlist">
+            <td>Waitlist: your email address and, if you give one, the username you&apos;d like</td>
+            <td>
+              Sending you a closed-beta invite. We don&apos;t send anything else and don&apos;t
+              share it
+            </td>
+            <td>Consent (art. 6(1)(a)), which you can withdraw at any time</td>
+            <td>
+              Until your invite is sent and you&apos;ve had 30 days to use it, or until you ask us
+              to remove you
+            </td>
+          </tr>
+          <tr>
+            <td>Invite code you open from a link (an essential cookie)</td>
+            <td>Remembering your invite while you create an account</td>
+            <td>Contract; essential for the sign-up you asked for</td>
+            <td>Up to 7 days</td>
+          </tr>
           <tr>
             <td>
               Accounts you link (Google or Discord, when offered): provider account ID and the

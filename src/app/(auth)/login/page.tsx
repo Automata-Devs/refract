@@ -16,6 +16,10 @@ const notices: Record<string, { tone: "error" | "success"; text: string }> = {
   link: { tone: "error", text: "That email link is invalid. Request a new one below." },
   reset: { tone: "success", text: "Password updated. Log in with your new password." },
   deleted: { tone: "success", text: "Your account and page have been deleted." },
+  INVITE_REQUIRED: {
+    tone: "error",
+    text: "There's no Refract account for that login yet, and sign-ups are invite-only during the closed beta. Join the waitlist on the sign-up page.",
+  },
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -24,7 +28,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getSession()) redirect(next);
   const notice =
     typeof params.error === "string"
-      ? notices[params.error]
+      ? (notices[params.error] ??
+        ({ tone: "error", text: "That sign-in didn't work. Please try again." } as const))
       : typeof params.notice === "string"
         ? notices[params.notice]
         : undefined;
@@ -48,7 +53,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {notice.text}
         </Alert>
       ) : null}
-      <OAuthButtons providers={enabledProviders()} next={next} />
+      <OAuthButtons providers={enabledProviders()} next={next} errorURL="/login" />
       <LoginForm next={next} />
     </AuthCard>
   );

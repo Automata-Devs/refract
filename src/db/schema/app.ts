@@ -195,3 +195,35 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_actor_idx").on(t.actorId, t.createdAt)],
 );
+
+/**
+ * Closed beta: a code lets `maxUses` people create an account. Codes are never reused once
+ * revoked; a use is consumed atomically when the account is created.
+ */
+export const invite = pgTable("invite", {
+  code: text().primaryKey(),
+  note: text().notNull().default(""),
+  maxUses: integer().notNull().default(1),
+  uses: integer().notNull().default(0),
+  createdBy: text().references(() => user.id, { onDelete: "set null" }),
+  expiresAt: timestamp({ withTimezone: true }),
+  revokedAt: timestamp({ withTimezone: true }),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+});
+
+/** People waiting for a closed-beta invite. Emails are stored lower-cased. */
+export const waitlist = pgTable(
+  "waitlist",
+  {
+    id: id(),
+    email: text().notNull(),
+    username: text().notNull().default(""),
+    inviteCode: text().references(() => invite.code, { onDelete: "set null" }),
+    invitedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("waitlist_email_idx").on(t.email),
+    index("waitlist_created_idx").on(t.createdAt),
+  ],
+);

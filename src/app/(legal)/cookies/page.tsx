@@ -47,6 +47,16 @@ export default function CookiesPage() {
           </tr>
           <tr>
             <td>
+              <code>refract_invite</code>
+            </td>
+            <td>
+              Remembers the closed-beta invite you opened while you create your account. Only set
+              when you use an invite.
+            </td>
+            <td>Up to 7 days</td>
+          </tr>
+          <tr>
+            <td>
               <code>better-auth.state</code> and similar short-lived sign-in cookies
             </td>
             <td>Protect the sign-in flow when you use Google or Discord</td>

@@ -3,6 +3,15 @@ import { readdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+/** Sign-up needs an invite in the closed beta: /invite remembers the run's code, then opens /signup. */
+export function signupUrl(username?: string): string {
+  const code = process.env.E2E_INVITE;
+  if (!code) throw new Error("E2E_INVITE is not set (global setup needs DATABASE_URL)");
+  const q = new URLSearchParams({ code });
+  if (username) q.set("username", username);
+  return `/invite?${q}`;
+}
+
 /** Newest link in an email written to .outbox/ (EMAIL_OUTBOX=1) for `to` whose subject matches. */
 export async function latestEmailLink(to: string, subject: RegExp): Promise<string> {
   for (let i = 0; i < 40; i++) {

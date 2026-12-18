@@ -2,12 +2,13 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GlassIcon } from "@/components/icons/glass-icon";
-import { NAV_ICONS } from "@/components/icons/paths";
+import { NAV_ICONS, SYMBOL_ICONS } from "@/components/icons/paths";
 import { Scene } from "@/components/scene";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { buttonClass } from "@/components/ui/button";
 import type { SearchEntry } from "@/components/shell/search";
 import { openReportCount } from "@/server/admin";
+import { waitlistCounts } from "@/server/invites";
 import { isAdmin, roleLabel } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
 
@@ -25,7 +26,10 @@ const tag = (
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireStaff();
   const admin = isAdmin(me.role);
-  const open = await openReportCount();
+  const [open, waitlist] = await Promise.all([
+    openReportCount(),
+    admin ? waitlistCounts() : Promise.resolve({ waiting: 0, invited: 0 }),
+  ]);
 
   const groups: NavGroup[] = [
     {
@@ -69,6 +73,32 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/media", label: "Media", icon: <GlassIcon icon={NAV_ICONS.media} /> },
       ],
     },
+    ...(admin
+      ? [
+          {
+            label: "Closed beta",
+            items: [
+              {
+                href: "/admin/waitlist",
+                label: "Waitlist",
+                icon: <GlassIcon icon={SYMBOL_ICONS.mail} />,
+                badge:
+                  waitlist.waiting > 0 ? (
+                    <span className="rounded-full bg-white/10 px-1.5 text-[0.6875rem] font-semibold text-ink-100 tabular-nums">
+                      {waitlist.waiting}
+                      <span className="sr-only"> waiting</span>
+                    </span>
+                  ) : undefined,
+              },
+              {
+                href: "/admin/invites",
+                label: "Invites",
+                icon: <GlassIcon icon={SYMBOL_ICONS.ticket} />,
+              },
+            ],
+          },
+        ]
+      : []),
   ];
 
   const search: SearchEntry[] = [
@@ -85,6 +115,16 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     { title: "Pages", href: "/admin/pages", keywords: ["profiles", "unpublish", "slugs"] },
     { title: "Links", href: "/admin/links", keywords: ["urls", "domains", "spam"] },
     { title: "Media", href: "/admin/media", keywords: ["uploads", "images", "files"] },
+    ...(admin
+      ? [
+          {
+            title: "Waitlist",
+            href: "/admin/waitlist",
+            keywords: ["closed beta", "signups", "queue"],
+          },
+          { title: "Invites", href: "/admin/invites", keywords: ["codes", "closed beta", "beta"] },
+        ]
+      : []),
     { title: "Back to dashboard", href: "/dashboard", keywords: ["my page", "exit"] },
   ].map((e) => ({ ...e, screen: "Admin" }));
 

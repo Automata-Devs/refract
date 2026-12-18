@@ -23,6 +23,8 @@ const PRESETS = [
   { id: "moderation.", label: "Report decisions" },
   { id: "media.", label: "Uploads" },
   { id: "profile.", label: "Badges" },
+  { id: "invite.", label: "Invites" },
+  { id: "waitlist.", label: "Waitlist" },
 ];
 
 /** Metadata is shown key by key; it never holds secrets (see server/audit.ts). */

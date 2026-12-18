@@ -4,7 +4,7 @@ import { BadgeCatalogue } from "@/components/profile/badge-catalogue";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { buttonClass } from "@/components/ui/button";
-import { inEarlyAccess } from "@/config/early-access";
+import { inClosedBeta, inEarlyAccess } from "@/config/early-access";
 
 export const metadata: Metadata = {
   title: "Badges",
@@ -24,9 +24,11 @@ export default function BadgesPage() {
         </p>
         {inEarlyAccess() ? (
           <p className="mt-6 flex flex-wrap items-center gap-3 text-sm text-ink-300">
-            Refract is in early access: sign up now and you get the Early supporter badge for good.
+            {inClosedBeta()
+              ? "Refract is in closed beta: everyone who gets in now keeps the Early supporter badge for good."
+              : "Refract is in early access: sign up now and you get the Early supporter badge for good."}
             <Link href="/signup" className={buttonClass({ size: "sm" })}>
-              Get started
+              {inClosedBeta() ? "Join the waitlist" : "Get started"}
             </Link>
           </p>
         ) : null}

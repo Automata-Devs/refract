@@ -1,15 +1,25 @@
 import { legal } from "./legal";
 
 /**
- * Refract is in early access: a public beta. While it runs, the site wears a Beta tag and everyone
- * who signs up gets the Early supporter badge. To end it, set `endedAt` to the moment it closed
- * (an ISO date); accounts made before then keep the badge.
+ * Refract is in early access. While it runs, the site wears a Beta tag and everyone who signs up
+ * gets the Early supporter badge. To end it, set `endedAt` to the moment it closed (an ISO date);
+ * accounts made before then keep the badge.
+ *
+ * `closed` makes it a closed beta: new accounts need an invite code, and everyone else can join
+ * the waitlist. Existing accounts sign in as normal. `discordInvite` is the community server
+ * people can join for news and early invites (a discord.gg or discord.com/invite link); the
+ * button only shows once it's set.
  */
 export const earlyAccess = {
   endedAt: null as string | null,
+  closed: true,
+  discordInvite: null as string | null,
 } as const;
 
 export const inEarlyAccess = (): boolean => earlyAccess.endedAt === null;
+
+/** Sign-ups need an invite code. */
+export const inClosedBeta = (): boolean => earlyAccess.closed;
 
 /** Accounts created before early access ended (or while it's still running). */
 export function joinedInEarlyAccess(joinedAt: string | Date | null | undefined): boolean {

@@ -56,6 +56,9 @@ const RESERVED = new Set([
   "badges",
   "beta",
   "feedback",
+  "invite",
+  "waitlist",
+  "discord",
   // impersonation
   "refract",
   "official",

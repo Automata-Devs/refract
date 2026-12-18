@@ -1,15 +1,16 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink } from "./helpers";
+import { cspViolations, expectAccessible, latestEmailLink, signupUrl } from "./helpers";
 
 // Pages that check for a session need the auth database; without it (CI without the secret) they
 // can't render, so they're skipped like the other database tests.
-const NEEDS_DB = new Set(["/login", "/signup"]);
+const NEEDS_DB = new Set(["/login", "/signup", "/signup?invite=invalid"]);
 
 const PUBLIC_PAGES = [
   "/",
   "/login",
   "/signup",
+  "/signup?invite=invalid",
   "/forgot-password",
   "/terms",
   "/privacy",
@@ -33,11 +34,11 @@ for (const path of PUBLIC_PAGES) {
 test("signed-in screens have no detectable accessibility violations", async ({ page }, info) => {
   test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
   test.skip(info.project.name !== "desktop", "one sign-up per run; phone layout is checked below");
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const csp = cspViolations(page);
   const username = `a11y_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
-  await page.goto(`/signup?username=${username}`);
+  await page.goto(signupUrl(username));
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct horse battery staple");
   await page.getByRole("checkbox").check();
@@ -213,6 +214,27 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   expect((await page.request.get(`/${target}`)).status()).toBe(404);
 
   const me = page.url();
+
+  // Closed beta: make invite codes, and send one to someone on the waitlist.
+  await page.goto("/admin/invites");
+  await page.getByLabel("Note").fill("a11y run");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("New invite code:")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Invite codes" })).toContainText("a11y run");
+  const waiter = `${username}_wl@example.test`;
+  await sql.query(`insert into waitlist (id, email, username) values ($1, $2, 'hopeful')`, [
+    `wl-${username}`,
+    waiter,
+  ]);
+  await page.goto(`/admin/waitlist?q=${encodeURIComponent(waiter)}`);
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await expect(page.getByText(`Invite emailed to ${waiter}.`)).toBeVisible();
+  expect(await latestEmailLink(waiter, /invite/i)).toMatch(
+    /\/invite\?code=RFR-[A-Z0-9-]+&username=hopeful$/,
+  );
+  await page.goto(`/admin/waitlist?filter=invited&q=${encodeURIComponent(waiter)}`);
+  await expect(page.getByRole("list", { name: "Waitlist" })).toContainText("Invited");
+
   await page.goto("/admin/audit?action=admin.");
   await expect(page.getByRole("list", { name: "Audit entries" })).toContainText("admin.ban");
   await expect(page.getByRole("list", { name: "Audit entries" })).toContainText("terms §4");
@@ -227,6 +249,8 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
       "/admin/links?filter=all",
       "/admin/media",
       "/admin/audit",
+      "/admin/waitlist",
+      "/admin/invites",
       me,
     ]) {
       await page.goto(path);
@@ -278,6 +302,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(360);
   await page.setViewportSize({ width: 1280, height: 800 });
   await sql.query(`update "user" set role = null where username = $1`, [username]);
+  await sql.query(`delete from waitlist where id = $1`, [`wl-${username}`]);
   expect(csp).toEqual([]);
 
   // Clean up through the UI, like a real user.

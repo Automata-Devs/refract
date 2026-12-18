@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   INVALID_PASSWORD: "That password is incorrect.",
   SESSION_EXPIRED: "For your security, log in again before doing this.",
   BANNED_USER: "This account has been suspended.",
+  INVITE_REQUIRED: "Refract is in closed beta. You need an invite to create an account.",
 };
 
 export function authErrorMessage(error: { code?: string; status?: number }): string {

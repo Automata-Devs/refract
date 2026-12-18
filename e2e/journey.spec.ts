@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink, totp } from "./helpers";
+import { cspViolations, expectAccessible, latestEmailLink, signupUrl, totp } from "./helpers";
 
 // Needs a database (local .env.local points at the Neon dev branch). Skipped in CI without one.
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
@@ -36,7 +36,9 @@ test("register → verify → build page → publish → visit → click → del
   const email = `${username}@example.test`;
   const password = "correct horse battery staple";
 
-  await page.goto(`/signup?username=${username}`);
+  await page.goto(signupUrl(username));
+  await expect(page).toHaveURL(new RegExp(`/signup\\?username=${username}$`));
+  await expect(page.getByText("You're invited to the closed beta")).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue(username);
   await expect(page.getByText(`refract.to/${username} is available`)).toBeVisible();
   await page.getByLabel("Email").fill(email);
@@ -479,7 +481,7 @@ test("password reset and two-step login", async ({ page }, info) => {
   test.setTimeout(90_000);
   const username = `e2e_rs_${info.project.name.slice(0, 3)}_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
-  await page.goto("/signup");
+  await page.goto(signupUrl());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("first password 123");

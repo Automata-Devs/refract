@@ -24,6 +24,15 @@ export const authEmails = {
       url,
     ),
   }),
+  invite: (url: string, code: string) => ({
+    subject: `Your ${site.name} invite is here`,
+    ...layout(
+      "You're in",
+      `A spot in the ${site.name} closed beta is yours. Your invite code is ${code}; the button below fills it in for you. It works once and expires in 30 days.`,
+      "Claim your page",
+      url,
+    ),
+  }),
   reset: (url: string) => ({
     subject: `Reset your ${site.name} password`,
     ...layout(
