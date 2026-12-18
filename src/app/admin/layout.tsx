@@ -72,7 +72,10 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         groups={groups}
         bottom={
           <div className="grid gap-2">
-            <Link href="/dashboard" className={buttonClass({ variant: "glass", size: "sm" }, "w-full")}>
+            <Link
+              href="/dashboard"
+              className={buttonClass({ variant: "glass", size: "sm" }, "w-full")}
+            >
               <ArrowLeft className="size-3.5" aria-hidden />
               Back to dashboard
             </Link>

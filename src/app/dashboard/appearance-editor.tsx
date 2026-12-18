@@ -43,7 +43,6 @@ const TABS = [
   { id: "extras", label: "Media & entry" },
 ] as const;
 
-
 function LayoutPicker({
   value,
   onChange,
