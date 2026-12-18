@@ -4,13 +4,16 @@ import { Glass } from "@/components/ui/glass";
 import { listAudit, listUsers, overview } from "@/server/admin";
 import { BarChart } from "./bar-chart";
 import { ago, num, PageHeader, Pill, Stat } from "./ui";
-import { isAdmin } from "@/lib/roles";
+import { redirect } from "next/navigation";
+import { isAdmin, isModerator } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function AdminOverview() {
   const me = await requireStaff();
+  // Support staff only work through contact messages.
+  if (!isModerator(me.role)) redirect("/admin/reports");
   // The audit log is for admins; moderators don't see other staff members' actions.
   const admin = isAdmin(me.role);
   const [o, recentUsers, recentActions] = await Promise.all([

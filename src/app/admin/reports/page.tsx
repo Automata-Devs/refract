@@ -6,6 +6,7 @@ import { REPORT_REASONS, type ModerationAction } from "@/lib/validation/report";
 import { listReports } from "@/server/moderation";
 import { DecisionForm, RestoreForm } from "../forms";
 import { Empty, PageHeader } from "../ui";
+import { isModerator } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -103,9 +104,10 @@ function ReportCard({ r }: { r: Report }) {
 }
 
 export default async function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
-  await requireStaff();
+  const me = await requireStaff();
+  const support = !isModerator(me.role);
   const view = (await searchParams).view === "handled" ? "handled" : "open";
-  const reports = await listReports(view);
+  const reports = await listReports(view, { contactOnly: support });
   const tab = (v: "open" | "handled", label: string) => (
     <Link
       href={v === "open" ? "/admin/reports" : "/admin/reports?view=handled"}
@@ -118,8 +120,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   return (
     <>
       <PageHeader
-        title="Reports"
-        description="Notices from visitors (DSA art. 16). Every decision needs a statement of reasons."
+        title={support ? "Contact messages" : "Reports"}
+        description={
+          support
+            ? "Questions and messages sent through the contact form. Reply by email, then close them with a short note."
+            : "Notices from visitors (DSA art. 16). Every decision needs a statement of reasons."
+        }
       >
         <nav aria-label="Reports" className="flex gap-1">
           {tab("open", "Open")}

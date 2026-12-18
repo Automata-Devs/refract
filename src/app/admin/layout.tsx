@@ -4,12 +4,14 @@ import Link from "next/link";
 import { GlassIcon } from "@/components/icons/glass-icon";
 import { NAV_ICONS, SYMBOL_ICONS } from "@/components/icons/paths";
 import { Scene } from "@/components/scene";
+import { SocialLinks } from "@/components/site/social-links";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { buttonClass } from "@/components/ui/button";
 import type { SearchEntry } from "@/components/shell/search";
 import { openReportCount } from "@/server/admin";
+import { pendingApplicationCount } from "@/server/applications";
 import { waitlistCounts } from "@/server/invites";
-import { isAdmin, roleLabel } from "@/lib/roles";
+import { isAdmin, isModerator, roleLabel } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = {
@@ -26,24 +28,30 @@ const tag = (
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireStaff();
   const admin = isAdmin(me.role);
-  const [open, waitlist] = await Promise.all([
-    openReportCount(),
+  const moderator = isModerator(me.role);
+  const [open, waitlist, applications] = await Promise.all([
+    openReportCount({ contactOnly: !moderator }),
     admin ? waitlistCounts() : Promise.resolve({ waiting: 0, invited: 0 }),
+    admin ? pendingApplicationCount() : Promise.resolve(0),
   ]);
 
   const groups: NavGroup[] = [
     {
-      label: "Moderation",
+      label: moderator ? "Moderation" : "Support",
       items: [
-        {
-          href: "/admin",
-          label: "Overview",
-          icon: <GlassIcon icon={NAV_ICONS.gauge} />,
-          exact: true,
-        },
+        ...(moderator
+          ? [
+              {
+                href: "/admin",
+                label: "Overview",
+                icon: <GlassIcon icon={NAV_ICONS.gauge} />,
+                exact: true,
+              },
+            ]
+          : []),
         {
           href: "/admin/reports",
-          label: "Reports",
+          label: moderator ? "Reports" : "Contact messages",
           icon: <GlassIcon icon={NAV_ICONS.reports} />,
           badge:
             open > 0 ? (
@@ -56,6 +64,18 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         ...(admin
           ? [
               {
+                href: "/admin/applications",
+                label: "Applications",
+                icon: <GlassIcon icon={SYMBOL_ICONS.briefcase} />,
+                badge:
+                  applications > 0 ? (
+                    <span className="rounded-full bg-(--accent) px-1.5 text-[0.6875rem] font-semibold text-ink-950 tabular-nums">
+                      {applications}
+                      <span className="sr-only"> waiting</span>
+                    </span>
+                  ) : undefined,
+              },
+              {
                 href: "/admin/audit",
                 label: "Audit log",
                 icon: <GlassIcon icon={NAV_ICONS.audit} />,
@@ -64,15 +84,19 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           : []),
       ],
     },
-    {
-      label: "Directory",
-      items: [
-        { href: "/admin/users", label: "Users", icon: <GlassIcon icon={NAV_ICONS.users} /> },
-        { href: "/admin/pages", label: "Pages", icon: <GlassIcon icon={NAV_ICONS.file} /> },
-        { href: "/admin/links", label: "Links", icon: <GlassIcon icon={NAV_ICONS.links} /> },
-        { href: "/admin/media", label: "Media", icon: <GlassIcon icon={NAV_ICONS.media} /> },
-      ],
-    },
+    ...(moderator
+      ? [
+          {
+            label: "Directory",
+            items: [
+              { href: "/admin/users", label: "Users", icon: <GlassIcon icon={NAV_ICONS.users} /> },
+              { href: "/admin/pages", label: "Pages", icon: <GlassIcon icon={NAV_ICONS.file} /> },
+              { href: "/admin/links", label: "Links", icon: <GlassIcon icon={NAV_ICONS.links} /> },
+              { href: "/admin/media", label: "Media", icon: <GlassIcon icon={NAV_ICONS.media} /> },
+            ],
+          },
+        ]
+      : []),
     ...(admin
       ? [
           {
@@ -102,19 +126,36 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   ];
 
   const search: SearchEntry[] = [
-    { title: "Overview", href: "/admin", keywords: ["stats", "signups", "totals"] },
+    ...(moderator
+      ? [{ title: "Overview", href: "/admin", keywords: ["stats", "signups", "totals"] }]
+      : []),
     {
-      title: "Reports",
+      title: moderator ? "Reports" : "Contact messages",
       href: "/admin/reports",
-      keywords: ["abuse", "moderation", "queue", "flags"],
+      keywords: ["abuse", "moderation", "queue", "flags", "contact", "questions"],
     },
     ...(admin
-      ? [{ title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] }]
+      ? [
+          {
+            title: "Applications",
+            href: "/admin/applications",
+            keywords: ["verified", "verification", "organization", "staff", "hiring", "moderator"],
+          },
+          { title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] },
+        ]
       : []),
-    { title: "Users", href: "/admin/users", keywords: ["accounts", "suspend", "ban", "verify"] },
-    { title: "Pages", href: "/admin/pages", keywords: ["profiles", "unpublish", "slugs"] },
-    { title: "Links", href: "/admin/links", keywords: ["urls", "domains", "spam"] },
-    { title: "Media", href: "/admin/media", keywords: ["uploads", "images", "files"] },
+    ...(moderator
+      ? [
+          {
+            title: "Users",
+            href: "/admin/users",
+            keywords: ["accounts", "suspend", "ban", "verify"],
+          },
+          { title: "Pages", href: "/admin/pages", keywords: ["profiles", "unpublish", "slugs"] },
+          { title: "Links", href: "/admin/links", keywords: ["urls", "domains", "spam"] },
+          { title: "Media", href: "/admin/media", keywords: ["uploads", "images", "files"] },
+        ]
+      : []),
     ...(admin
       ? [
           {
@@ -149,6 +190,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             <p className="truncate pl-1 font-mono text-xs text-ink-400">
               <span className="text-ink-200">@{me.username}</span> · {roleLabel(me.role)}
             </p>
+            <SocialLinks size="sm" className="pl-0.5" />
           </div>
         }
         mobileTitle={tag}

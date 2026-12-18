@@ -49,7 +49,7 @@ export const BADGES = {
     kind: "team",
     label: "Refract staff",
     about: "Part of the team that runs Refract.",
-    unlock: "Comes automatically with a founder, admin or moderator role.",
+    unlock: "Comes automatically with a founder, admin, moderator or support role.",
   },
   admin: {
     kind: "team",
@@ -62,6 +62,12 @@ export const BADGES = {
     label: "Moderator",
     about: "Keeps Refract safe by handling reports.",
     unlock: "Comes automatically with the moderator role.",
+  },
+  support: {
+    kind: "team",
+    label: "Support",
+    about: "Answers questions and messages sent to the Refract team.",
+    unlock: "Comes automatically with the support role.",
   },
   developer: {
     kind: "granted",
@@ -79,13 +85,15 @@ export const BADGES = {
     kind: "granted",
     label: "Verified",
     about: "Refract checked that this page belongs to who it says.",
-    unlock: "Given after the Refract team confirms who runs the page.",
+    unlock:
+      "Apply from Dashboard → Apply with 10,000+ followers somewhere, or if you are well known.",
   },
   verifiedorg: {
     kind: "granted",
     label: "Verified organization",
     about: "Refract checked that this page is the official page of a company, brand or group.",
-    unlock: "Given after the Refract team confirms the organization runs the page.",
+    unlock:
+      "Apply from Dashboard → Apply with legal documents, or if the organization is well known.",
   },
   partner: {
     kind: "granted",

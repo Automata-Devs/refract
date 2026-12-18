@@ -124,6 +124,9 @@ export async function purgeExpired() {
     // Invited waitlist entries: 30 days to use the invite, then the email goes.
     db().execute(sql`delete from waitlist where invited_at < now() - interval '30 days'`),
   ]);
+  // Uploaded application documents live in KV, so they're cleaned up separately.
+  const { purgeApplications } = await import("./applications");
+  await purgeApplications();
 }
 
 export type Stats = Awaited<ReturnType<typeof getStats>>;

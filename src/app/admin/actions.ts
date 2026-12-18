@@ -9,7 +9,9 @@ import { GRANTED_BADGE_IDS } from "@/lib/validation/details";
 import { idSchema } from "@/lib/validation/profile";
 import { decisionSchema } from "@/lib/validation/report";
 import { usernameSchema } from "@/lib/validation/username";
+import { decisionSchema as applicationDecision } from "@/lib/validation/applications";
 import * as admin from "@/server/admin";
+import * as applications from "@/server/applications";
 import { audit } from "@/server/audit";
 import { authEmails } from "@/server/auth-emails";
 import { sendEmail } from "@/server/email";
@@ -17,13 +19,14 @@ import * as invites from "@/server/invites";
 import { env } from "@/lib/env";
 import { decide, restorePage } from "@/server/moderation";
 import { setBadges } from "@/server/profiles";
-import { requireAdmin, requireStaff } from "@/server/session";
+import { isModerator } from "@/lib/roles";
+import { requireAdmin, requireModerator, requireStaff } from "@/server/session";
 
 type Me = { id: string; role?: string | null };
 
 /**
- * Every action re-checks the role on the server; the UI hiding buttons is not security. Staff
- * actions are open to moderators too; `admin` ones need the admin or owner role.
+ * Every action re-checks the role on the server; the UI hiding buttons is not security. `staff`
+ * actions are open to moderators and admins (not support); `admin` ones need admin or owner.
  */
 async function run<S extends z.ZodType>(
   check: () => Promise<Me>,
@@ -43,7 +46,7 @@ const staff = <S extends z.ZodType>(
   schema: S,
   input: unknown,
   fn: (me: Me, data: z.infer<S>) => Promise<ActionResult | void>,
-) => run(requireStaff, schema, input, fn);
+) => run(requireModerator, schema, input, fn);
 
 const adminOnly = <S extends z.ZodType>(
   schema: S,
@@ -60,7 +63,10 @@ const note = z.string().trim().max(2000).default("");
 const userId = z.string().min(1).max(100);
 
 export async function decideReport(input: unknown) {
-  return staff(decisionSchema, input, (me, data) => decide(me.id, data));
+  // Support staff answer contact messages: they can close those, and nothing else.
+  return run(requireStaff, decisionSchema, input, (me, data) =>
+    decide(me.id, data, { supportOnly: !isModerator(me.role) }),
+  );
 }
 
 export async function restoreReportedPage(input: unknown) {
@@ -224,5 +230,13 @@ export async function removeWaitlistEntry(input: unknown) {
   return adminOnly(z.object({ id: z.string().min(1).max(100) }), input, async (me, d) => {
     if (!(await invites.removeFromWaitlist(me.id, d.id)))
       return { ok: false, error: "That entry is already gone." };
+  });
+}
+
+export async function decideApplication(input: unknown) {
+  return adminOnly(applicationDecision, input, async (me, d) => {
+    const res = await applications.decideApplication(me, d);
+    if (!res.ok) return res;
+    revalidatePath("/dashboard/apply");
   });
 }

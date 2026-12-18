@@ -314,3 +314,46 @@ export const userBlock = pgTable(
     index("user_block_blocked_idx").on(t.blockedId),
   ],
 );
+
+/**
+ * Applications for the Verified and Verified organization badges and for staff positions.
+ * `answers` holds the form (see lib/validation/applications.ts). Uploaded documents live in the
+ * MEDIA namespace under private keys listed in `files`: only admins can open them, and they're
+ * deleted 30 days after the decision.
+ */
+export const application = pgTable(
+  "application",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text().$type<"verified" | "verifiedorg" | "staff">().notNull(),
+    /** The page a badge would go on. Kept (as null) if the page is deleted, so files still get cleaned up. */
+    profileId: text().references(() => profile.id, { onDelete: "set null" }),
+    /** For staff applications: the role applied for. */
+    position: text().$type<"moderator" | "support">(),
+    status: text()
+      .$type<"pending" | "approved" | "rejected" | "withdrawn">()
+      .notNull()
+      .default("pending"),
+    answers: jsonb().notNull().default({}),
+    files: jsonb()
+      .$type<{ key: string; name: string; type: string; size: number }[]>()
+      .notNull()
+      .default([]),
+    /** Shown to the applicant. */
+    decision: text().notNull().default(""),
+    decidedBy: text().references(() => user.id, { onDelete: "set null" }),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("application_status_idx").on(t.status, t.createdAt),
+    index("application_user_idx").on(t.userId, t.createdAt),
+    // One open application of each kind at a time.
+    uniqueIndex("application_pending_idx")
+      .on(t.userId, t.kind)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);

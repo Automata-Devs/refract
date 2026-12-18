@@ -27,6 +27,13 @@ export default async function BadgesPage() {
         title="Badges"
         description="Badges show next to your name. Equip the ones you want visitors to see."
       />
+      <p className="-mt-2 text-sm text-ink-300">
+        Want the Verified check?{" "}
+        <Link href="/dashboard/apply" className="text-ink-100 underline underline-offset-2">
+          Apply for verification
+        </Link>
+        .
+      </p>
       <BadgeLocker owned={owned} hidden={props.extras.hiddenBadges} />
       <Glass as="section" aria-labelledby="all-badges" className="p-4 sm:p-5">
         <h2 id="all-badges" className="font-medium">

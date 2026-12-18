@@ -115,7 +115,7 @@ export async function listUsers({
     filter === "new" ? sql`${user.createdAt} > now() - interval '7 days'` : undefined,
     filter === "unverified" ? eq(user.emailVerified, false) : undefined,
     filter === "banned" ? eq(user.banned, true) : undefined,
-    filter === "staff" ? inArray(user.role, ["moderator", "admin", "owner"]) : undefined,
+    filter === "staff" ? inArray(user.role, ["support", "moderator", "admin", "owner"]) : undefined,
   );
   const [rows, [{ total }]] = await db().batch([
     db()
@@ -326,10 +326,10 @@ export async function verifyEmail(adminId: string, userId: string) {
 }
 
 /** Roles the console can give. The owner role is only ever set in the database. */
-export const ASSIGNABLE_ROLES = ["admin", "moderator", "user"] as const;
+export const ASSIGNABLE_ROLES = ["admin", "moderator", "support", "user"] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
-const RANK: Record<Role, number> = { moderator: 1, admin: 2, owner: 3 };
+const RANK: Record<Role, number> = { support: 1, moderator: 2, admin: 3, owner: 4 };
 const rank = (role: string | null | undefined) => {
   const r = asRole(role);
   return r ? RANK[r] : 0;
@@ -370,6 +370,8 @@ export async function deleteUser(adminId: string, userId: string, reason: string
     .where(eq(user.id, userId));
   const keys = await mediaKeysOf(userId);
   await Promise.all(keys.map(deleteMedia));
+  const { deleteApplicationFiles } = await import("./applications");
+  await deleteApplicationFiles(userId);
   await deleteShareImages(userId).catch(() => undefined);
   const { deleteFirebaseMirror } = await import("./firebase-mailer");
   await deleteFirebaseMirror(u.email).catch(() => undefined);
@@ -638,7 +640,15 @@ export async function listAudit({
   return { rows, total };
 }
 
-export async function openReportCount() {
-  const [{ n }] = await db().select({ n: count() }).from(report).where(eq(report.status, "open"));
+export async function openReportCount(opts: { contactOnly?: boolean } = {}) {
+  const [{ n }] = await db()
+    .select({ n: count() })
+    .from(report)
+    .where(
+      and(
+        eq(report.status, "open"),
+        opts.contactOnly ? and(isNull(report.profileId), isNull(report.messageId)) : undefined,
+      ),
+    );
   return n;
 }

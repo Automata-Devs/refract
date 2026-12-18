@@ -43,6 +43,13 @@
       "when": 1797624178463,
       "tag": "0005_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797627016892,
+      "tag": "0006_applications",
+      "breakpoints": true
     }
   ]
 }

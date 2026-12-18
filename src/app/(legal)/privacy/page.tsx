@@ -135,9 +135,27 @@ export default function PrivacyPage() {
           </tr>
           <tr>
             <td>Reports and messages you send us, and the email address you give, if any</td>
-            <td>Handling notices about illegal content and answering questions</td>
+            <td>
+              Handling notices about illegal content and answering questions. Messages sent through
+              the contact form are read by staff with the moderator or support role
+            </td>
             <td>Legal obligation (Digital Services Act); legitimate interest</td>
             <td>Up to 12 months after the report is handled</td>
+          </tr>
+          <tr id="applications">
+            <td>
+              Applications for verification or a staff role: your answers, the links you give and,
+              for organizations, any documents you upload
+            </td>
+            <td>
+              Deciding whether to verify a page or bring someone onto the team. Only admins see
+              applications
+            </td>
+            <td>Steps you ask us to take (art. 6(1)(b)); legitimate interest</td>
+            <td>
+              Documents are deleted 30 days after the decision, or as soon as you withdraw. The rest
+              is kept for 12 months after the decision
+            </td>
           </tr>
           <tr>
             <td>Security log: actions such as avatar uploads and moderation decisions</td>

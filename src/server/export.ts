@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { withoutSecrets } from "@/lib/validation/link-access";
 import {
   account,
+  application,
   auditLog,
   block,
   chatSettings,
@@ -111,6 +112,21 @@ export async function exportUserData(userId: string) {
   ]);
 
   const chats = await exportChats(userId);
+  // Uploaded documents are listed by name; the files themselves are the user's own uploads.
+  const applications = await db()
+    .select({
+      kind: application.kind,
+      position: application.position,
+      status: application.status,
+      answers: application.answers,
+      files: application.files,
+      decision: application.decision,
+      decidedAt: application.decidedAt,
+      createdAt: application.createdAt,
+    })
+    .from(application)
+    .where(eq(application.userId, userId))
+    .orderBy(asc(application.createdAt));
 
   return {
     exportedAt: new Date().toISOString(),
@@ -134,6 +150,10 @@ export async function exportUserData(userId: string) {
     analyticsDaily: analytics,
     moderationDecisions: decisions,
     securityLog: activity,
+    applications: applications.map((a) => ({
+      ...a,
+      files: a.files.map((f) => ({ name: f.name, type: f.type, size: f.size })),
+    })),
     ...chats,
   };
 }

@@ -15,7 +15,7 @@ import {
   Pill,
   Rows,
 } from "../ui";
-import { requireStaff } from "@/server/session";
+import { requireModerator } from "@/server/session";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -28,7 +28,7 @@ const LABELS: Record<UserFilter, string> = {
 };
 
 export default async function UsersPage({ searchParams }: PageProps<"/admin/users">) {
-  await requireStaff();
+  await requireModerator();
   const sp = await searchParams;
   const q = param(sp, "q");
   const f = param(sp, "filter");

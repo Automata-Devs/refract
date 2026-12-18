@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CookieSettingsButton } from "@/components/cookie-consent";
 import { Logo } from "@/components/logo";
 import { legal } from "@/config/legal";
+import { SocialLinks } from "./social-links";
 
 const COLUMNS = [
   {
@@ -12,6 +13,8 @@ const COLUMNS = [
       ["Layouts", "/#layouts"],
       ["Questions", "/#faq"],
       ["Badges", "/badges"],
+      ["Get verified", "/dashboard/apply"],
+      ["Join the team", "/dashboard/apply/staff"],
       ["Create a page", "/signup"],
     ],
   },
@@ -65,9 +68,12 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-white/[0.06]">
-        <p className="mx-auto max-w-5xl px-5 py-4 text-xs text-ink-400 sm:px-8">
-          © {new Date().getFullYear()} {legal.operator}
-        </p>
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+          <p className="text-xs text-ink-400">
+            © {new Date().getFullYear()} {legal.operator}
+          </p>
+          <SocialLinks size="sm" />
+        </div>
       </div>
     </footer>
   );

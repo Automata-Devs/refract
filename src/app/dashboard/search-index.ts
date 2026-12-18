@@ -199,6 +199,25 @@ const groups: Group[] = [
     ],
   },
   {
+    screen: "Apply",
+    href: "/dashboard/apply",
+    items: [
+      {
+        title: "Apply for verification",
+        keywords: ["verified", "badge", "checkmark", "tick", "blue check", "apply"],
+      },
+      {
+        title: "Verified organization",
+        keywords: ["business", "company", "brand", "gold check", "org"],
+      },
+      {
+        title: "Join the team",
+        keywords: ["staff", "moderator", "support", "job", "volunteer", "position"],
+      },
+      { title: "Your applications", find: "Your applications", keywords: ["status", "withdraw"] },
+    ],
+  },
+  {
     screen: "Pages",
     href: "/dashboard/pages",
     items: [

@@ -15,6 +15,7 @@ import { getCurrentProfile } from "@/server/current-page";
 import { listOwnPages } from "@/server/profiles";
 import { unreadSummary } from "@/server/chat";
 import { requireUser } from "@/server/session";
+import { SocialLinks } from "@/components/site/social-links";
 import { ChatLiveProvider } from "./messages/live";
 import { getShareImageHash } from "@/server/share-image";
 import { ModerationNotices } from "./moderation-notices";
@@ -92,6 +93,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           href: "/dashboard/analytics",
           label: "Analytics",
           icon: <GlassIcon icon={NAV_ICONS.analytics} />,
+        },
+        {
+          href: "/dashboard/apply",
+          label: "Apply",
+          icon: <GlassIcon icon={SYMBOL_ICONS.star} />,
         },
       ],
     },
@@ -171,6 +177,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
               </span>
               <SignOutButton />
             </div>
+            <SocialLinks size="sm" className="pl-0.5" />
           </div>
         }
         mobileTitle={

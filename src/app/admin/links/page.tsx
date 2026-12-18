@@ -15,7 +15,7 @@ import {
   Pill,
   Rows,
 } from "../ui";
-import { requireStaff } from "@/server/session";
+import { requireModerator } from "@/server/session";
 
 export const metadata: Metadata = { title: "Links" };
 
@@ -26,7 +26,7 @@ const LABELS: Record<LinkFilter, string> = {
 };
 
 export default async function LinksPage({ searchParams }: PageProps<"/admin/links">) {
-  await requireStaff();
+  await requireModerator();
   const sp = await searchParams;
   const f = param(sp, "filter");
   const filter = (LINK_FILTERS as readonly string[]).includes(f) ? (f as LinkFilter) : "flagged";

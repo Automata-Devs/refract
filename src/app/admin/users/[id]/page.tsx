@@ -7,7 +7,7 @@ import { BadgeArt } from "@/components/profile/badges";
 import { BADGES } from "@/lib/validation/details";
 import { isAdmin, isOwner, isStaff, roleLabel } from "@/lib/roles";
 import { getUserDetail } from "@/server/admin";
-import { requireStaff } from "@/server/session";
+import { requireModerator } from "@/server/session";
 import {
   addNote,
   banUser,
@@ -39,7 +39,7 @@ function describe(action: string, metadata: Record<string, unknown>) {
 }
 
 export default async function UserPage({ params }: PageProps<"/admin/users/[id]">) {
-  const me = await requireStaff();
+  const me = await requireModerator();
   const { id } = await params;
   const d = await getUserDetail(decodeURIComponent(id));
   if (!d) notFound();
@@ -53,7 +53,11 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   // and only the owner gives or takes away the admin role.
   const iAmAdmin = isAdmin(me.role);
   const iAmOwner = isOwner(me.role);
-  const roleChange = (to: "admin" | "moderator" | "user", label: string, description: string) => (
+  const roleChange = (
+    to: "admin" | "moderator" | "support" | "user",
+    label: string,
+    description: string,
+  ) => (
     <ConfirmAction
       key={to}
       label={label}
@@ -64,57 +68,38 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
       confirmText={to === "admin" ? (u.username ?? u.email) : undefined}
     />
   );
+  const ROLE_CHOICES = {
+    moderator: [
+      "Make moderator",
+      "Moderators handle reports and can suspend regular accounts, hide pages, disable links and remove uploads.",
+    ],
+    support: [
+      "Make support",
+      "Support staff see only contact-form messages and can close them. They can't moderate anything.",
+    ],
+    admin: [
+      "Make admin",
+      "Admins can see every account and take any action here, including roles and deleting accounts.",
+    ],
+  } as const;
+  const current = (u.role ?? "user") as "admin" | "moderator" | "support" | "user";
   const roleActions =
-    !iAmAdmin || self || owner
+    !iAmAdmin || self || owner || (current === "admin" && !iAmOwner)
       ? []
-      : u.role === "admin"
-        ? iAmOwner
-          ? [
-              roleChange(
-                "moderator",
-                "Make moderator",
-                "They keep moderation tools but lose admin powers and are signed out.",
-              ),
-              roleChange(
-                "user",
-                "Remove admin",
-                "They lose access to this area and are signed out.",
-              ),
-            ]
-          : []
-        : u.role === "moderator"
-          ? [
-              ...(iAmOwner
-                ? [
-                    roleChange(
-                      "admin",
-                      "Make admin",
-                      "Admins can see every account and take any action here, including roles and deleting accounts.",
-                    ),
-                  ]
-                : []),
-              roleChange(
-                "user",
-                "Remove moderator",
-                "They lose access to this area and are signed out.",
-              ),
-            ]
-          : [
-              roleChange(
-                "moderator",
-                "Make moderator",
-                "Moderators handle reports and can suspend regular accounts, hide pages, disable links and remove uploads.",
-              ),
-              ...(iAmOwner
-                ? [
-                    roleChange(
-                      "admin",
-                      "Make admin",
-                      "Admins can see every account and take any action here, including roles and deleting accounts.",
-                    ),
-                  ]
-                : []),
-            ];
+      : [
+          ...(["moderator", "support", ...(iAmOwner ? (["admin"] as const) : [])] as const)
+            .filter((r) => r !== current)
+            .map((r) => roleChange(r, ROLE_CHOICES[r][0], ROLE_CHOICES[r][1])),
+          ...(current !== "user"
+            ? [
+                roleChange(
+                  "user",
+                  `Remove ${roleLabel(current)?.toLowerCase()}`,
+                  "They lose access to this area and are signed out.",
+                ),
+              ]
+            : []),
+        ];
   const notes = d.history.filter((h) => h.action === "admin.note");
   const history = d.history.filter((h) => h.action !== "admin.note");
 

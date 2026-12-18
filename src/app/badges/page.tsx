@@ -22,6 +22,13 @@ export default function BadgesPage() {
           Badges sit next to your name on your page. Some come with a role on the team, some are
           given out by hand and the rest you earn on your own. You choose which ones to show.
         </p>
+        <p className="mt-3 text-sm text-ink-300">
+          Want the Verified check, or to join the team?{" "}
+          <Link href="/dashboard/apply" className="text-ink-100 underline underline-offset-2">
+            Apply from your dashboard
+          </Link>
+          .
+        </p>
         {inEarlyAccess() ? (
           <p className="mt-6 flex flex-wrap items-center gap-3 text-sm text-ink-300">
             {inClosedBeta()

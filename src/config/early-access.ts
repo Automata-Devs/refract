@@ -1,4 +1,5 @@
 import { legal } from "./legal";
+import { socials } from "./socials";
 
 /**
  * Refract is in early access. While it runs, the site wears a Beta tag and everyone who signs up
@@ -7,13 +8,13 @@ import { legal } from "./legal";
  *
  * `closed` makes it a closed beta: new accounts need an invite code, and everyone else can join
  * the waitlist. Existing accounts sign in as normal. `discordInvite` is the community server
- * people can join for news and early invites (a discord.gg or discord.com/invite link); the
- * button only shows once it's set.
+ * people can join for news and early invites: set it in config/socials.ts. The button only shows
+ * once it's set.
  */
 export const earlyAccess = {
   endedAt: null as string | null,
   closed: true,
-  discordInvite: null as string | null,
+  discordInvite: socials.discord,
 } as const;
 
 export const inEarlyAccess = (): boolean => earlyAccess.endedAt === null;

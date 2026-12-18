@@ -10,7 +10,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { MODERATION_ACTIONS, type ModerationAction } from "@/lib/validation/report";
 import { BadgeArt } from "@/components/profile/badges";
 import { BADGES, GRANTED_BADGE_IDS, type GrantedBadge } from "@/lib/validation/details";
-import { decideReport, restoreReportedPage, setProfileBadges } from "./actions";
+import { decideApplication, decideReport, restoreReportedPage, setProfileBadges } from "./actions";
 import { cn } from "@/lib/cn";
 
 function useSubmit(action: (input: unknown) => Promise<ActionResult>) {
@@ -256,5 +256,54 @@ export function ConfirmAction({
         </form>
       </dialog>
     </>
+  );
+}
+
+/** Approve or reject an application. Approving gives the badge or role; a rejection needs a reason. */
+export function ApplicationDecision({ id, grants }: { id: string; grants: string }) {
+  const { pending, error, submit } = useSubmit(decideApplication);
+  const [approve, setApprove] = useState(true);
+  const name = useId();
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit({ id, approve, decision: new FormData(e.currentTarget).get("decision") });
+      }}
+    >
+      <fieldset className="flex flex-wrap gap-2 text-sm">
+        <legend className="mb-1.5 font-medium text-ink-200">Decision</legend>
+        {[
+          [true, `Approve: ${grants}`],
+          [false, "Reject"],
+        ].map(([value, label]) => (
+          <label
+            key={String(value)}
+            className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-ink-200 has-checked:border-(--accent)/60 has-checked:bg-(--accent)/8"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={approve === value}
+              onChange={() => setApprove(value as boolean)}
+              className="accent-(--accent)"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <TextareaField
+        label={approve ? "Note to them (optional)" : "Why not? (they'll read this)"}
+        name="decision"
+        rows={3}
+        maxLength={2000}
+        required={!approve}
+      />
+      {error ? <Alert>{error}</Alert> : null}
+      <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
+        {pending ? "Saving…" : approve ? "Approve and email them" : "Reject and email them"}
+      </Button>
+    </form>
   );
 }

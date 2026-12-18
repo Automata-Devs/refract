@@ -1,6 +1,6 @@
 import "server-only";
 import type { BatchItem } from "drizzle-orm/batch";
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { alias } from "drizzle-orm/pg-core";
 import { auditLog, block, message, profile, report, session, user } from "@/db/schema";
@@ -68,7 +68,11 @@ export async function createReport(input: {
   return row.id;
 }
 
-export async function listReports(status: "open" | "handled") {
+/** `contactOnly`: just the messages sent through the contact form (what support staff see). */
+export async function listReports(
+  status: "open" | "handled",
+  opts: { contactOnly?: boolean } = {},
+) {
   return db()
     .select({
       id: report.id,
@@ -101,9 +105,12 @@ export async function listReports(status: "open" | "handled") {
     .leftJoin(message, eq(message.id, report.messageId))
     .leftJoin(sender, eq(sender.id, message.senderId))
     .where(
-      status === "open"
-        ? eq(report.status, "open")
-        : inArray(report.status, ["actioned", "dismissed"]),
+      and(
+        status === "open"
+          ? eq(report.status, "open")
+          : inArray(report.status, ["actioned", "dismissed"]),
+        opts.contactOnly ? and(isNull(report.profileId), isNull(report.messageId)) : undefined,
+      ),
     )
     .orderBy(status === "open" ? report.createdAt : desc(report.handledAt))
     .limit(100);
@@ -115,6 +122,7 @@ export type DecideResult = { ok: true } | { ok: false; error: string };
 export async function decide(
   adminId: string,
   input: { reportId: string; action: ModerationAction; decision: string },
+  opts: { supportOnly?: boolean } = {},
 ): Promise<DecideResult> {
   const [r] = await db()
     .select({
@@ -137,6 +145,8 @@ export async function decide(
     .limit(1);
   if (!r) return { ok: false, error: "Report not found" };
   if (r.status !== "open") return { ok: false, error: "This report was already handled" };
+  if (opts.supportOnly && (r.profileId || r.messageId || input.action !== "dismiss"))
+    return { ok: false, error: "Support can only close contact messages." };
   // A reported chat message is about its sender's account, whether or not they have a page.
   const ownerId = r.senderId ?? r.pageOwnerId;
   const ownerRole = r.senderId ? r.senderRole : r.pageOwnerRole;

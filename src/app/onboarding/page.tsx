@@ -1,3 +1,4 @@
+import { MiniFooter } from "@/components/site/mini-footer";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth-card";
@@ -22,6 +23,7 @@ export default async function OnboardingPage() {
           <ClaimForm />
         </AuthCard>
       </main>
+      <MiniFooter />
     </>
   );
 }

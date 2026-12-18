@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { isAdmin, isStaff } from "@/lib/roles";
+import { isAdmin, isModerator, isStaff } from "@/lib/roles";
 import { auth } from "./auth";
 
 /** Session for the current request, deduplicated across a single render. */
@@ -27,6 +27,13 @@ export async function requireUser() {
 export async function requireStaff() {
   const user = await requireUser();
   if (!isStaff(user.role)) notFound();
+  return user;
+}
+
+/** Moderation tools (accounts, pages, links, media): moderators and admins, not support. */
+export async function requireModerator() {
+  const user = await requireUser();
+  if (!isModerator(user.role)) notFound();
   return user;
 }
 

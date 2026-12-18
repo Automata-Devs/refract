@@ -10,6 +10,7 @@ import { EnterGate } from "@/components/profile/enter-gate";
 import { SensitiveGate } from "@/components/profile/sensitive-gate";
 import { MessageButton } from "@/components/profile/message-button";
 import { SharePage } from "@/components/profile/share-page";
+import { SocialLinks } from "@/components/site/social-links";
 import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { ProfileEffects } from "@/components/profile/profile-effects";
@@ -92,6 +93,10 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
             <Link href="/terms">Terms</Link>
             <CookieSettingsButton className="underline-offset-2 hover:text-(--p-text) hover:underline" />
           </nav>
+          <SocialLinks
+            size="sm"
+            itemClassName="border-(--p-border) bg-(--p-surface) text-(--p-faint) backdrop-blur-md hover:text-(--p-text)"
+          />
         </footer>
       </main>
     </div>
