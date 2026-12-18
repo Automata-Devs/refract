@@ -3,9 +3,11 @@ import { CookieSettingsButton } from "@/components/cookie-consent";
 import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { hasPassword } from "@/server/account";
+import { getChatSettings, listBlocked } from "@/server/chat";
 import { requireUser } from "@/server/session";
 import { PageHeader } from "../page-header";
 import { ChangePasswordForm, DeleteAccount, SignOutOthers } from "./forms";
+import { MessageSettings } from "./messages";
 import { TwoFactorSettings } from "./two-factor";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -40,7 +42,11 @@ function Section({
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const withPassword = await hasPassword(user.id);
+  const [withPassword, chatSettings, blocked] = await Promise.all([
+    hasPassword(user.id),
+    getChatSettings(user.id),
+    listBlocked(user.id),
+  ]);
   return (
     <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
@@ -77,6 +83,15 @@ export default async function SettingsPage() {
             protects your Refract account too.
           </p>
         )}
+      </Section>
+      <Section
+        title="Messages"
+        description="Who can start a chat with you, and who you've blocked."
+      >
+        <MessageSettings
+          initial={{ allow: chatSettings.allow, showButton: chatSettings.showButton }}
+          blocked={blocked}
+        />
       </Section>
       <Section title="Sessions" description="Lost a device or used a shared computer?">
         <SignOutOthers />

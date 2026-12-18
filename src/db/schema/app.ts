@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
+  primaryKey,
   boolean,
   index,
   integer,
@@ -176,6 +178,11 @@ export const report = pgTable(
     decision: text(),
     handledBy: text().references(() => user.id, { onDelete: "set null" }),
     handledAt: timestamp({ withTimezone: true }),
+    /** A reported chat message, and a copy of its text: staff only ever see reported messages. */
+    messageId: bigint({ mode: "number" }).references((): AnyPgColumn => message.id, {
+      onDelete: "set null",
+    }),
+    evidence: text().notNull().default(""),
     ...timestamps,
   },
   (t) => [index("report_status_idx").on(t.status, t.createdAt)],
@@ -225,5 +232,85 @@ export const waitlist = pgTable(
   (t) => [
     uniqueIndex("waitlist_email_idx").on(t.email),
     index("waitlist_created_idx").on(t.createdAt),
+  ],
+);
+
+/** Who may start a chat with this account, and whether their page shows a Message button. */
+export const chatSettings = pgTable("chat_settings", {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  allow: text().$type<"everyone" | "nobody">().notNull().default("everyone"),
+  showButton: boolean().notNull().default(true),
+  updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * A 1-on-1 chat. `userA` is always the smaller user id, so a pair has one row. It starts as a
+ * request (one message) and opens when the other person accepts. Read and clear markers are
+ * message ids: per person, messages up to `read*` are read and up to `cleared*` are hidden.
+ */
+export const conversation = pgTable(
+  "conversation",
+  {
+    id: id(),
+    userA: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    userB: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    requestedBy: text().references(() => user.id, { onDelete: "set null" }),
+    status: text().$type<"request" | "accepted" | "declined">().notNull().default("request"),
+    readA: bigint({ mode: "number" }).notNull().default(0),
+    readB: bigint({ mode: "number" }).notNull().default(0),
+    clearedA: bigint({ mode: "number" }).notNull().default(0),
+    clearedB: bigint({ mode: "number" }).notNull().default(0),
+    lastMessageAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("conversation_pair_idx").on(t.userA, t.userB),
+    index("conversation_a_idx").on(t.userA, t.lastMessageAt),
+    index("conversation_b_idx").on(t.userB, t.lastMessageAt),
+  ],
+);
+
+export const message = pgTable(
+  "message",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    conversationId: text()
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    senderId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    body: text().notNull(),
+    /** Unsent by the sender: the text is wiped, the row stays so the thread keeps its shape. */
+    deletedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("message_conversation_idx").on(t.conversationId, t.id),
+    index("message_sender_idx").on(t.senderId, t.createdAt),
+  ],
+);
+
+/** `blockerId` blocked `blockedId`: no chats either way, and requests from them stop. */
+export const userBlock = pgTable(
+  "user_block",
+  {
+    blockerId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    blockedId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index("user_block_blocked_idx").on(t.blockedId),
   ],
 );

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BetaTag } from "@/components/beta-tag";
 import { GlassIcon } from "@/components/icons/glass-icon";
-import { NAV_ICONS } from "@/components/icons/paths";
+import { NAV_ICONS, SYMBOL_ICONS } from "@/components/icons/paths";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { Scene } from "@/components/scene";
 import { buttonClass } from "@/components/ui/button";
@@ -13,7 +13,9 @@ import { readTheme } from "@/lib/validation/theme";
 import { shareImageHash } from "@/lib/share-image";
 import { getCurrentProfile } from "@/server/current-page";
 import { listOwnPages } from "@/server/profiles";
+import { unreadSummary } from "@/server/chat";
 import { requireUser } from "@/server/session";
+import { ChatLiveProvider } from "./messages/live";
 import { getShareImageHash } from "@/server/share-image";
 import { ModerationNotices } from "./moderation-notices";
 import { PageProvider } from "./page-context";
@@ -36,7 +38,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
     avatarKey: profile.avatarKey,
     theme: readTheme(profile.theme),
   };
-  const storedShareHash = await getShareImageHash(profile.id);
+  const [storedShareHash, unread] = await Promise.all([
+    getShareImageHash(profile.id),
+    unreadSummary(user.id),
+  ]);
+  const unreadTotal = unread.chats + unread.requests;
 
   const groups: NavGroup[] = [
     {
@@ -68,8 +74,20 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       ],
     },
     {
-      label: "Insights",
+      label: "Social",
       items: [
+        {
+          href: "/dashboard/messages",
+          label: "Messages",
+          icon: <GlassIcon icon={SYMBOL_ICONS.chat} />,
+          badge:
+            unreadTotal > 0 ? (
+              <span className="rounded-full bg-(--accent) px-1.5 text-[0.6875rem] font-semibold text-ink-950 tabular-nums">
+                {unreadTotal}
+                <span className="sr-only"> unread</span>
+              </span>
+            ) : undefined,
+        },
         {
           href: "/dashboard/analytics",
           label: "Analytics",
@@ -172,16 +190,18 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           className="mx-auto grid w-full max-w-[80rem] flex-1 grid-cols-[minmax(0,1fr)] content-start px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
         >
           <ModerationNotices userId={user.id} />
-          <PageProvider key={profile.id} id={profile.id}>
-            {/* Keeps the share card in step with whatever was last saved, on every screen. */}
-            <ShareImageSync
-              input={shareInput}
-              hash={shareImageHash(shareInput)}
-              storedHash={storedShareHash}
-              display={false}
-            />
-            {children}
-          </PageProvider>
+          <ChatLiveProvider>
+            <PageProvider key={profile.id} id={profile.id}>
+              {/* Keeps the share card in step with whatever was last saved, on every screen. */}
+              <ShareImageSync
+                input={shareInput}
+                hash={shareImageHash(shareInput)}
+                storedHash={storedShareHash}
+                display={false}
+              />
+              {children}
+            </PageProvider>
+          </ChatLiveProvider>
         </main>
       </AppShell>
     </>

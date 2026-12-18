@@ -99,6 +99,22 @@ export default function PrivacyPage() {
             <td>Contract</td>
             <td>Until you remove it or delete your account</td>
           </tr>
+          <tr id="messages">
+            <td>
+              Direct messages: who you chat with, what you send and receive, when, what&apos;s been
+              read, your message settings and who you&apos;ve blocked
+            </td>
+            <td>
+              Delivering messages between accounts. Messages aren&apos;t end-to-end encrypted: they
+              are encrypted in transit and at rest, and staff only read a message when someone
+              reports it to us, which copies it into the report
+            </td>
+            <td>Contract</td>
+            <td>
+              Until both people delete the chat, or until the account that sent or received it is
+              deleted. A reported message is kept with the report
+            </td>
+          </tr>
           <tr>
             <td>
               Page analytics: a visit or click, the day, the referring website (domain only),

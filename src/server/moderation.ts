@@ -2,7 +2,8 @@ import "server-only";
 import type { BatchItem } from "drizzle-orm/batch";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, block, profile, report, session, user } from "@/db/schema";
+import { alias } from "drizzle-orm/pg-core";
+import { auditLog, block, message, profile, report, session, user } from "@/db/schema";
 import { visitorHash } from "@/lib/analytics";
 import type { ModerationAction, ReportReason } from "@/lib/validation/report";
 import { dailySalt } from "./analytics";
@@ -15,6 +16,9 @@ import { kv } from "./kv";
  */
 
 const REPORTS_PER_DAY = 5;
+
+/** The account behind a reported message, which may have no page at all. */
+const sender = alias(user, "sender");
 
 /** Per-IP daily cap on reports, counted in KV under a salted hash (no raw IP is stored). */
 export async function reportAllowed(ip: string) {
@@ -84,11 +88,18 @@ export async function listReports(status: "open" | "handled") {
       blockTitle: block.title,
       blockUrl: block.url,
       blockSafety: block.safety,
+      messageId: report.messageId,
+      evidence: report.evidence,
+      senderId: message.senderId,
+      senderUsername: sender.username,
+      senderBanned: sender.banned,
     })
     .from(report)
     .leftJoin(profile, eq(profile.id, report.profileId))
     .leftJoin(user, eq(user.id, profile.userId))
     .leftJoin(block, eq(block.id, report.blockId))
+    .leftJoin(message, eq(message.id, report.messageId))
+    .leftJoin(sender, eq(sender.id, message.senderId))
     .where(
       status === "open"
         ? eq(report.status, "open")
@@ -111,23 +122,34 @@ export async function decide(
       status: report.status,
       profileId: report.profileId,
       blockId: report.blockId,
-      ownerId: profile.userId,
-      ownerRole: user.role,
+      messageId: report.messageId,
+      pageOwnerId: profile.userId,
+      pageOwnerRole: user.role,
+      senderId: message.senderId,
+      senderRole: sender.role,
     })
     .from(report)
     .leftJoin(profile, eq(profile.id, report.profileId))
     .leftJoin(user, eq(user.id, profile.userId))
+    .leftJoin(message, eq(message.id, report.messageId))
+    .leftJoin(sender, eq(sender.id, message.senderId))
     .where(eq(report.id, input.reportId))
     .limit(1);
   if (!r) return { ok: false, error: "Report not found" };
   if (r.status !== "open") return { ok: false, error: "This report was already handled" };
-  if (input.action !== "dismiss" && !r.profileId) {
+  // A reported chat message is about its sender's account, whether or not they have a page.
+  const ownerId = r.senderId ?? r.pageOwnerId;
+  const ownerRole = r.senderId ? r.senderRole : r.pageOwnerRole;
+  if (input.action !== "dismiss" && !r.profileId && !r.senderId) {
     return { ok: false, error: "This message isn't about a page, so it can only be dismissed" };
   }
-  if (input.action !== "dismiss" && r.ownerId === adminId) {
+  if ((input.action === "suspend_page" || input.action === "disable_link") && !r.profileId) {
+    return { ok: false, error: "This report isn't about a page" };
+  }
+  if (input.action !== "dismiss" && ownerId === adminId) {
     return { ok: false, error: "This is your own page. Another member of staff has to decide." };
   }
-  if (input.action !== "dismiss" && r.ownerRole === "owner") {
+  if (input.action !== "dismiss" && ownerRole === "owner") {
     return { ok: false, error: "This is the owner's page. It can only be dismissed here." };
   }
   if (input.action === "disable_link" && !r.blockId) {
@@ -152,7 +174,7 @@ export async function decide(
         action: `moderation.${input.action}`,
         targetType: "report",
         targetId: r.id,
-        metadata: { profileId: r.profileId, blockId: r.blockId },
+        metadata: { profileId: r.profileId, blockId: r.blockId, messageId: r.messageId },
       }),
   ];
   if (input.action === "disable_link") {
@@ -163,16 +185,16 @@ export async function decide(
         .where(eq(block.id, r.blockId!)),
     );
   }
-  if (input.action === "suspend_page" || input.action === "ban_account") {
-    ops.push(db().update(profile).set({ suspendedAt: now }).where(eq(profile.id, r.profileId!)));
+  if ((input.action === "suspend_page" || input.action === "ban_account") && r.profileId) {
+    ops.push(db().update(profile).set({ suspendedAt: now }).where(eq(profile.id, r.profileId)));
   }
-  if (input.action === "ban_account" && r.ownerId) {
+  if (input.action === "ban_account" && ownerId) {
     ops.push(
       db()
         .update(user)
         .set({ banned: true, banReason: input.decision })
-        .where(eq(user.id, r.ownerId)),
-      db().delete(session).where(eq(session.userId, r.ownerId)),
+        .where(eq(user.id, ownerId)),
+      db().delete(session).where(eq(session.userId, ownerId)),
     );
   }
   await db().batch(ops as [BatchItem<"pg">, ...BatchItem<"pg">[]]);

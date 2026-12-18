@@ -10,7 +10,7 @@ import {
   type GrantedBadge,
   type ProfileExtras,
 } from "@/lib/validation/details";
-import { block, profile, user } from "@/db/schema";
+import { block, chatSettings, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import type { LinkIcon } from "@/lib/link-icons";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
@@ -197,9 +197,18 @@ export async function getPublicProfile(slug: string) {
   // One round trip: the hot path for every page view.
   const [[row], blocks] = await db().batch([
     db()
-      .select({ profile, banned: user.banned, role: user.role, joinedAt: user.createdAt })
+      .select({
+        profile,
+        banned: user.banned,
+        role: user.role,
+        joinedAt: user.createdAt,
+        username: user.username,
+        chatAllow: chatSettings.allow,
+        chatButton: chatSettings.showButton,
+      })
       .from(profile)
       .innerJoin(user, eq(user.id, profile.userId))
+      .leftJoin(chatSettings, eq(chatSettings.userId, user.id))
       .where(and(bySlug, eq(profile.published, true), isNull(profile.suspendedAt)))
       .limit(1),
     db()
@@ -241,6 +250,11 @@ export async function getPublicProfile(slug: string) {
     team: roleBadges(row.role).filter((b) => !extras.hiddenBadges.includes(b)),
     viewCount: p.viewCount,
     joinedAt: row.joinedAt.toISOString(),
+    /** The owner's username for the Message button, unless they've turned it or messages off. */
+    messageTo:
+      row.username && (row.chatAllow ?? "everyone") !== "nobody" && (row.chatButton ?? true)
+        ? row.username
+        : null,
     // Links: drop ones whose click limit is used up, and never send lock secrets to the page.
     blocks: blocks
       .filter((b) => b.type !== "link" || !limitReached(readLinkAccess(b.data)))

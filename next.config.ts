@@ -9,13 +9,23 @@ const dev = process.env.NODE_ENV === "development";
  */
 import { EMBED_FRAME_HOSTS } from "./src/lib/embed-hosts";
 
+function wsOrigin() {
+  try {
+    const app = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "");
+    return ` ${app.protocol === "https:" ? "wss:" : "ws:"}//${app.host}`;
+  } catch {
+    return "";
+  }
+}
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // The live chat socket is same-origin; older Safari doesn't count wss: as 'self', so name it.
+  `connect-src 'self'${wsOrigin()}`,
   `frame-src ${EMBED_FRAME_HOSTS.join(" ")}`,
   "frame-ancestors 'none'",
   "object-src 'none'",

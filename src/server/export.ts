@@ -7,12 +7,16 @@ import {
   account,
   auditLog,
   block,
+  chatSettings,
+  conversation,
   event,
+  message,
   profile,
   report,
   savedTheme,
   session,
   user,
+  userBlock,
 } from "@/db/schema";
 
 /**
@@ -106,6 +110,8 @@ export async function exportUserData(userId: string) {
       .orderBy(asc(savedTheme.createdAt)),
   ]);
 
+  const chats = await exportChats(userId);
+
   return {
     exportedAt: new Date().toISOString(),
     user: u ?? null,
@@ -128,5 +134,60 @@ export async function exportUserData(userId: string) {
     analyticsDaily: analytics,
     moderationDecisions: decisions,
     securityLog: activity,
+    ...chats,
+  };
+}
+
+/**
+ * Direct messages: settings, who they've blocked, and every chat with its messages, both sides.
+ * The other person is named by username only. Unsent messages keep their time but not their text.
+ */
+async function exportChats(userId: string) {
+  const mine = sql`(${conversation.userA} = ${userId} or ${conversation.userB} = ${userId})`;
+  const [settings, blocked, chats, messages] = await Promise.all([
+    db()
+      .select({ allow: chatSettings.allow, showButton: chatSettings.showButton })
+      .from(chatSettings)
+      .where(eq(chatSettings.userId, userId)),
+    db()
+      .select({ username: user.username, blockedAt: userBlock.createdAt })
+      .from(userBlock)
+      .innerJoin(user, eq(user.id, userBlock.blockedId))
+      .where(eq(userBlock.blockerId, userId)),
+    db()
+      .select({
+        id: conversation.id,
+        with: sql<
+          string | null
+        >`(select username from "user" u where u.id = case when ${conversation.userA} = ${userId} then ${conversation.userB} else ${conversation.userA} end)`,
+        status: conversation.status,
+        startedByYou: sql<boolean>`${conversation.requestedBy} = ${userId}`,
+        createdAt: conversation.createdAt,
+      })
+      .from(conversation)
+      .where(mine)
+      .orderBy(asc(conversation.createdAt)),
+    db()
+      .select({
+        conversationId: message.conversationId,
+        fromYou: sql<boolean>`${message.senderId} = ${userId}`,
+        body: sql<string | null>`case when ${message.deletedAt} is null then ${message.body} end`,
+        unsentAt: message.deletedAt,
+        sentAt: message.createdAt,
+      })
+      .from(message)
+      .innerJoin(conversation, eq(conversation.id, message.conversationId))
+      .where(mine)
+      .orderBy(asc(message.id)),
+  ]);
+  return {
+    messageSettings: settings[0] ?? { allow: "everyone", showButton: true },
+    blockedAccounts: blocked,
+    chats: chats.map((c) => ({
+      ...c,
+      messages: messages
+        .filter((m) => m.conversationId === c.id)
+        .map((m) => ({ fromYou: m.fromYou, body: m.body, unsentAt: m.unsentAt, sentAt: m.sentAt })),
+    })),
   };
 }

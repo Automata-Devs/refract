@@ -207,6 +207,17 @@ const groups: Group[] = [
     ],
   },
   {
+    screen: "Messages",
+    href: "/dashboard/messages",
+    items: [
+      {
+        title: "Messages",
+        keywords: ["dm", "direct message", "chat", "inbox", "conversations", "talk"],
+      },
+      { title: "Message requests", find: "Requests", keywords: ["new people", "pending", "dm"] },
+    ],
+  },
+  {
     screen: "Settings",
     href: "/dashboard/settings",
     items: [
@@ -233,6 +244,17 @@ const groups: Group[] = [
         find: "Your data",
         keywords: ["export", "gdpr", "backup", "json"],
       },
+      {
+        title: "Who can message you",
+        find: "Who can message you",
+        keywords: ["dm", "messages", "privacy", "nobody", "chat", "requests"],
+      },
+      {
+        title: "Message button",
+        find: "Message button on my page",
+        keywords: ["dm", "chat", "profile button", "contact"],
+      },
+      { title: "Blocked accounts", find: "Blocked", keywords: ["block", "unblock", "dm"] },
       { title: "Delete account", find: "Delete account", keywords: ["remove", "close", "erase"] },
     ],
   },

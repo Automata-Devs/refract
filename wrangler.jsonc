@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "refract",
-  "main": ".open-next/worker.js",
+  // The Next.js app (.open-next/worker.js) wrapped with the live chat socket and its Durable Object.
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
@@ -15,5 +16,9 @@
   ],
   // Non-secret production config. Local values go in `.dev.vars`; secrets via `wrangler secret put`.
   // MEDIA holds avatars; CACHE holds short-lived values such as the daily analytics salt.
+  // One ChatHub per signed-in user holds their open chat tabs (see worker/chat-hub.ts). SQLite-backed
+  // classes run on the Workers Free plan; the hub stores nothing itself.
+  "durable_objects": { "bindings": [{ "name": "CHAT_HUB", "class_name": "ChatHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatHub"] }],
   "vars": { "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev" },
 }

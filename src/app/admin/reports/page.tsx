@@ -19,6 +19,9 @@ const date = new Intl.DateTimeFormat("en-GB", {
 type Report = Awaited<ReturnType<typeof listReports>>[number];
 
 function allowedActions(r: Report): ModerationAction[] {
+  if (r.senderId) {
+    return r.profileId ? ["dismiss", "suspend_page", "ban_account"] : ["dismiss", "ban_account"];
+  }
   if (!r.profileId) return ["dismiss"];
   return r.blockId
     ? ["dismiss", "disable_link", "suspend_page", "ban_account"]
@@ -32,6 +35,13 @@ function ReportCard({ r }: { r: Report }) {
         <Badge>{REPORT_REASONS[r.reason]}</Badge>
         <span className="font-mono text-xs text-ink-400">{r.id.slice(0, 8).toUpperCase()}</span>
         <span className="text-ink-400">{date.format(r.createdAt)} UTC</span>
+        {r.messageId || r.evidence ? <Badge>Message</Badge> : null}
+        {r.senderId ? (
+          <Link href={`/admin/users/${r.senderId}`} className="font-mono text-ink-200 underline">
+            @{r.senderUsername ?? "unknown"}
+          </Link>
+        ) : null}
+        {r.senderBanned ? <Badge className="text-danger">Sender suspended</Badge> : null}
         {r.slug ? (
           <>
             <Link href={`/${r.slug}`} target="_blank" className="font-mono text-ink-200 underline">
@@ -43,7 +53,7 @@ function ReportCard({ r }: { r: Report }) {
               </Link>
             ) : null}
           </>
-        ) : (
+        ) : r.evidence ? null : (
           <span className="text-ink-400">General message</span>
         )}
         {r.suspended ? <Badge className="text-danger">Page hidden</Badge> : null}
@@ -58,7 +68,17 @@ function ReportCard({ r }: { r: Report }) {
           ) : null}
         </p>
       ) : null}
-      <p className="text-sm whitespace-pre-line text-ink-100">{r.details}</p>
+      {r.evidence ? (
+        <figure className="grid gap-1">
+          <figcaption className="text-xs text-ink-400">
+            Reported message (copied when reported)
+          </figcaption>
+          <blockquote className="rounded-xl border border-white/10 bg-white/4 px-3 py-2 text-sm break-words whitespace-pre-line text-ink-100">
+            {r.evidence}
+          </blockquote>
+        </figure>
+      ) : null}
+      {r.details ? <p className="text-sm whitespace-pre-line text-ink-100">{r.details}</p> : null}
       {r.reporterEmail ? (
         <p className="text-sm text-ink-400">
           Reply to: <a href={`mailto:${r.reporterEmail}`}>{r.reporterEmail}</a>
