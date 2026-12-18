@@ -3,6 +3,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { hasPassword } from "@/server/account";
 import { requireUser } from "@/server/session";
+import { PageHeader } from "../page-header";
 import { ChangePasswordForm, DeleteAccount, SignOutOthers } from "./forms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -17,7 +18,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <Glass as="section" className="grid gap-4 p-5 sm:p-6 md:grid-cols-[14rem_1fr]">
+    <Glass as="section" className="grid gap-4 p-4 sm:p-5 md:grid-cols-[14rem_1fr]">
       <div>
         <h2 className="font-medium">{title}</h2>
         {description ? <p className="mt-1 text-sm text-ink-400">{description}</p> : null}
@@ -31,8 +32,12 @@ export default async function SettingsPage() {
   const user = await requireUser();
   const withPassword = await hasPassword(user.id);
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
-      <h1 className="font-display text-4xl tracking-tight">Settings</h1>
+    <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader
+        eyebrow="Account"
+        title="Settings"
+        description="Your sign-in, sessions and data. These apply to every page on this account."
+      />
       <Section title="Account">
         <dl className="grid gap-3 text-sm">
           <div>

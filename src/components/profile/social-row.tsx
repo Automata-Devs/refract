@@ -18,7 +18,7 @@ export function SocialRow({
   return (
     <ul
       className={cn(
-        "mt-5 flex flex-wrap gap-1.5",
+        "mt-4 flex flex-wrap gap-1",
         align === "left" ? "-ml-2.5 justify-start" : "justify-center",
       )}
       aria-label="Social profiles"
@@ -35,7 +35,7 @@ export function SocialRow({
           <Globe className="size-5" aria-hidden />
         );
         const cls =
-          "grid size-10 place-items-center rounded-full text-(--p-muted) transition-[color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-(--p-item) hover:text-(--accent)";
+          "grid size-10 place-items-center rounded-full text-(--p-muted) transition-[color,background-color,transform,filter] duration-200 hover:-translate-y-0.5 hover:bg-(--p-item) hover:text-(--accent) hover:drop-shadow-[0_0_10px_var(--accent)]";
         return (
           <li key={s.id}>
             {preview ? (

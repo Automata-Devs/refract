@@ -44,8 +44,9 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await expectAccessible(page, "check your inbox");
   await page.goto(await latestEmailLink(email, /verify/i));
-  await expect(page.getByRole("heading", { name: "Your page" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
 
+  await page.goto("/dashboard/links");
   const links = page.getByRole("region", { name: "Links" });
   await links.getByLabel("Title").first().fill("Portfolio");
   await links.getByLabel("URL").first().fill("example.com");
@@ -56,36 +57,39 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
 
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/dashboard");
-    await expectAccessible(page, `dashboard content @${width}`);
-    await page.getByRole("tab", { name: "Appearance" }).click();
-    await expectAccessible(page, `dashboard appearance @${width}`);
+    for (const screen of [
+      "",
+      "/profile",
+      "/links",
+      "/share",
+      "/analytics",
+      "/settings",
+      "/pages",
+      "/appearance",
+    ]) {
+      await page.goto(`/dashboard${screen}`);
+      await expectAccessible(page, `dashboard${screen} @${width}`);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        `dashboard${screen} @${width} overflows`,
+      ).toBeLessThanOrEqual(0);
+    }
     await page.getByRole("radio", { name: /My themes/ }).click();
     await expectAccessible(page, `my themes @${width}`);
-    await page.goto("/dashboard/analytics");
-    await expectAccessible(page, `analytics @${width}`);
-    await page.goto("/dashboard/settings");
-    await expectAccessible(page, `settings @${width}`);
-    await page.goto("/dashboard/pages");
-    await expectAccessible(page, `pages @${width}`);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-      `pages @${width} overflows`,
-    ).toBeLessThanOrEqual(0);
+    if (width < 1024) {
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+      await expectAccessible(page, `menu @${width}`);
+    }
     await page.getByRole("button", { name: /Editing page/ }).click();
     await expectAccessible(page, `page switcher @${width}`);
     await page.goto(`/${username}`);
     await expectAccessible(page, `public page @${width}`);
   }
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Share" }).click();
-  await expectAccessible(page, "share dialog");
-  await page.getByRole("button", { name: "Close" }).click();
-
   // Link access controls, the unlock page, and the sensitive-content screen.
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/dashboard");
+    await page.goto("/dashboard/links");
     await page.getByRole("button", { name: "Edit Portfolio" }).click();
     const form = page.getByRole("region", { name: "Links" });
     await form.getByRole("radio", { name: "Password" }).click();
@@ -105,6 +109,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Password");
+  await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
   await details.getByRole("button", { name: "Save" }).click();

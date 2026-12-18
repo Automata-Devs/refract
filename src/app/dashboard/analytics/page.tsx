@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { getStats, type Stats } from "@/server/analytics";
 import { getCurrentProfile } from "@/server/current-page";
 import { requireUser } from "@/server/session";
+import { PageHeader } from "../page-header";
 import { TrafficChart } from "./traffic-chart";
 
 export const metadata: Metadata = { title: "Analytics" };
@@ -42,10 +43,12 @@ const fmt = (n: number) => n.toLocaleString("en");
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <Glass role="group" aria-label={label} className="p-5">
-      <p className="text-sm text-ink-400">{label}</p>
-      <p className="mt-1 font-display text-4xl tracking-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-ink-400">{hint}</p> : null}
+    <Glass role="group" aria-label={label} className="grid content-between gap-4 p-4">
+      <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">{label}</p>
+      <div>
+        <p className="font-display text-4xl leading-none tracking-tight tabular-nums">{value}</p>
+        {hint ? <p className="mt-1.5 text-xs text-ink-400">{hint}</p> : null}
+      </div>
     </Glass>
   );
 }
@@ -64,7 +67,7 @@ function Breakdown({
 }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return (
-    <Glass as="section" aria-label={title} className="p-5 sm:p-6">
+    <Glass as="section" aria-label={title} className="p-4 sm:p-5">
       <h2 className="font-medium">{title}</h2>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-ink-400">{empty}</p>
@@ -124,55 +127,54 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
   const hasData = stats.views + stats.clicks > 0;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl tracking-tight">Analytics</h1>
-          <p className="mt-1 text-sm text-ink-400">
-            Visits and link clicks on refract.to/{profile.slug}.
-          </p>
-        </div>
-        <nav
-          aria-label="Time range"
-          className="flex gap-1 rounded-(--radius-control) border border-white/10 bg-ink-900/60 p-1"
-        >
-          {RANGES.map((r) => {
-            const locked = r > maxDays;
-            return locked ? (
-              <span
-                key={r}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-ink-400"
-                title="Longer history comes with Pro"
-              >
-                <Lock className="size-3" aria-hidden />
-                <RangeLabel r={r} />
-                <span className="sr-only"> (Pro)</span>
-              </span>
-            ) : (
-              <Link
-                key={r}
-                href={`/dashboard/analytics?range=${r}`}
-                aria-current={r === range ? "page" : undefined}
-                className={cn(
-                  "rounded-[calc(var(--radius-control)-4px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
-                  r === range && "bg-white/10 text-ink-100",
-                )}
-              >
-                <RangeLabel r={r} />
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <PageHeader
+        eyebrow="Insights"
+        title="Analytics"
+        description="Visits and link clicks on this page. Private by design: no cookies, no IP addresses."
+        actions={
+          <nav
+            aria-label="Time range"
+            className="flex gap-1 rounded-(--radius-control) border border-white/10 bg-ink-900/60 p-1"
+          >
+            {RANGES.map((r) => {
+              const locked = r > maxDays;
+              return locked ? (
+                <span
+                  key={r}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-ink-400"
+                  title="Longer history comes with Pro"
+                >
+                  <Lock className="size-3" aria-hidden />
+                  <RangeLabel r={r} />
+                  <span className="sr-only"> (Pro)</span>
+                </span>
+              ) : (
+                <Link
+                  key={r}
+                  href={`/dashboard/analytics?range=${r}`}
+                  aria-current={r === range ? "page" : undefined}
+                  className={cn(
+                    "rounded-[calc(var(--radius-control)-4px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
+                    r === range && "bg-white/10 text-ink-100",
+                  )}
+                >
+                  <RangeLabel r={r} />
+                </Link>
+              );
+            })}
+          </nav>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Tile label="Views" value={fmt(stats.views)} />
         <Tile label="Unique visitors" value={fmt(stats.visitors)} hint="Counted per day" />
         <Tile label="Link clicks" value={fmt(stats.clicks)} />
         <Tile label="Click rate" value={rate} hint="Clicks per view" />
       </div>
 
-      <Glass as="section" aria-label="Traffic" className="p-5 sm:p-6">
+      <Glass as="section" aria-label="Traffic" className="p-4 sm:p-5">
         {hasData ? (
           <TrafficChart series={stats.series} />
         ) : (
@@ -187,7 +189,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
         )}
       </Glass>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Breakdown
           title="Top links"
           unit="Clicks"

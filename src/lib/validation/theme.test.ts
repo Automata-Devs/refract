@@ -35,4 +35,21 @@ describe("theme", () => {
       expect(t.style.radius).toBeGreaterThanOrEqual(0);
     }
   });
+
+  it("adds the enter screen to older themes, switched off, and keeps it across templates", () => {
+    const old = readTheme({ preset: "graphite", style: { layout: "bento" } });
+    expect(old.enter).toEqual({ enabled: false, text: "", music: true });
+    expect(old.style.layout).toBe("bento");
+    expect(readTheme({ enter: { enabled: "yes", text: "x".repeat(80) } }).enter).toEqual({
+      enabled: false,
+      text: "",
+      music: true,
+    });
+    const enter = { enabled: true, text: "Come in", music: false };
+    const t = applyPreset("neon", PRESETS.find((p) => p.id === "neon")!.theme, {
+      motion: true,
+      enter,
+    });
+    expect(t.enter).toEqual(enter);
+  });
 });

@@ -36,7 +36,7 @@ export function SocialsEditor({
   const [pending, start] = useTransition();
 
   return (
-    <Glass as="section" aria-labelledby="socials-heading" className="p-5 sm:p-6">
+    <Glass as="section" aria-labelledby="socials-heading" className="p-4 sm:p-5">
       <h2 id="socials-heading" className="font-medium">
         Social icons
       </h2>

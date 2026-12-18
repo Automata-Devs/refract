@@ -15,6 +15,17 @@ async function addLink(page: Page, title: string, url: string) {
   await expect(page.getByRole("list", { name: "Your links" }).getByText(title)).toBeVisible();
 }
 
+/** Opens a dashboard screen from the sidebar and waits for its heading. */
+async function go(page: Page, screen: "Overview" | "Profile" | "Links" | "Appearance" | "Share") {
+  await page
+    .getByRole("navigation", { name: "Dashboard" })
+    .getByRole("link", { name: screen, exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    screen === "Overview" ? "Hi," : screen,
+  );
+}
+
 test("register → verify → build page → publish → visit → click → delete", async ({
   page,
   request,
@@ -43,8 +54,10 @@ test("register → verify → build page → publish → visit → click → del
 
   await page.goto(await latestEmailLink(email, /verify/i));
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Your page" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
+  await expect(page.getByRole("region", { name: "Setup" })).toContainText("0/6");
 
+  await go(page, "Profile");
   await page.getByLabel("Display name").fill("E2E Tester");
   await page.getByLabel("Bio").fill("Testing <b>everything</b>");
   await page.getByRole("region", { name: "Profile" }).getByRole("button", { name: "Save" }).click();
@@ -56,6 +69,7 @@ test("register → verify → build page → publish → visit → click → del
   await extras.getByRole("button", { name: "Save" }).click();
   await expect(extras.getByRole("status")).toHaveText("Saved");
 
+  await go(page, "Links");
   // Add two links back to back without waiting: the second must not be lost to the first's refresh.
   const form = page.getByRole("region", { name: "Links" });
   await form.getByLabel("Title").first().fill("First link");
@@ -117,6 +131,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(firstRow).toContainText(`/s/${code}`);
 
   // Avatar: the browser re-encodes, the server validates and stores it.
+  await go(page, "Profile");
   await page.getByLabel("Avatar image").setInputFiles("e2e/fixtures/avatar.png");
   const avatar = page.getByRole("img", { name: "Your avatar" });
   await expect(avatar).toBeVisible();
@@ -127,7 +142,7 @@ test("register → verify → build page → publish → visit → click → del
   expect(media.headers()["content-security-policy"]).toContain("sandbox");
 
   // Appearance: preview updates before saving; the public page only after.
-  await page.getByRole("tab", { name: "Appearance" }).click();
+  await go(page, "Appearance");
   await page.getByRole("button", { name: /Paper/ }).click();
   await expect(page.getByText("Unsaved changes")).toBeVisible();
   await page.getByRole("button", { name: "Save appearance" }).click();
@@ -145,10 +160,16 @@ test("register → verify → build page → publish → visit → click → del
   await themes.getByRole("radio", { name: /My themes/ }).click();
   await themes.getByRole("button", { name: "Apply Paper days" }).click();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
+
+  // The Share screen shows the share card and a QR code.
+  await go(page, "Share");
   await expect(page.getByRole("img", { name: "Preview of your share card" })).toBeVisible();
-  await page.getByRole("tab", { name: "Content" }).click();
+  await expect(
+    page.getByRole("img", { name: new RegExp(`QR code linking to .*/${username}$`) }),
+  ).toBeVisible();
 
   // Draft pages are not public.
+  await go(page, "Overview");
   expect((await request.get(`/${username}`)).status()).toBe(404);
   await page.getByRole("button", { name: `Publish refract.to/${username}` }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
@@ -166,7 +187,9 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("button", { name: "Create page" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("button", { name: /Editing page/ })).toContainText(`@${second}`);
+  await go(page, "Profile");
   await expect(page.getByLabel("Display name")).toHaveValue("Side B");
+  await go(page, "Links");
   await expect(page.getByText("First link", { exact: true })).toHaveCount(0);
   await addLink(page, "B link", "example.org");
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("B link");
@@ -179,8 +202,10 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("button", { name: /Editing page/ }).click();
   await page.getByRole("button", { name: new RegExp(`@${username}$`) }).click();
   await expect(page.getByRole("button", { name: /Editing page/ })).toContainText(`@${username}`);
-  await expect(page.getByLabel("Display name")).toHaveValue("E2E Tester");
+  await expect(page).toHaveURL(/\/dashboard\/links$/); // switching keeps you on the same screen
   await expect(page.getByRole("list", { name: "Your links" })).not.toContainText("B link");
+  await go(page, "Profile");
+  await expect(page.getByLabel("Display name")).toHaveValue("E2E Tester");
   await page.goto("/dashboard/pages");
   await page.getByRole("button", { name: `Delete @${second}` }).click();
   await page.getByLabel(`Type ${second} to confirm`).fill(second);
@@ -203,6 +228,7 @@ test("register → verify → build page → publish → visit → click → del
     .toBe("image/jpeg");
 
   // Social icon and a click-to-load embed.
+  await page.goto("/dashboard/links");
   await page.getByLabel("Profile link").fill("github.com/refract-e2e");
   await page.getByRole("button", { name: "Add icon" }).click();
   await expect(page.getByRole("list", { name: "Your social icons" })).toContainText("GitHub");
@@ -231,13 +257,6 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByLabel("Answer 1", { exact: true }).fill("Yes, *very* much.");
   await page.getByRole("button", { name: "Add block" }).click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("1 question");
-
-  // Share dialog renders a QR code.
-  await page.getByRole("button", { name: "Share" }).click();
-  await expect(
-    page.getByRole("img", { name: new RegExp(`QR code linking to .*/${username}$`) }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
 
   // An anonymous visitor views the page and clicks a link; the owner sees it in analytics.
   const visitor = await browser.newContext({
@@ -290,7 +309,7 @@ test("register → verify → build page → publish → visit → click → del
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/links");
 
   // A visitor opens the locked link through its short link; the address stays hidden until then.
   const opener = await browser.newContext();
@@ -359,8 +378,30 @@ test("register → verify → build page → publish → visit → click → del
   await expect(reporter.getByRole("status")).toContainText("Your reference is");
   await reporter.close();
 
+  // Bento layout and an enter screen: visitors tap in before they can reach the page.
+  await page.goto("/dashboard/appearance");
+  await page.getByRole("tab", { name: "Layout" }).click();
+  await page.getByRole("radio", { name: /Bento/ }).click();
+  await page.getByRole("tab", { name: "Media & entry" }).click();
+  // The sticky save bar can sit over the switch, so click it directly rather than by position.
+  const enter = page.getByRole("switch", { name: "Show an enter screen" });
+  await enter.dispatchEvent("click");
+  await expect(enter).toBeChecked();
+  await page.getByLabel("Text", { exact: true }).fill("Come on in");
+  await page.getByRole("button", { name: "Save appearance" }).click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  const guest = await browser.newPage();
+  await guest.goto(`/${username}`);
+  await expect(guest.locator("[data-layout=bento]")).toBeVisible();
+  await expect(guest.locator("[inert] main")).toHaveCount(1); // the page can't be reached yet
+  await guest.getByRole("button", { name: "Come on in" }).click();
+  await expect(guest.getByRole("button", { name: "Come on in" })).toBeHidden();
+  await expect(guest.locator("[inert] main")).toHaveCount(0);
+  await expect(guest.getByRole("link", { name: /Second link/ })).toBeVisible();
+  await guest.close();
+
   // A page marked sensitive asks visitors to confirm their age first.
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
   await details.getByRole("button", { name: "Save" }).click();

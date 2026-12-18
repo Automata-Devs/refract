@@ -3,6 +3,9 @@
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+/** Fired by the enter screen, inside the visitor's tap, so browsers allow audio to start. */
+export const ENTER_EVENT = "refract:enter";
+
 const time = (s: number) =>
   Number.isFinite(s)
     ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
@@ -13,10 +16,13 @@ export function MusicPlayer({
   src,
   title,
   preview = false,
+  playOnEnter = false,
 }: {
   src: string;
   title: string;
   preview?: boolean;
+  /** Start playing when the visitor taps the page's enter screen. */
+  playOnEnter?: boolean;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -40,10 +46,17 @@ export function MusicPlayer({
     };
   }, []);
 
+  useEffect(() => {
+    if (!playOnEnter || preview) return;
+    const play = () => void audio.current?.play().catch(() => undefined);
+    window.addEventListener(ENTER_EVENT, play);
+    return () => window.removeEventListener(ENTER_EVENT, play);
+  }, [playOnEnter, preview]);
+
   const label = title || "Background music";
   const pct = pos.total ? (pos.now / pos.total) * 100 : 0;
   return (
-    <div className="mt-5 flex w-full max-w-xs items-center gap-3 rounded-full border border-(--p-border) bg-(--p-item) py-1.5 pr-4 pl-1.5 text-left backdrop-blur-md">
+    <div className="mt-4 flex w-full max-w-xs items-center gap-3 rounded-full border border-(--p-border) bg-(--p-item) py-1.5 pr-4 pl-1.5 text-left backdrop-blur-md">
       <button
         type="button"
         disabled={preview}

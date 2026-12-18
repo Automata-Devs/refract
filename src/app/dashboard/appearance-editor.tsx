@@ -34,6 +34,138 @@ const SCENE_LABELS: Record<(typeof SCENES)[number], string> = {
   none: "Plain",
 };
 
+const TABS = [
+  { id: "themes", label: "Themes" },
+  { id: "style", label: "Style" },
+  { id: "layout", label: "Layout" },
+  { id: "effects", label: "Effects" },
+  { id: "extras", label: "Media & entry" },
+] as const;
+
+const LAYOUT_INFO: Record<(typeof LAYOUTS)[number], { name: string; hint: string }> = {
+  card: { name: "Card", hint: "Everything in one pane" },
+  inline: { name: "Inline", hint: "Compact, photo beside name" },
+  bento: { name: "Bento", hint: "Profile and link tiles" },
+  split: { name: "Split", hint: "Side by side on wide screens" },
+  full: { name: "Open", hint: "No pane, just the page" },
+  minimal: { name: "Minimal", hint: "Text links, no buttons" },
+};
+
+/** A tiny drawing of each layout. */
+function LayoutSketch({ layout }: { layout: (typeof LAYOUTS)[number] }) {
+  const pane = "fill-white/[0.06] stroke-white/15";
+  const bar = "fill-white/25";
+  const accent = "fill-(--accent)";
+  return (
+    <svg viewBox="0 0 64 44" aria-hidden className="h-auto w-full">
+      {layout === "card" ? (
+        <>
+          <rect x="18" y="3" width="28" height="38" rx="4" className={pane} />
+          <circle cx="32" cy="11" r="3.5" className={accent} />
+          <rect x="24" y="18" width="16" height="2" rx="1" className={bar} />
+          {[24, 29, 34].map((y) => (
+            <rect key={y} x="22" y={y} width="20" height="3.5" rx="1.5" className={bar} />
+          ))}
+        </>
+      ) : null}
+      {layout === "inline" ? (
+        <>
+          <rect x="15" y="5" width="34" height="34" rx="4" className={pane} />
+          <circle cx="23" cy="13" r="3.5" className={accent} />
+          <rect x="29" y="10.5" width="14" height="2" rx="1" className={bar} />
+          <rect x="29" y="14.5" width="9" height="1.5" rx="0.75" className={bar} />
+          {[21, 26, 31].map((y) => (
+            <rect key={y} x="19" y={y} width="26" height="3.5" rx="1.5" className={bar} />
+          ))}
+        </>
+      ) : null}
+      {layout === "bento" ? (
+        <>
+          <rect x="6" y="6" width="18" height="32" rx="3" className={pane} />
+          <circle cx="15" cy="14" r="3.5" className={accent} />
+          <rect x="10" y="21" width="10" height="2" rx="1" className={bar} />
+          {[
+            [27, 6],
+            [44, 6],
+            [27, 23],
+            [44, 23],
+          ].map(([x, y]) => (
+            <rect key={`${x}${y}`} x={x} y={y} width="14" height="14" rx="3" className={pane} />
+          ))}
+        </>
+      ) : null}
+      {layout === "split" ? (
+        <>
+          <rect x="6" y="6" width="52" height="32" rx="4" className={pane} />
+          <circle cx="18" cy="16" r="4" className={accent} />
+          <rect x="12" y="24" width="12" height="2" rx="1" className={bar} />
+          {[12, 18, 24].map((y) => (
+            <rect key={y} x="31" y={y} width="21" height="3.5" rx="1.5" className={bar} />
+          ))}
+        </>
+      ) : null}
+      {layout === "full" ? (
+        <>
+          <circle cx="32" cy="10" r="4" className={accent} />
+          <rect x="24" y="17" width="16" height="2" rx="1" className={bar} />
+          {[23, 29, 35].map((y) => (
+            <rect key={y} x="16" y={y} width="32" height="4" rx="2" className={pane} />
+          ))}
+        </>
+      ) : null}
+      {layout === "minimal" ? (
+        <>
+          <circle cx="32" cy="10" r="4" className={accent} />
+          <rect x="24" y="17" width="16" height="2" rx="1" className={bar} />
+          {[24, 30, 36].map((y) => (
+            <rect key={y} x="22" y={y} width="20" height="1" rx="0.5" className={bar} />
+          ))}
+        </>
+      ) : null}
+    </svg>
+  );
+}
+
+function LayoutPicker({
+  value,
+  onChange,
+}: {
+  value: Theme["style"]["layout"];
+  onChange: (v: Theme["style"]["layout"]) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Page layout"
+      className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+    >
+      {LAYOUTS.map((l) => (
+        <button
+          key={l}
+          type="button"
+          role="radio"
+          aria-checked={value === l}
+          onClick={() => onChange(l)}
+          className={cn(
+            "grid gap-2 rounded-(--radius-control) border p-2.5 text-left transition-colors",
+            value === l
+              ? "border-(--accent) bg-(--accent)/[0.06]"
+              : "border-white/10 hover:border-white/20 hover:bg-white/[0.03]",
+          )}
+        >
+          <span className="rounded-lg bg-ink-950/60 p-1.5">
+            <LayoutSketch layout={l} />
+          </span>
+          <span>
+            <span className="block text-sm text-ink-100">{LAYOUT_INFO[l].name}</span>
+            <span className="block text-xs text-ink-300">{LAYOUT_INFO[l].hint}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const LABELS: Record<string, string> = {
   card: "Card",
   full: "Open",
@@ -103,15 +235,57 @@ export function AppearanceEditor({
   const setStyle = (patch: Partial<Theme["style"]>) => set({ style: { ...theme.style, ...patch } });
   const setFx = (patch: Partial<Theme["effects"]>) =>
     set({ effects: { ...theme.effects, ...patch } });
+  // Not part of a look: keeps the template selected.
+  const setEnter = (patch: Partial<Theme["enter"]>) =>
+    onChange({ ...theme, enter: { ...theme.enter, ...patch } });
   const { style, effects } = theme;
   const [uploadingBg, setUploadingBg] = useState(false);
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("themes");
   const bg = theme.background;
+  const panel = (id: (typeof TABS)[number]["id"]) => ({
+    id: `appearance-${id}`,
+    role: "tabpanel",
+    "aria-labelledby": `appearance-tab-${id}`,
+    hidden: tab !== id,
+  });
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <ThemeLibrary theme={theme} saved={saved} onChange={onChange} />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div
+        role="tablist"
+        aria-label="Appearance"
+        className="sticky top-14 z-10 -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-white/10 bg-ink-900/90 p-1 backdrop-blur-xl lg:top-3"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            id={`appearance-tab-${t.id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            aria-controls={`appearance-${t.id}`}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "h-8 shrink-0 rounded-lg px-3 text-[0.8125rem] text-ink-300 transition-colors hover:text-ink-100",
+              tab === t.id &&
+                "bg-white/10 text-ink-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <Glass as="section" aria-labelledby="style-heading" className="grid gap-6 p-5 sm:p-6">
+      <div {...panel("themes")}>
+        <ThemeLibrary theme={theme} saved={saved} onChange={onChange} />
+      </div>
+
+      <Glass
+        as="section"
+        {...panel("style")}
+        aria-labelledby="style-heading"
+        className="grid gap-5 p-4 sm:p-5"
+      >
         <h2 id="style-heading" className="font-medium">
           Style
         </h2>
@@ -290,55 +464,19 @@ export function AppearanceEditor({
         </div>
       </Glass>
 
-      <Glass as="section" aria-labelledby="media-heading" className="grid gap-6 p-5 sm:p-6">
-        <div>
-          <h2 id="media-heading" className="font-medium">
-            Banner and music
-          </h2>
-          <p className="mt-1 text-sm text-ink-400">
-            Music never plays by itself: visitors get a play button.
-          </p>
-        </div>
-        <MediaUpload
-          kind="bn"
-          label="Banner"
-          hint="A wide image or GIF across the top of your page."
-          value={theme.banner?.key ?? null}
-          onChange={(key) => set({ banner: key ? { key } : null })}
-        />
-        <MediaUpload
-          kind="au"
-          label="Music"
-          hint="MP3, OGG or M4A. Only upload music you have the rights to share."
-          value={theme.music?.key ?? null}
-          onChange={(key) => set({ music: key ? { key, title: theme.music?.title ?? "" } : null })}
-        />
-        {theme.music ? (
-          <label className="grid gap-1.5">
-            <span className="text-sm font-medium text-ink-200">Track title</span>
-            <input
-              value={theme.music.title}
-              maxLength={80}
-              onChange={(e) => set({ music: { ...theme.music!, title: e.target.value } })}
-              placeholder="Artist – Song"
-              className="h-11 rounded-(--radius-control) border border-white/10 bg-ink-900/70 px-3.5 text-[0.9375rem] text-ink-100 outline-none placeholder:text-ink-400 focus-visible:border-(--accent)"
-            />
-          </label>
-        ) : null}
-      </Glass>
-
-      <Glass as="section" aria-labelledby="layout-heading" className="grid gap-6 p-5 sm:p-6">
+      <Glass
+        as="section"
+        {...panel("layout")}
+        aria-labelledby="layout-heading"
+        className="grid gap-5 p-4 sm:p-5"
+      >
         <h2 id="layout-heading" className="font-medium">
           Layout
         </h2>
-        <Field label="Page layout">
-          <Segmented
-            label="Page layout"
-            value={style.layout}
-            options={LAYOUTS.map((v) => ({ value: v, label: LABELS[v] }))}
-            onChange={(layout) => setStyle({ layout })}
-          />
-        </Field>
+        <div className="grid gap-2">
+          <SectionTitle>Page layout</SectionTitle>
+          <LayoutPicker value={style.layout} onChange={(layout) => setStyle({ layout })} />
+        </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Alignment">
             <Segmented
@@ -425,7 +563,91 @@ export function AppearanceEditor({
         />
       </Glass>
 
-      <Glass as="section" aria-labelledby="effects-heading" className="grid gap-6 p-5 sm:p-6">
+      <div {...panel("extras")} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <Glass as="section" aria-labelledby="media-heading" className="grid gap-5 p-4 sm:p-5">
+          <div>
+            <h2 id="media-heading" className="font-medium">
+              Banner and music
+            </h2>
+            <p className="mt-1 text-sm text-ink-400">
+              Music never plays by itself: visitors get a play button.
+            </p>
+          </div>
+          <MediaUpload
+            kind="bn"
+            label="Banner"
+            hint="A wide image or GIF across the top of your page."
+            value={theme.banner?.key ?? null}
+            onChange={(key) => set({ banner: key ? { key } : null })}
+          />
+          <MediaUpload
+            kind="au"
+            label="Music"
+            hint="MP3, OGG or M4A. Only upload music you have the rights to share."
+            value={theme.music?.key ?? null}
+            onChange={(key) =>
+              set({ music: key ? { key, title: theme.music?.title ?? "" } : null })
+            }
+          />
+          {theme.music ? (
+            <label className="grid gap-1.5">
+              <span className="text-sm font-medium text-ink-200">Track title</span>
+              <input
+                value={theme.music.title}
+                maxLength={80}
+                onChange={(e) => set({ music: { ...theme.music!, title: e.target.value } })}
+                placeholder="Artist – Song"
+                className="h-11 rounded-(--radius-control) border border-white/10 bg-ink-900/70 px-3.5 text-[0.9375rem] text-ink-100 outline-none placeholder:text-ink-400 focus-visible:border-(--accent)"
+              />
+            </label>
+          ) : null}
+        </Glass>
+        <Glass as="section" aria-labelledby="entrance-heading" className="grid gap-5 p-4 sm:p-5">
+          <div>
+            <h2 id="entrance-heading" className="font-medium">
+              Enter screen
+            </h2>
+            <p className="mt-1 text-sm text-ink-400">
+              A blurred screen in front of your page that visitors tap to come in. Shown on your
+              live page only.
+            </p>
+          </div>
+          <Switch
+            label="Show an enter screen"
+            checked={theme.enter.enabled}
+            onChange={(enabled) => setEnter({ enabled })}
+          />
+          {theme.enter.enabled ? (
+            <>
+              <label className="grid gap-1.5">
+                <span className="text-sm font-medium text-ink-200">Text</span>
+                <input
+                  value={theme.enter.text}
+                  maxLength={40}
+                  placeholder="Tap to enter"
+                  onChange={(e) => setEnter({ text: e.target.value })}
+                  className="h-11 rounded-(--radius-control) border border-white/10 bg-ink-900/70 px-3.5 text-[0.9375rem] text-ink-100 outline-none placeholder:text-ink-400 focus-visible:border-(--accent)"
+                />
+              </label>
+              {theme.music ? (
+                <Switch
+                  label="Start the music on enter"
+                  description="Tapping in counts as pressing play."
+                  checked={theme.enter.music}
+                  onChange={(music) => setEnter({ music })}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </Glass>
+      </div>
+
+      <Glass
+        as="section"
+        {...panel("effects")}
+        aria-labelledby="effects-heading"
+        className="grid gap-5 p-4 sm:p-5"
+      >
         <div>
           <h2 id="effects-heading" className="font-medium">
             Effects

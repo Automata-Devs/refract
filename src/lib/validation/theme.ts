@@ -20,7 +20,9 @@ export const FONTS = [
 export const SCENES = ["aurora", "nebula", "grid", "dusk", "none"] as const;
 export const BUTTONS = ["glass", "solid", "outline", "minimal"] as const;
 
-export const LAYOUTS = ["card", "full", "split", "minimal"] as const;
+/** Card: one centred pane. Inline: a compact card with the avatar beside the name. Bento: the
+ * profile beside a grid of link tiles. Split: profile and links side by side. Full: no card. */
+export const LAYOUTS = ["card", "inline", "bento", "split", "full", "minimal"] as const;
 export const SPACINGS = ["compact", "normal", "relaxed"] as const;
 export const TEXT_SIZES = ["sm", "md", "lg"] as const;
 export const ALIGNS = ["center", "left"] as const;
@@ -113,7 +115,20 @@ export const themeSchema = z.object({
     .nullable()
     .catch(null)
     .default(null),
-  /** Background music. Never autoplays: visitors start it themselves. */
+  /**
+   * A full-screen "enter" screen over the page. Visitors tap it to come in, which also counts as
+   * the gesture browsers need before music may play.
+   */
+  enter: z
+    .object({
+      enabled: z.boolean().catch(false).default(false),
+      text: z.string().trim().max(40).catch("").default(""),
+      /** Start the background music when the visitor enters. */
+      music: z.boolean().catch(true).default(true),
+    })
+    .catch({ enabled: false, text: "", music: true })
+    .prefault({}),
+  /** Background music. Never autoplays: visitors start it themselves, or by entering. */
   music: z
     .object({ key: mediaKey("au"), title: z.string().trim().max(80).default("") })
     .nullable()

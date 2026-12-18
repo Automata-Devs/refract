@@ -7,7 +7,32 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { switchPage } from "./pages/actions";
 
-export type SwitcherPage = { id: string; slug: string; displayName: string; published: boolean };
+export type SwitcherPage = {
+  id: string;
+  slug: string;
+  displayName: string;
+  published: boolean;
+  avatarKey: string | null;
+};
+
+function PageAvatar({ page, className }: { page: SwitcherPage; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/10 bg-ink-800 font-display text-ink-200",
+        className,
+      )}
+    >
+      {page.avatarKey ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small, already-sized avatar
+        <img src={`/media/${page.avatarKey}`} alt="" className="size-full object-cover" />
+      ) : (
+        (page.displayName.trim()[0] ?? page.slug[0]).toUpperCase()
+      )}
+    </span>
+  );
+}
 
 /** Picks which of the user's pages the dashboard edits. A plain disclosure with forms inside. */
 export function PageSwitcher({ pages, current }: { pages: SwitcherPage[]; current: string }) {
@@ -40,16 +65,30 @@ export function PageSwitcher({ pages, current }: { pages: SwitcherPage[]; curren
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-10 max-w-full min-w-0 items-center gap-2 rounded-(--radius-control) border border-white/10 bg-ink-900/60 pr-2.5 pl-3 text-sm hover:border-white/20"
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-1.5 pr-2 text-left transition-colors hover:border-white/20 hover:bg-white/[0.05]"
       >
-        <span className="sr-only">Editing page:</span>
-        <span className="truncate font-mono text-ink-100">@{active.slug}</span>
+        <PageAvatar page={active} className="size-8 text-sm" />
+        <span className="min-w-0 flex-1">
+          <span className="sr-only">Editing page: </span>
+          <span className="block truncate text-[0.8125rem] text-ink-100">{active.displayName}</span>
+          <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-300">
+            <span
+              aria-hidden
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                active.published ? "bg-success" : "bg-ink-500",
+              )}
+            />
+            <span className="truncate">@{active.slug}</span>
+            <span className="sr-only">{active.published ? ", live" : ", draft"}</span>
+          </span>
+        </span>
         <ChevronsUpDown className="size-4 shrink-0 text-ink-400" aria-hidden />
       </button>
       {open ? (
         <div
           id={listId}
-          className="absolute top-12 left-0 z-30 w-72 max-w-[calc(100vw-2rem)] rounded-(--radius-control) border border-white/10 bg-ink-850 p-1.5 shadow-[0_20px_40px_-12px_rgb(0_0_0/0.7)]"
+          className="mt-1.5 rounded-(--radius-control) border border-white/10 bg-ink-850 p-1.5"
         >
           <ul aria-label="Your pages" className="grid gap-0.5">
             {pages.map((p) => (
@@ -63,6 +102,7 @@ export function PageSwitcher({ pages, current }: { pages: SwitcherPage[]; curren
                       p.id === active.id && "bg-white/[0.06]",
                     )}
                   >
+                    <PageAvatar page={p} className="size-7 text-sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-ink-100">{p.displayName}</span>
                       <span className="block truncate font-mono text-xs text-ink-300">

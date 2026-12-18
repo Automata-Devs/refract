@@ -35,7 +35,7 @@ export function ExtrasForm({
   };
 
   return (
-    <Glass as="section" aria-labelledby="extras-heading" className="p-5 sm:p-6">
+    <Glass as="section" aria-labelledby="extras-heading" className="p-4 sm:p-5">
       <h2 id="extras-heading" className="font-medium">
         Details and live status
       </h2>

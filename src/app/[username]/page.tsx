@@ -5,7 +5,9 @@ import { after } from "next/server";
 import { cache } from "react";
 import { Logo } from "@/components/logo";
 import { ProfileView } from "@/components/profile/profile-view";
+import { EnterGate } from "@/components/profile/enter-gate";
 import { SensitiveGate } from "@/components/profile/sensitive-gate";
+import { SharePage } from "@/components/profile/share-page";
 import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { ProfileEffects } from "@/components/profile/profile-effects";
@@ -63,27 +65,35 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
       <ProfileBackground theme={theme} />
       {theme.motion ? <ProfileEffects effects={theme.effects} accent={theme.accent} /> : null}
       <ViewBeacon profileId={p.id} />
-      <main className="flex flex-1 flex-col items-center px-4 pt-10 pb-12 sm:pt-16">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 pt-12 pb-24 sm:px-6 sm:pt-14">
         <ProfileView data={{ ...p, theme }} />
-        <Link
-          href="/"
-          className="mt-10 rounded-full border border-(--p-border) bg-(--p-surface) px-3.5 py-2 opacity-80 backdrop-blur-md transition-opacity hover:opacity-100"
-          aria-label={`Made with ${site.name}`}
-        >
-          <Logo className="text-(--p-text) [&_span]:text-sm" />
-        </Link>
-        <nav
-          aria-label="About this page"
-          className="mt-4 flex gap-4 text-xs text-(--p-faint) [&_a]:underline-offset-2 [&_a:hover]:text-(--p-text) [&_a:hover]:underline"
-        >
-          <Link href={`/contact?profile=${p.slug}`} rel="nofollow">
-            Report
+        <footer className="mt-10 flex flex-col items-center gap-3">
+          <SharePage title={`${p.displayName} on ${site.name}`} />
+          <Link
+            href="/"
+            className="rounded-full border border-(--p-border) bg-(--p-surface) px-3 py-1.5 opacity-75 backdrop-blur-md transition-opacity hover:opacity-100"
+            aria-label={`Made with ${site.name}`}
+          >
+            <Logo className="text-(--p-text) [&_span]:text-sm [&_svg]:size-5" />
           </Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-        </nav>
+          <nav
+            aria-label="About this page"
+            className="flex gap-4 text-xs text-(--p-faint) [&_a]:underline-offset-2 [&_a:hover]:text-(--p-text) [&_a:hover]:underline"
+          >
+            <Link href={`/contact?profile=${p.slug}`} rel="nofollow">
+              Report
+            </Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+          </nav>
+        </footer>
       </main>
     </div>
   );
-  return p.extras.sensitive ? <SensitiveGate slug={p.slug}>{page}</SensitiveGate> : page;
+  const entered = theme.enter.enabled ? (
+    <EnterGate text={theme.enter.text}>{page}</EnterGate>
+  ) : (
+    page
+  );
+  return p.extras.sensitive ? <SensitiveGate slug={p.slug}>{entered}</SensitiveGate> : entered;
 }

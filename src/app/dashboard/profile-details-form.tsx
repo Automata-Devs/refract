@@ -34,7 +34,7 @@ export function ProfileDetailsForm({
   };
 
   return (
-    <Glass as="section" aria-labelledby="details-heading" className="p-5 sm:p-6">
+    <Glass as="section" aria-labelledby="details-heading" className="p-4 sm:p-5">
       <h2 id="details-heading" className="font-medium">
         Profile
       </h2>

@@ -620,7 +620,7 @@ export function BlocksEditor({
   const title = (id: unknown) => blocks.find((b) => b.id === id)?.title ?? "item";
 
   return (
-    <Glass as="section" aria-labelledby="links-heading" className="p-5 sm:p-6">
+    <Glass as="section" aria-labelledby="links-heading" className="p-4 sm:p-5">
       <h2 id="links-heading" className="font-medium">
         Links
       </h2>

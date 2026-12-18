@@ -62,7 +62,7 @@ export function ThemeSwatch({ theme, className }: { theme: Theme; className?: st
     <span
       aria-hidden
       className={cn(
-        "flex h-28 flex-col justify-center gap-1.5 px-5",
+        "flex h-20 flex-col justify-center gap-1 px-4",
         left ? "items-start" : "items-center",
         className,
       )}
@@ -70,7 +70,7 @@ export function ThemeSwatch({ theme, className }: { theme: Theme; className?: st
     >
       <span
         className={cn(
-          "size-6 shrink-0",
+          "size-5 shrink-0",
           theme.effects.avatarShape === "square"
             ? "rounded-none"
             : theme.effects.avatarShape === "rounded"
@@ -83,13 +83,13 @@ export function ThemeSwatch({ theme, className }: { theme: Theme; className?: st
         }}
       />
       <span
-        className="text-sm leading-none"
+        className="text-xs leading-none"
         style={{ fontFamily: FONT_VARS[theme.font], color: text }}
       >
         Your name
       </span>
       {[0, 1].map((i) => (
-        <span key={i} className={cn("block h-3.5 w-[70%] max-w-28", shape)} style={button} />
+        <span key={i} className={cn("block h-3 w-[70%] max-w-24", shape)} style={button} />
       ))}
     </span>
   );
@@ -276,7 +276,7 @@ export function ThemeLibrary({
   const shown = TEMPLATES.filter((t) => category === "all" || t.category === category);
 
   return (
-    <Glass as="section" aria-labelledby="themes-heading" className="grid gap-4 p-5 sm:p-6">
+    <Glass as="section" aria-labelledby="themes-heading" className="grid gap-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="themes-heading" className="font-medium">
@@ -321,7 +321,7 @@ export function ThemeLibrary({
               </button>
             ))}
           </div>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {shown.map((t) => {
               const active = theme.preset === t.id;
               return (
@@ -336,7 +336,7 @@ export function ThemeLibrary({
                     )}
                   >
                     <ThemeSwatch theme={t.full} />
-                    <span className="flex items-center justify-between bg-ink-900/80 px-3 py-2 text-sm">
+                    <span className="flex items-center justify-between bg-ink-900/80 px-2.5 py-1.5 text-[0.8125rem]">
                       {t.name}
                       {active ? <Check className="size-4 text-(--accent)" aria-hidden /> : null}
                     </span>
@@ -346,7 +346,7 @@ export function ThemeLibrary({
             })}
           </ul>
           <p className="text-xs text-ink-400">
-            Templates keep your banner, music and motion setting.
+            Templates keep your banner, music, enter screen and motion setting.
           </p>
         </>
       ) : (

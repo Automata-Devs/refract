@@ -8,16 +8,21 @@ import { drawShareCard } from "./share-card";
 
 /**
  * Keeps the page's share card in step with the saved profile: when what's saved differs from
- * what the stored card shows, it redraws the card here and uploads it. Also shows the card.
+ * what the stored card shows, it redraws the card here and uploads it. The dashboard layout
+ * mounts one that only syncs (`display={false}`); the Share screen mounts one that only shows.
  */
 export function ShareImageSync({
   input,
   hash,
   storedHash,
+  display = true,
+  upload = true,
 }: {
   input: ShareCardInput;
   hash: string;
   storedHash: string | null;
+  display?: boolean;
+  upload?: boolean;
 }) {
   const pageId = usePageId();
   const [url, setUrl] = useState<string | null>(null);
@@ -26,12 +31,16 @@ export function ShareImageSync({
   useEffect(() => {
     let cancelled = false;
     let objectUrl: string | null = null;
+    const stale = upload && storedHash !== hash;
+    if (!display && !stale) return;
     const timer = setTimeout(async () => {
       const blob = await drawShareCard(JSON.parse(key), location.host);
       if (!blob || cancelled) return;
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-      if (storedHash !== hash) {
+      if (display) {
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      }
+      if (stale) {
         const form = new FormData();
         form.set("image", blob, "share.jpg");
         form.set("hash", hash);
@@ -44,8 +53,9 @@ export function ShareImageSync({
       clearTimeout(timer);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [key, hash, storedHash, pageId]);
+  }, [key, hash, storedHash, pageId, display, upload]);
 
+  if (!display) return null;
   return (
     <figure className="grid gap-2">
       <div className="aspect-[1200/630] overflow-hidden rounded-(--radius-control) border border-white/10 bg-ink-900">

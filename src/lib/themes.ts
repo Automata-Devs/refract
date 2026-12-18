@@ -4,7 +4,7 @@ import { themeSchema, type Theme } from "./validation/theme";
 /** Starting points. Picking a preset copies its values; users can then tweak any of them. */
 export type PresetTheme = Omit<
   Theme,
-  "preset" | "motion" | "style" | "effects" | "banner" | "music"
+  "preset" | "motion" | "style" | "effects" | "banner" | "music" | "enter"
 > & {
   style?: Partial<Theme["style"]>;
   effects?: Partial<Theme["effects"]>;
@@ -448,11 +448,11 @@ export function themeVars(theme: Theme): CSSProperties {
   } as CSSProperties;
 }
 
-/** A preset applied on top of the defaults. Keeps what isn't a look: motion, banner, music. */
+/** A preset applied on top of the defaults. Keeps what isn't a look: motion, banner, music, entry. */
 export function applyPreset(
   id: string,
   t: PresetTheme,
-  keep: Pick<Theme, "motion"> & Partial<Pick<Theme, "banner" | "music">>,
+  keep: Pick<Theme, "motion"> & Partial<Pick<Theme, "banner" | "music" | "enter">>,
 ): Theme {
   return themeSchema.parse({
     ...t,
@@ -460,6 +460,7 @@ export function applyPreset(
     motion: keep.motion,
     banner: keep.banner ?? null,
     music: keep.music ?? null,
+    enter: keep.enter ?? {},
   });
 }
 

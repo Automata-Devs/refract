@@ -1,15 +1,31 @@
+import {
+  ChartNoAxesColumn,
+  ExternalLink,
+  Layers,
+  LayoutGrid,
+  Link2,
+  Palette,
+  QrCode,
+  Settings2,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Logo } from "@/components/logo";
+import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { Scene } from "@/components/scene";
+import { buttonClass } from "@/components/ui/button";
+import { readTheme } from "@/lib/validation/theme";
+import { shareImageHash } from "@/lib/share-image";
 import { getCurrentProfile } from "@/server/current-page";
 import { listOwnPages } from "@/server/profiles";
 import { requireUser } from "@/server/session";
+import { getShareImageHash } from "@/server/share-image";
 import { ModerationNotices } from "./moderation-notices";
-import { DashboardNav } from "./nav";
 import { PageProvider } from "./page-context";
 import { PageSwitcher } from "./page-switcher";
+import { ShareImageSync } from "./share-image-sync";
 import { SignOutButton } from "./sign-out-button";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
@@ -18,30 +34,61 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
   const user = await requireUser();
   const [profile, pages] = await Promise.all([getCurrentProfile(user.id), listOwnPages(user.id)]);
   if (!profile) redirect("/onboarding");
+
+  const shareInput = {
+    slug: profile.slug,
+    displayName: profile.displayName,
+    bio: profile.bio,
+    avatarKey: profile.avatarKey,
+    theme: readTheme(profile.theme),
+  };
+  const storedShareHash = await getShareImageHash(profile.id);
+
+  const groups: NavGroup[] = [
+    {
+      label: "Your page",
+      items: [
+        { href: "/dashboard", label: "Overview", icon: <LayoutGrid />, exact: true },
+        { href: "/dashboard/profile", label: "Profile", icon: <UserRound /> },
+        { href: "/dashboard/links", label: "Links", icon: <Link2 /> },
+        { href: "/dashboard/appearance", label: "Appearance", icon: <Palette /> },
+        { href: "/dashboard/share", label: "Share", icon: <QrCode /> },
+      ],
+    },
+    {
+      label: "Insights",
+      items: [{ href: "/dashboard/analytics", label: "Analytics", icon: <ChartNoAxesColumn /> }],
+    },
+    {
+      label: "Account",
+      items: [
+        {
+          href: "/dashboard/pages",
+          label: "Pages",
+          icon: <Layers />,
+          badge: (
+            <span className="font-mono text-xs text-ink-400 tabular-nums">
+              {pages.length}
+              <span className="sr-only"> pages</span>
+            </span>
+          ),
+        },
+        { href: "/dashboard/settings", label: "Settings", icon: <Settings2 /> },
+        ...(user.role === "admin"
+          ? [{ href: "/admin", label: "Admin", icon: <ShieldCheck /> }]
+          : []),
+      ],
+    },
+  ];
+
   return (
     <>
-      <Scene className="opacity-60" />
-      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
-          <Link href="/dashboard" aria-label="Refract dashboard" className="shrink-0">
-            <Logo className="max-sm:[&_span]:sr-only" />
-          </Link>
-          <DashboardNav />
-          <div className="ml-auto flex items-center gap-1">
-            {user.role === "admin" ? (
-              <Link
-                href="/admin"
-                className="rounded-lg px-3 py-2 text-sm text-ink-300 hover:bg-white/5 hover:text-ink-100"
-              >
-                Admin
-              </Link>
-            ) : null}
-            <SignOutButton />
-          </div>
-        </div>
-      </header>
-      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
-        <div className="mb-6 flex min-w-0 items-center gap-2">
+      <Scene className="opacity-50" />
+      <AppShell
+        navLabel="Dashboard"
+        homeHref="/dashboard"
+        groups={groups}
+        top={
           <PageSwitcher
             current={profile.id}
             pages={pages.map((p) => ({
@@ -49,21 +96,58 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
               slug: p.slug,
               displayName: p.displayName,
               published: p.published,
+              avatarKey: p.avatarKey,
             }))}
           />
+        }
+        bottom={
+          <div className="grid gap-2">
+            <Link
+              href={`/${profile.slug}`}
+              target="_blank"
+              className={buttonClass({ size: "sm" }, "w-full")}
+            >
+              View page
+              <ExternalLink className="size-3.5" aria-hidden />
+              <span className="sr-only">(opens in a new tab)</span>
+            </Link>
+            <div className="flex min-w-0 items-center gap-2 pl-1">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-300">
+                @{user.username}
+              </span>
+              <SignOutButton />
+            </div>
+          </div>
+        }
+        mobileTitle={
           <Link
             href={`/${profile.slug}`}
             target="_blank"
-            className="shrink-0 rounded-lg px-3 py-2 text-sm text-ink-300 hover:bg-white/5 hover:text-ink-100"
+            className="flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 font-mono text-xs text-ink-300 hover:bg-white/[0.06] hover:text-ink-100"
           >
-            View page ↗
+            <span className="truncate">@{profile.slug}</span>
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+            <span className="sr-only">View page (opens in a new tab)</span>
           </Link>
-        </div>
-        <ModerationNotices userId={user.id} />
-        <PageProvider key={profile.id} id={profile.id}>
-          {children}
-        </PageProvider>
-      </div>
+        }
+      >
+        <main
+          id="main"
+          className="mx-auto grid w-full max-w-[80rem] flex-1 grid-cols-[minmax(0,1fr)] content-start px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+        >
+          <ModerationNotices userId={user.id} />
+          <PageProvider key={profile.id} id={profile.id}>
+            {/* Keeps the share card in step with whatever was last saved, on every screen. */}
+            <ShareImageSync
+              input={shareInput}
+              hash={shareImageHash(shareInput)}
+              storedHash={storedShareHash}
+              display={false}
+            />
+            {children}
+          </PageProvider>
+        </main>
+      </AppShell>
     </>
   );
 }

@@ -1,0 +1,51 @@
+import "server-only";
+import { withoutSecrets } from "@/lib/validation/link-access";
+import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
+import { readBadges, readExtras } from "@/lib/validation/details";
+import { readTheme } from "@/lib/validation/theme";
+import { getCurrentProfile } from "@/server/current-page";
+import { listSavedThemes } from "@/server/themes";
+import type { EditorBlock } from "./blocks-editor";
+
+/** Everything the page editor screens need about the page being edited. */
+export async function loadEditor(userId: string, { themes = false } = {}) {
+  const [profile, savedThemes] = await Promise.all([
+    getCurrentProfile(userId).then((p) => p!),
+    themes ? listSavedThemes(userId) : Promise.resolve([]),
+  ]);
+  const blocks: EditorBlock[] = profile.blocks.map((b) => ({
+    id: b.id,
+    type: b.type as EditorBlock["type"],
+    title: b.title,
+    url: b.url ?? "",
+    data: withoutSecrets(b.data),
+    visible: b.visible,
+    featured: b.featured,
+    startsAt: b.startsAt?.toISOString() ?? null,
+    endsAt: b.endsAt?.toISOString() ?? null,
+    flagged: b.safety === "flagged",
+  }));
+  return {
+    profile,
+    props: {
+      id: profile.id,
+      slug: profile.slug,
+      extras: readExtras(profile.details),
+      badges: readBadges(profile.badges),
+      viewCount: profile.viewCount,
+      published: profile.published,
+      lastfmAvailable: !!process.env.LASTFM_API_KEY,
+      avatarKey: profile.avatarKey,
+      details: { displayName: profile.displayName, bio: profile.bio },
+      theme: readTheme(profile.theme),
+      savedThemes: savedThemes.map(({ id, name, theme }) => ({ id, name, theme })),
+      blocks,
+      version: profile.blocks
+        .map((b) => `${b.id}:${b.updatedAt.getTime()}:${b.position}`)
+        .join("|"),
+      limits: { displayName: DISPLAY_NAME_MAX, bio: BIO_MAX },
+    },
+  };
+}
+
+export type EditorData = Awaited<ReturnType<typeof loadEditor>>["props"];

@@ -30,6 +30,7 @@ export async function createPage(input: unknown): Promise<ActionResult> {
     return { ok: false, error: res.error, fields: res.field ? { slug: res.error } : undefined };
   await audit(user.id, "page.create", { type: "profile", id: res.id }, { slug: parsed.data.slug });
   await setCurrentPage(res.id);
+  revalidatePath("/dashboard", "layout");
   redirect("/dashboard");
 }
 
@@ -40,7 +41,10 @@ export async function switchPage(id: unknown, to: unknown = "/dashboard") {
   if (pageId.success && (await profiles.getOwnPage({ userId: user.id, profileId: pageId.data }))) {
     await setCurrentPage(pageId.data);
   }
-  redirect(to === "/dashboard/analytics" ? "/dashboard/analytics" : "/dashboard");
+  // Stay on the same screen, but only ever redirect within the dashboard.
+  const target = typeof to === "string" && /^\/dashboard(\/[a-z-]+)?$/.test(to) ? to : "/dashboard";
+  revalidatePath("/dashboard", "layout");
+  redirect(target);
 }
 
 export async function deletePage(id: unknown, confirm: unknown): Promise<ActionResult> {
