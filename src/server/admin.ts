@@ -438,12 +438,26 @@ export async function listPages({
   return { rows: rows.map((r) => ({ ...r, badges: readBadges(r.badges) })), total };
 }
 
-export async function suspendPage(adminId: string, profileId: string, statement: string) {
+/** Hides a page. Staff can't hide their own page or the owner's. */
+export async function suspendPage(
+  adminId: string,
+  profileId: string,
+  statement: string,
+): Promise<Guard> {
+  const [p] = await db()
+    .select({ userId: profile.userId, role: user.role })
+    .from(profile)
+    .innerJoin(user, eq(user.id, profile.userId))
+    .where(eq(profile.id, profileId));
+  if (!p) return { ok: false, error: "Page not found." };
+  if (p.userId === adminId) return { ok: false, error: "You can't hide your own page." };
+  if (isOwner(p.role)) return { ok: false, error: "This is the owner's page." };
   await run([
     db().update(profile).set({ suspendedAt: new Date() }).where(eq(profile.id, profileId)),
     staffDecision(adminId, { profileId, statement }),
     log(adminId, "admin.suspend_page", "profile", profileId, { reason: statement }),
   ]);
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------------------------

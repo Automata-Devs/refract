@@ -147,7 +147,8 @@ export async function deleteUser(input: unknown) {
 
 export async function suspendPage(input: unknown) {
   return staff(z.object({ profileId: idSchema, reason }), input, async (me, d) => {
-    await admin.suspendPage(me.id, d.profileId, d.reason);
+    const res = await admin.suspendPage(me.id, d.profileId, d.reason);
+    if (!res.ok) return res;
   });
 }
 

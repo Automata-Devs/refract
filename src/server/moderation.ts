@@ -112,15 +112,23 @@ export async function decide(
       profileId: report.profileId,
       blockId: report.blockId,
       ownerId: profile.userId,
+      ownerRole: user.role,
     })
     .from(report)
     .leftJoin(profile, eq(profile.id, report.profileId))
+    .leftJoin(user, eq(user.id, profile.userId))
     .where(eq(report.id, input.reportId))
     .limit(1);
   if (!r) return { ok: false, error: "Report not found" };
   if (r.status !== "open") return { ok: false, error: "This report was already handled" };
   if (input.action !== "dismiss" && !r.profileId) {
     return { ok: false, error: "This message isn't about a page, so it can only be dismissed" };
+  }
+  if (input.action !== "dismiss" && r.ownerId === adminId) {
+    return { ok: false, error: "This is your own page. Another member of staff has to decide." };
+  }
+  if (input.action !== "dismiss" && r.ownerRole === "owner") {
+    return { ok: false, error: "This is the owner's page. It can only be dismissed here." };
   }
   if (input.action === "disable_link" && !r.blockId) {
     return { ok: false, error: "This report doesn't name a link" };

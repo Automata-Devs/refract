@@ -159,6 +159,20 @@ describe.skipIf(!hasDb)("admin tools", async () => {
     expect(await profiles.getPublicProfile(target.username)).not.toBeNull();
   });
 
+  it("never lets staff hide their own page or the owner's", async () => {
+    const mine = (await profiles.getOwnProfile(staff.id))!;
+    const owners = (await profiles.getOwnProfile(owner.id))!;
+    expect(await admin.suspendPage(staff.id, mine.id, "testing the guard")).toMatchObject({
+      ok: false,
+      error: "You can't hide your own page.",
+    });
+    expect(await admin.suspendPage(staff.id, owners.id, "testing the guard")).toMatchObject({
+      ok: false,
+    });
+    expect((await profiles.getOwnProfile(staff.id))?.suspendedAt).toBeNull();
+    expect((await profiles.getOwnProfile(owner.id))?.suspendedAt).toBeNull();
+  });
+
   it("hides a page and tells the owner why (DSA statement of reasons)", async () => {
     const own = (await profiles.getOwnProfile(target.id))!;
     await admin.suspendPage(staff.id, own.id, "Phishing links, terms §5");

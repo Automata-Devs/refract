@@ -206,7 +206,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                     payload={{ profileId: p.id }}
                     reason={{ label: "Why is it restored?", required: true }}
                   />
-                ) : (
+                ) : self || owner ? null : (
                   <ConfirmAction
                     label="Hide page"
                     title={`Hide /${p.slug}?`}
