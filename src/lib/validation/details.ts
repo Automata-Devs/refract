@@ -81,6 +81,12 @@ export const BADGES = {
     about: "Refract checked that this page belongs to who it says.",
     unlock: "Given after the Refract team confirms who runs the page.",
   },
+  verifiedorg: {
+    kind: "granted",
+    label: "Verified organization",
+    about: "Refract checked that this page is the official page of a company, brand or group.",
+    unlock: "Given after the Refract team confirms the organization runs the page.",
+  },
   partner: {
     kind: "granted",
     label: "Partner",
