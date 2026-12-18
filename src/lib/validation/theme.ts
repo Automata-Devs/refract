@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEDIA_KEY } from "@/lib/media";
 
 export const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex colour like #d4ff4f");
 
@@ -42,6 +43,12 @@ export const PARTICLES = [
 ] as const;
 export const AVATAR_FRAMES = ["gradient", "none", "accent", "glow", "pulse", "dashed"] as const;
 export const AVATAR_SHAPES = ["circle", "rounded", "square", "hexagon"] as const;
+
+const mediaKey = (kind: string) =>
+  z
+    .string()
+    .regex(MEDIA_KEY)
+    .refine((k) => k.startsWith(`${kind}-`), "Wrong kind of file");
 
 const int = (min: number, max: number, fallback: number) =>
   z.number().int().min(min).max(max).catch(fallback).default(fallback);
@@ -88,12 +95,30 @@ export const themeSchema = z.object({
         to: hexColor,
         angle: z.number().int().min(0).max(360),
       }),
+      /** An uploaded image, GIF or video, darkened (`dim`, %) and optionally blurred (px). */
+      z.object({
+        type: z.literal("media"),
+        key: mediaKey("bg"),
+        dim: int(0, 90, 35),
+        blur: int(0, 24, 0),
+      }),
     ])
     .default({ type: "scene", scene: "aurora" }),
   button: z.enum(BUTTONS).default("glass"),
   motion: z.boolean().default(true),
   style: styleSchema.prefault({}),
   effects: effectsSchema.prefault({}),
+  banner: z
+    .object({ key: mediaKey("bn") })
+    .nullable()
+    .catch(null)
+    .default(null),
+  /** Background music. Never autoplays: visitors start it themselves. */
+  music: z
+    .object({ key: mediaKey("au"), title: z.string().trim().max(80).default("") })
+    .nullable()
+    .catch(null)
+    .default(null),
 });
 
 export type Theme = z.infer<typeof themeSchema>;

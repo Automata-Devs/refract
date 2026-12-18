@@ -13,8 +13,8 @@ import {
   sendResetViaFirebase,
   sendVerificationViaFirebase,
 } from "./firebase-mailer";
-import { deleteMedia } from "./media";
-import { createProfileForUser, mediaKeysOf } from "./profiles";
+import { deleteMedia, mediaKeysOf } from "./media";
+import { createProfileForUser } from "./profiles";
 import { authEmails } from "./auth-emails";
 
 /** Resend (our own templates) wins once configured; Firebase is the interim carrier. */

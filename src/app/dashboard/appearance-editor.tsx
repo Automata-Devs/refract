@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useState } from "react";
 import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
 import { applyPreset, FONT_LABELS, FONT_VARS, PRESETS } from "@/lib/themes";
@@ -23,6 +24,7 @@ import {
   type Theme,
 } from "@/lib/validation/theme";
 import { ColorField, SectionTitle, Segmented, Slider, Switch } from "./controls";
+import { MediaUpload } from "./media-upload";
 
 const SCENE_LABELS: Record<(typeof SCENES)[number], string> = {
   aurora: "Aurora",
@@ -108,6 +110,7 @@ export function AppearanceEditor({
   const setFx = (patch: Partial<Theme["effects"]>) =>
     set({ effects: { ...theme.effects, ...patch } });
   const { style, effects } = theme;
+  const [uploadingBg, setUploadingBg] = useState(false);
   const bg = theme.background;
 
   return (
@@ -125,7 +128,7 @@ export function AppearanceEditor({
                 key={p.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onChange(applyPreset(p.id, p.theme, theme.motion))}
+                onClick={() => onChange(applyPreset(p.id, p.theme, theme))}
                 className={cn(
                   "group relative overflow-hidden rounded-(--radius-control) border text-left transition-[border-color,transform] duration-200 hover:-translate-y-0.5",
                   active ? "border-(--accent)" : "border-white/10 hover:border-white/20",
@@ -215,13 +218,16 @@ export function AppearanceEditor({
           <SectionTitle>Background</SectionTitle>
           <Segmented
             label="Background type"
-            value={bg.type}
+            value={uploadingBg ? "media" : bg.type}
             options={[
               { value: "scene", label: "Scene" },
               { value: "solid", label: "Colour" },
               { value: "gradient", label: "Gradient" },
+              { value: "media", label: "Image or video" },
             ]}
-            onChange={(type) =>
+            onChange={(type) => {
+              setUploadingBg(type === "media" && bg.type !== "media");
+              if (type === "media") return;
               set({
                 background:
                   type === "scene"
@@ -231,9 +237,53 @@ export function AppearanceEditor({
                       : theme.mode === "light"
                         ? { type, from: "#ffe4e6", to: "#e0f2fe", angle: 135 }
                         : { type, from: "#1a0b2e", to: "#05060a", angle: 160 },
-              })
-            }
+              });
+            }}
           />
+          {uploadingBg || bg.type === "media" ? (
+            <div className="grid gap-4">
+              <MediaUpload
+                kind="bg"
+                label="Background file"
+                hint="An image, GIF or short muted video (MP4 or WebM)."
+                value={bg.type === "media" ? bg.key : null}
+                onChange={(key) => {
+                  setUploadingBg(!key);
+                  set({
+                    background: key
+                      ? {
+                          type: "media",
+                          key,
+                          dim: bg.type === "media" ? bg.dim : 35,
+                          blur: bg.type === "media" ? bg.blur : 0,
+                        }
+                      : { type: "scene", scene: "aurora" },
+                  });
+                }}
+              />
+              {bg.type === "media" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Slider
+                    label="Darken"
+                    value={bg.dim}
+                    min={0}
+                    max={90}
+                    step={5}
+                    unit="%"
+                    onChange={(dim) => set({ background: { ...bg, dim } })}
+                  />
+                  <Slider
+                    label="Blur"
+                    value={bg.blur}
+                    min={0}
+                    max={24}
+                    unit="px"
+                    onChange={(blur) => set({ background: { ...bg, blur } })}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {bg.type === "scene" ? (
             <Segmented
               label="Scene"
@@ -286,6 +336,43 @@ export function AppearanceEditor({
             onChange={(button) => set({ button })}
           />
         </div>
+      </Glass>
+
+      <Glass as="section" aria-labelledby="media-heading" className="grid gap-6 p-5 sm:p-6">
+        <div>
+          <h2 id="media-heading" className="font-medium">
+            Banner and music
+          </h2>
+          <p className="mt-1 text-sm text-ink-400">
+            Music never plays by itself: visitors get a play button.
+          </p>
+        </div>
+        <MediaUpload
+          kind="bn"
+          label="Banner"
+          hint="A wide image or GIF across the top of your page."
+          value={theme.banner?.key ?? null}
+          onChange={(key) => set({ banner: key ? { key } : null })}
+        />
+        <MediaUpload
+          kind="au"
+          label="Music"
+          hint="MP3, OGG or M4A. Only upload music you have the rights to share."
+          value={theme.music?.key ?? null}
+          onChange={(key) => set({ music: key ? { key, title: theme.music?.title ?? "" } : null })}
+        />
+        {theme.music ? (
+          <label className="grid gap-1.5">
+            <span className="text-sm font-medium text-ink-200">Track title</span>
+            <input
+              value={theme.music.title}
+              maxLength={80}
+              onChange={(e) => set({ music: { ...theme.music!, title: e.target.value } })}
+              placeholder="Artist – Song"
+              className="h-11 rounded-(--radius-control) border border-white/10 bg-ink-900/70 px-3.5 text-[0.9375rem] text-ink-100 outline-none placeholder:text-ink-400 focus-visible:border-(--accent)"
+            />
+          </label>
+        ) : null}
       </Glass>
 
       <Glass as="section" aria-labelledby="layout-heading" className="grid gap-6 p-5 sm:p-6">

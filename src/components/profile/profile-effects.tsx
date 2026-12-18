@@ -341,15 +341,15 @@ export function ProfileEffects({
 
   return (
     <>
+      {/* Particles sit behind the card; the cursor trail draws over everything. */}
       <canvas
         ref={canvas}
         aria-hidden
-        className={
-          contained
-            ? "pointer-events-none absolute inset-0 -z-[5]"
-            : "pointer-events-none fixed inset-0 z-50"
-        }
+        className={cn("pointer-events-none inset-0 -z-[5]", contained ? "absolute" : "fixed")}
       />
+      {pointerFx && trail !== "none" ? (
+        <canvas ref={trailCanvas} aria-hidden className="pointer-events-none fixed inset-0 z-50" />
+      ) : null}
       {customCursor ? (
         <div ref={cursor} aria-hidden className={`p-cursor p-cursor-${effects.cursor}`} />
       ) : null}

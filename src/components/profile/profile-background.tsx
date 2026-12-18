@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
+import { isVideo } from "@/lib/media";
 import type { Theme } from "@/lib/validation/theme";
 
 const grain =
@@ -86,7 +87,42 @@ export function ProfileBackground({
       {bg.type === "scene" && bg.scene === "dusk" ? (
         <div className="absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_110%,color-mix(in_oklab,var(--accent)_45%,transparent),transparent_60%),linear-gradient(180deg,transparent_40%,rgb(120_40_80/0.25))]" />
       ) : null}
-      {!light ? (
+      {bg.type === "media" ? (
+        <>
+          {isVideo(bg.key) ? (
+            // Muted, looping and inline, so browsers allow it to play without a tap.
+            <video
+              src={`/media/${bg.key}`}
+              autoPlay={theme.motion}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="absolute inset-0 size-full object-cover"
+              style={{
+                filter: bg.blur ? `blur(${bg.blur}px)` : undefined,
+                scale: bg.blur ? 1.06 : undefined,
+              }}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/media/${bg.key}`}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+              style={{
+                filter: bg.blur ? `blur(${bg.blur}px)` : undefined,
+                scale: bg.blur ? 1.06 : undefined,
+              }}
+            />
+          )}
+          <div
+            className="absolute inset-0"
+            style={{ background: `rgb(0 0 0 / ${bg.dim / 100})` }}
+          />
+        </>
+      ) : null}
+      {!light && bg.type !== "media" ? (
         <div
           className="absolute inset-0 opacity-[0.1] mix-blend-overlay"
           style={{ backgroundImage: grain }}

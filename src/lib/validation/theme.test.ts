@@ -29,7 +29,7 @@ describe("theme", () => {
 
   it("applies every preset on top of the defaults", () => {
     for (const p of PRESETS) {
-      const t = applyPreset(p.id, p.theme, false);
+      const t = applyPreset(p.id, p.theme, { motion: false });
       expect(t.preset).toBe(p.id);
       expect(t.motion).toBe(false);
       expect(t.style.radius).toBeGreaterThanOrEqual(0);

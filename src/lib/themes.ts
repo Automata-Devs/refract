@@ -2,7 +2,10 @@ import type { CSSProperties } from "react";
 import { themeSchema, type Theme } from "./validation/theme";
 
 /** Starting points. Picking a preset copies its values; users can then tweak any of them. */
-export type PresetTheme = Omit<Theme, "preset" | "motion" | "style" | "effects"> & {
+export type PresetTheme = Omit<
+  Theme,
+  "preset" | "motion" | "style" | "effects" | "banner" | "music"
+> & {
   style?: Partial<Theme["style"]>;
   effects?: Partial<Theme["effects"]>;
 };
@@ -162,7 +165,17 @@ export function themeVars(theme: Theme): CSSProperties {
   } as CSSProperties;
 }
 
-/** A preset applied on top of the defaults (and the user's motion preference). */
-export function applyPreset(id: string, t: PresetTheme, motion: boolean): Theme {
-  return themeSchema.parse({ ...t, preset: id, motion });
+/** A preset applied on top of the defaults. Keeps what isn't a look: motion, banner, music. */
+export function applyPreset(
+  id: string,
+  t: PresetTheme,
+  keep: Pick<Theme, "motion"> & Partial<Pick<Theme, "banner" | "music">>,
+): Theme {
+  return themeSchema.parse({
+    ...t,
+    preset: id,
+    motion: keep.motion,
+    banner: keep.banner ?? null,
+    music: keep.music ?? null,
+  });
 }

@@ -136,8 +136,9 @@ describe.skipIf(!hasDb)("profile data access", async () => {
     const b = "av-00000000-0000-4000-8000-000000000002.webp";
     expect(await profiles.setAvatar(alice.id, a)).toBeNull();
     expect(await profiles.setAvatar(alice.id, b)).toBe(a);
-    expect(await profiles.mediaKeysOf(alice.id)).toEqual([b]);
-    expect(await profiles.mediaKeysOf(bob.id)).toEqual([]);
+    const { mediaKeysOf } = await import("./media");
+    expect(await mediaKeysOf(alice.id)).toEqual([b]);
+    expect(await mediaKeysOf(bob.id)).toEqual([]);
   });
 
   it("orders social icons separately from page content", async () => {

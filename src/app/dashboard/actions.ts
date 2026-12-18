@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { limit, type Plan } from "@/config/plans";
@@ -13,10 +14,18 @@ import {
   profileDetailsSchema,
   socialInputSchema,
 } from "@/lib/validation/profile";
+import { contentBlockSchema, toBlockRow } from "@/lib/validation/blocks";
 import { themeSchema } from "@/lib/validation/theme";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
 import { audit, recentActions } from "@/server/audit";
-import { deleteMedia, newAvatarKey, putMedia } from "@/server/media";
+import {
+  collectUnusedMedia,
+  deleteMedia,
+  keysIn,
+  newAvatarKey,
+  ownsMedia,
+  putMedia,
+} from "@/server/media";
 import * as profiles from "@/server/profiles";
 import { requireUser } from "@/server/session";
 
@@ -100,7 +109,11 @@ export async function saveTheme(input: unknown): Promise<ActionResult> {
   const parsed = themeSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "That theme isn't valid. Refresh and try again." };
+  if (!(await ownsMedia(user.id, keysIn(parsed.data)))) {
+    return { ok: false, error: "One of the files isn't available. Upload it again." };
+  }
   await profiles.saveTheme(user.id, parsed.data);
+  after(() => collectUnusedMedia(user.id));
   return done(slug);
 }
 
@@ -155,6 +168,29 @@ export async function setLinkVisible(id: unknown, visible: unknown): Promise<Act
 export async function deleteLink(id: unknown): Promise<ActionResult> {
   const { user, slug } = await owner();
   await profiles.deleteLink(user.id, idSchema.parse(id));
+  after(() => collectUnusedMedia(user.id));
+  return done(slug);
+}
+
+const MEDIA_GONE = "One of the images isn't available. Upload it again.";
+
+export async function addContentBlock(input: unknown): Promise<ActionResult> {
+  const { user, slug, plan } = await owner();
+  const parsed = contentBlockSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
+  const result = await profiles.addContent(user.id, toBlockRow(parsed.data), limit(plan, "blocks"));
+  return result.ok ? done(slug) : { ok: false, error: result.error };
+}
+
+export async function updateContentBlock(id: unknown, input: unknown): Promise<ActionResult> {
+  const { user, slug } = await owner();
+  const parsed = contentBlockSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
+  const ok = await profiles.updateContent(user.id, idSchema.parse(id), toBlockRow(parsed.data));
+  if (!ok) return { ok: false, error: "That block can't be edited. Refresh and try again." };
+  after(() => collectUnusedMedia(user.id));
   return done(slug);
 }
 

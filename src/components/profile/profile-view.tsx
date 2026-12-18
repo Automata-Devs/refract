@@ -3,7 +3,10 @@ import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
 import type { Theme } from "@/lib/validation/theme";
+import { CONTENT_TYPES } from "@/lib/validation/blocks";
+import { ContentBlock } from "./content-block";
 import { EmbedBlock } from "./embed-block";
+import { MusicPlayer } from "./music-player";
 import { SocialRow } from "./social-row";
 
 export type ProfileViewBlock = {
@@ -12,6 +15,7 @@ export type ProfileViewBlock = {
   title: string;
   url: string | null;
   featured: boolean;
+  data?: unknown;
 };
 export type ProfileViewData = {
   slug: string;
@@ -147,13 +151,28 @@ function Name({ text, effect }: { text: string; effect: Theme["effects"]["name"]
 }
 
 function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) {
-  const { style, effects } = data.theme;
+  const { style, effects, banner, music } = data.theme;
   const left = style.align === "left";
   return (
     <div
       className={cn("flex flex-col", left ? "items-start text-left" : "items-center text-center")}
     >
-      <Avatar data={data} />
+      {banner ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/media/${banner.key}`}
+          alt=""
+          className={cn(
+            "aspect-[3/1] object-cover",
+            style.layout === "card"
+              ? "-mx-5 -mt-8 w-[calc(100%+2.5rem)] max-w-none self-stretch rounded-t-(--radius-pane) sm:-mx-8 sm:w-[calc(100%+4rem)]"
+              : "w-full rounded-(--p-radius)",
+          )}
+        />
+      ) : null}
+      <div className={cn(banner && "relative -mt-12", banner && left && "ml-4")}>
+        <Avatar data={data} />
+      </div>
       <div className="mt-5">
         <Name text={data.displayName} effect={effects.name} />
       </div>
@@ -170,6 +189,9 @@ function Header({ data, preview }: { data: ProfileViewData; preview: boolean }) 
         preview={preview}
         align={style.align}
       />
+      {music ? (
+        <MusicPlayer src={`/media/${music.key}`} title={music.title} preview={preview} />
+      ) : null}
     </div>
   );
 }
@@ -198,6 +220,13 @@ function Blocks({ data, preview }: { data: ProfileViewData; preview: boolean }) 
           return (
             <li key={b.id}>
               <EmbedBlock url={b.url ?? ""} title={b.title} preview={preview} />
+            </li>
+          );
+        }
+        if ((CONTENT_TYPES as readonly string[]).includes(b.type)) {
+          return (
+            <li key={b.id}>
+              <ContentBlock block={b} align={style.align} preview={preview} />
             </li>
           );
         }

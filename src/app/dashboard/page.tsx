@@ -10,19 +10,18 @@ import { ShareButton } from "./share-button";
 export default async function DashboardPage() {
   const user = await requireUser();
   const profile = (await getOwnProfile(user.id))!;
-  const blocks: EditorBlock[] = profile.blocks
-    .filter((b) => b.type !== "text")
-    .map((b) => ({
-      id: b.id,
-      type: b.type as EditorBlock["type"],
-      title: b.title,
-      url: b.url ?? "",
-      visible: b.visible,
-      featured: b.featured,
-      startsAt: b.startsAt?.toISOString() ?? null,
-      endsAt: b.endsAt?.toISOString() ?? null,
-      flagged: b.safety === "flagged",
-    }));
+  const blocks: EditorBlock[] = profile.blocks.map((b) => ({
+    id: b.id,
+    type: b.type as EditorBlock["type"],
+    title: b.title,
+    url: b.url ?? "",
+    data: b.data,
+    visible: b.visible,
+    featured: b.featured,
+    startsAt: b.startsAt?.toISOString() ?? null,
+    endsAt: b.endsAt?.toISOString() ?? null,
+    flagged: b.safety === "flagged",
+  }));
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

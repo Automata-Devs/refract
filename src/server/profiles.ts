@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
+import type { toBlockRow } from "@/lib/validation/blocks";
 import { block, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
@@ -123,7 +124,7 @@ export async function getLinkTarget(blockId: string) {
     .where(
       and(
         eq(block.id, blockId),
-        inArray(block.type, ["link", "social"]),
+        inArray(block.type, ["link", "social", "image"]),
         eq(block.visible, true),
         eq(profile.published, true),
         isNull(profile.suspendedAt),
@@ -182,21 +183,12 @@ export async function setAvatar(userId: string, avatarKey: string | null) {
   return old?.avatarKey ?? null;
 }
 
-/** All media keys a user owns, for cleanup on account deletion. */
-export async function mediaKeysOf(userId: string) {
-  const rows = await db()
-    .select({ avatarKey: profile.avatarKey, bannerKey: profile.bannerKey })
-    .from(profile)
-    .where(eq(profile.userId, userId));
-  return rows.flatMap((r) => [r.avatarKey, r.bannerKey]).filter((k): k is string => !!k);
-}
-
 async function insertBlock(
   userId: string,
   values: {
-    type: "link" | "header" | "social" | "embed";
+    type: (typeof block.$inferInsert)["type"];
     title: string;
-    url?: string;
+    url?: string | null;
     data?: Record<string, unknown>;
   },
   maxBlocks: number,
@@ -235,6 +227,28 @@ export const addEmbed = (
     { type: "embed", title: data.title, url: data.url, data: data.embed },
     maxBlocks,
   );
+
+export const addContent = (userId: string, row: ReturnType<typeof toBlockRow>, maxBlocks: number) =>
+  insertBlock(userId, row, maxBlocks);
+
+/** Replaces a content block's settings; the type can't change. A new image link is re-checked. */
+export async function updateContent(
+  userId: string,
+  blockId: string,
+  row: ReturnType<typeof toBlockRow>,
+) {
+  const rows = await db()
+    .update(block)
+    .set({
+      title: row.title,
+      url: row.url,
+      data: row.data,
+      ...(row.url ? { safety: "unchecked" as const, safetyCheckedAt: null } : {}),
+    })
+    .where(and(ownsBlock(userId, blockId), eq(block.type, row.type), ne(block.safety, "flagged")))
+    .returning({ id: block.id });
+  return rows.length > 0;
+}
 
 const ownsBlock = (userId: string, blockId: string) =>
   and(

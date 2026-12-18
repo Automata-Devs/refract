@@ -19,15 +19,21 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarClock,
+  CircleHelp,
   Eye,
   EyeOff,
   GripVertical,
   Heading,
+  Image as ImageIcon,
+  Images,
+  Minus,
   MonitorPlay,
   Pencil,
   Plus,
   Star,
+  Timer,
   Trash2,
+  Type,
 } from "lucide-react";
 import { useState, useTransition, type ComponentProps } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -36,6 +42,7 @@ import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
+import { CONTENT_TYPES, type ContentType } from "@/lib/validation/blocks";
 import { LINK_TITLE_MAX } from "@/lib/validation/profile";
 import {
   addEmbed,
@@ -48,13 +55,15 @@ import {
   updateLink,
   updateLinkSettings,
 } from "./actions";
+import { CONTENT_LABELS, ContentForm } from "./content-forms";
 import { Switch } from "./controls";
 
 export type EditorBlock = {
   id: string;
-  type: "link" | "header" | "embed" | "social";
+  type: "link" | "header" | "embed" | "social" | ContentType;
   title: string;
   url: string;
+  data: Record<string, unknown>;
   visible: boolean;
   featured: boolean;
   startsAt: string | null;
@@ -72,9 +81,20 @@ function toLocalInput(iso: string | null) {
 const fromLocalInput = (v: FormDataEntryValue | null) =>
   typeof v === "string" && v ? new Date(v).toISOString() : null;
 
+const CONTENT_ICONS: Record<ContentType, typeof Heading> = {
+  text: Type,
+  image: ImageIcon,
+  gallery: Images,
+  countdown: Timer,
+  divider: Minus,
+  faq: CircleHelp,
+};
+
+const isContent = (t: string): t is ContentType => (CONTENT_TYPES as readonly string[]).includes(t);
+
 function AddForms() {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [extra, setExtra] = useState<"header" | "embed" | null>(null);
+  const [extra, setExtra] = useState<"header" | "embed" | ContentType | null>(null);
   const [pending, start] = useTransition();
 
   return (
@@ -132,6 +152,10 @@ function AddForms() {
         />
       ) : extra === "embed" ? (
         <EmbedForm onDone={() => setExtra(null)} />
+      ) : extra ? (
+        <div className="rounded-(--radius-control) border border-white/[0.08] bg-ink-900/50 p-4">
+          <ContentForm type={extra} onDone={() => setExtra(null)} />
+        </div>
       ) : (
         <div className="flex flex-wrap gap-1">
           <Button variant="ghost" size="sm" onClick={() => setExtra("header")}>
@@ -142,6 +166,15 @@ function AddForms() {
             <MonitorPlay className="size-4" aria-hidden />
             Add video or music
           </Button>
+          {CONTENT_TYPES.map((t) => {
+            const Icon = CONTENT_ICONS[t];
+            return (
+              <Button key={t} variant="ghost" size="sm" onClick={() => setExtra(t)}>
+                <Icon className="size-4" aria-hidden />
+                {CONTENT_LABELS[t]}
+              </Button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -322,6 +355,29 @@ function LinkSettingsForm({ link, onDone }: { link: EditorBlock; onDone: () => v
   );
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** One line describing a content block in the list. */
+function summary(b: EditorBlock) {
+  const d = b.data as Record<string, unknown>;
+  switch (b.type) {
+    case "text":
+      return String(d.body ?? "").slice(0, 120);
+    case "image":
+      return String(d.alt || "Image") + (b.url ? ` → ${b.url}` : "");
+    case "gallery":
+      return count(Array.isArray(d.images) ? d.images.length : 0, "image");
+    case "countdown":
+      return typeof d.at === "string" ? new Date(d.at).toLocaleString() : "";
+    case "divider":
+      return String(d.style ?? "line");
+    case "faq":
+      return count(Array.isArray(d.items) ? d.items.length : 0, "question");
+    default:
+      return "";
+  }
+}
+
 function SortableBlock({
   block,
   editing,
@@ -346,7 +402,14 @@ function SortableBlock({
   } = useSortable({ id: block.id, disabled: editing });
   const isHeader = block.type === "header";
   const isEmbed = block.type === "embed";
-  const name = block.title || (isEmbed ? "embedded media" : "item");
+  const content = isContent(block.type) ? block.type : null;
+  const name =
+    block.title ||
+    (isEmbed
+      ? "embedded media"
+      : content
+        ? `${CONTENT_LABELS[content].toLowerCase()} block`
+        : "item");
   return (
     <li
       ref={setNodeRef}
@@ -371,6 +434,8 @@ function SortableBlock({
               return res;
             }}
           />
+        ) : content ? (
+          <ContentForm type={content} stored={block} onDone={() => onEdit(false)} />
         ) : (
           <LinkSettingsForm link={block} onDone={() => onEdit(false)} />
         )
@@ -391,6 +456,22 @@ function SortableBlock({
                 <Heading className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />
                 {block.title}
               </p>
+            ) : content ? (
+              <>
+                <p className="flex items-center gap-1.5 truncate font-medium">
+                  {(() => {
+                    const Icon = CONTENT_ICONS[content];
+                    return (
+                      <Icon
+                        className="size-3.5 shrink-0 text-ink-400"
+                        aria-label={CONTENT_LABELS[content]}
+                      />
+                    );
+                  })()}
+                  <span className="truncate">{block.title || CONTENT_LABELS[content]}</span>
+                </p>
+                <p className="truncate text-xs text-ink-400">{summary(block)}</p>
+              </>
             ) : isEmbed ? (
               <>
                 <p className="flex items-center gap-1.5 truncate font-medium">

@@ -47,6 +47,13 @@ export const profile = pgTable(
     /** Set by moderation; hides the page without deleting the owner's data. */
     suspendedAt: timestamp({ withTimezone: true }),
     verifiedDomain: text(),
+    /** Owner-editable extras (pronouns, location, status, integrations), validated in app code. */
+    details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    /** Granted by staff only (verified, early supporter, staff…). Never user-editable. */
+    badges: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     ...timestamps,
   },
   (t) => [
@@ -55,7 +62,19 @@ export const profile = pgTable(
   ],
 );
 
-export const blockType = pgEnum("block_type", ["link", "header", "text", "embed", "social"]);
+export const blockType = pgEnum("block_type", [
+  "link",
+  "header",
+  "text",
+  "embed",
+  "social",
+  "image",
+  "gallery",
+  "countdown",
+  "divider",
+  "faq",
+  "card",
+]);
 export const linkSafety = pgEnum("link_safety", ["unchecked", "safe", "flagged"]);
 
 /** Everything shown on a profile, ordered by `position`. Headers act as group titles. */
@@ -80,7 +99,13 @@ export const block = pgTable(
     safetyCheckedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index("block_profile_position_idx").on(t.profileId, t.position)],
+  (t) => [
+    index("block_profile_position_idx").on(t.profileId, t.position),
+    /** Short links (refract.to/s/<code>) are unique across everyone, case-insensitively. */
+    uniqueIndex("block_code_idx")
+      .on(sql`lower(${t.data}->>'code')`)
+      .where(sql`${t.data} ? 'code'`),
+  ],
 );
 
 export const eventType = pgEnum("event_type", ["view", "click"]);

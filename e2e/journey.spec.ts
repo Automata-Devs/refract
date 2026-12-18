@@ -125,6 +125,23 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("button", { name: "Add embed" }).click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Trailer");
 
+  // Content blocks: formatted text, an uploaded image and an FAQ.
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Made with **care**");
+  await page.getByRole("button", { name: "Add block" }).click();
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("Made with");
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await page.getByLabel("Image file").setInputFiles("e2e/fixtures/avatar.png");
+  await expect(page.getByRole("button", { name: "Replace" })).toBeVisible();
+  await page.getByLabel("Description for screen readers").fill("A test pattern");
+  await page.getByRole("button", { name: "Add block" }).click();
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("A test pattern");
+  await page.getByRole("button", { name: "FAQ", exact: true }).click();
+  await page.getByLabel("Question 1", { exact: true }).fill("Is this a test?");
+  await page.getByLabel("Answer 1", { exact: true }).fill("Yes, *very* much.");
+  await page.getByRole("button", { name: "Add block" }).click();
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("1 question");
+
   // Share dialog renders a QR code.
   await page.getByRole("button", { name: "Share" }).click();
   await expect(
@@ -150,6 +167,12 @@ test("register → verify → build page → publish → visit → click → del
     /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/,
   );
   expect(csp).toEqual([]); // the embed iframe is allowed by the CSP
+  await expect(vp.locator("strong", { hasText: "care" })).toBeVisible();
+  const image = vp.getByRole("img", { name: "A test pattern" });
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await vp.getByText("Is this a test?").click();
+  await expect(vp.locator("em", { hasText: "very" })).toBeVisible();
   const firstLink = await vp
     .getByRole("list", { name: "Links" })
     .getByRole("link")
