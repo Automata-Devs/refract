@@ -207,6 +207,11 @@ const groups: Group[] = [
         keywords: ["devices", "sign out everywhere", "log out", "security"],
       },
       {
+        title: "Cookie settings",
+        find: "Cookies",
+        keywords: ["consent", "embeds", "privacy", "tracking"],
+      },
+      {
         title: "Download your data",
         find: "Your data",
         keywords: ["export", "gdpr", "backup", "json"],

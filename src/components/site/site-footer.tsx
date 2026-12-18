@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/cookie-consent";
 import { Logo } from "@/components/logo";
 import { legal } from "@/config/legal";
 
@@ -39,7 +40,7 @@ export function SiteFooter() {
         <div className="col-span-3 grid content-start gap-3 sm:col-span-1">
           <Logo />
           <p className="max-w-xs text-sm text-ink-400">
-            One page for everything you make. No cookies on public pages.
+            One page for everything you make. No tracking cookies, no stored IP addresses.
           </p>
         </div>
         {COLUMNS.map((c) => (
@@ -56,6 +57,9 @@ export function SiteFooter() {
                 {label}
               </Link>
             ))}
+            {c.title === "Legal" ? (
+              <CookieSettingsButton className="w-fit text-left text-sm text-ink-300 transition-colors hover:text-ink-100" />
+            ) : null}
           </nav>
         ))}
       </div>

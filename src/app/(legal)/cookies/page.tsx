@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/cookie-consent";
 import { LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Cookie statement",
-  description: "Refract only uses the cookies it needs to keep you signed in.",
+  description:
+    "Refract only sets the cookies it needs to keep you signed in. Embedded players load only with your OK.",
   alternates: { canonical: "/cookies" },
 };
 
@@ -14,8 +16,10 @@ export default function CookiesPage() {
       title="Cookie statement"
       intro={
         <p>
-          Refract only uses cookies that are needed for the site to work. There are no tracking,
-          advertising or analytics cookies, so you won&apos;t see a cookie banner.
+          Refract only sets cookies that are needed for the site to work. There are no tracking,
+          advertising or analytics cookies. The one thing we ask you about is whether embedded
+          players from other services may load straight away, because those services can set their
+          own cookies.
         </p>
       }
     >
@@ -65,6 +69,18 @@ export default function CookiesPage() {
         don&apos;t sign in get no cookies from us at all.
       </p>
 
+      <h2>Your cookie choice</h2>
+      <p>
+        On your first visit we ask whether embedded players may load straight away. Reject all,
+        Accept all and your own choice are all one tap away, and nothing optional loads before you
+        choose. We keep your answer in your browser&apos;s local storage as{" "}
+        <code>refract-consent</code>, so it isn&apos;t sent to us, and ask again after a year. You
+        can change it at any time with &ldquo;Cookie settings&rdquo; at the bottom of every page, or
+        under Settings in your dashboard.
+      </p>
+      <p>
+        <CookieSettingsButton className="underline underline-offset-2" />
+      </p>
       <h2>Other storage</h2>
       <p>
         While you wait for a verification email, your browser&apos;s session storage remembers the
@@ -82,11 +98,14 @@ export default function CookiesPage() {
         <Link href="/privacy">privacy policy</Link> explains how.
       </p>
 
-      <h2>Embedded players</h2>
+      <h2>Embedded players (optional)</h2>
       <p>
         A page can include a player from YouTube, Spotify, SoundCloud, Twitch, TikTok or Apple
-        Music. It stays a placeholder until you press play. Only then does your browser connect to
-        that service, which may set its own cookies under its own policy.
+        Music. Unless you have allowed embedded players, it stays a placeholder until you press
+        play. Only then does your browser connect to that service, which sees your IP address and
+        may set its own cookies under its own policy. If you allow embedded players, they load as
+        soon as you open a page that has one. You can withdraw that at any time in the cookie
+        settings.
       </p>
     </LegalPage>
   );

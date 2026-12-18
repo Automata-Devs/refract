@@ -2,12 +2,14 @@
 
 import { Play } from "lucide-react";
 import { useState } from "react";
+import { useConsent } from "@/components/cookie-consent";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { EMBED_LABEL, embedSize, embedSrc, parseEmbed, platformOf } from "@/lib/platforms";
 
 /**
  * Click-to-load embed. Nothing is requested from the provider (no third-party cookies, no IP
- * shared) until the visitor chooses to play. The iframe URL is rebuilt from the parsed id.
+ * shared) until the visitor presses play, or has allowed embedded players in the cookie
+ * settings. The iframe URL is rebuilt from the parsed id.
  */
 export function EmbedBlock({
   url,
@@ -18,7 +20,9 @@ export function EmbedBlock({
   title: string;
   preview?: boolean;
 }) {
-  const [loaded, setLoaded] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const allowed = useConsent()?.embeds === true;
+  const loaded = pressed || (allowed && !preview);
   const embed = parseEmbed(url);
   if (!embed) return null;
   const provider = EMBED_LABEL[embed.provider];
@@ -44,7 +48,7 @@ export function EmbedBlock({
   return (
     <button
       type="button"
-      onClick={() => setLoaded(true)}
+      onClick={() => setPressed(true)}
       disabled={preview}
       className={`group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-(--p-radius) border border-(--p-border) bg-(--p-item) p-4 text-center transition-colors enabled:hover:bg-(--p-item-hover) ${placeholder}`}
     >

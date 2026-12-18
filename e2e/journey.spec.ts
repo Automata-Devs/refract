@@ -262,19 +262,26 @@ test("register → verify → build page → publish → visit → click → del
   const visitor = await browser.newContext({
     userAgent:
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    storageState: { cookies: [], origins: [] }, // a first-time visitor: no cookie choice yet
   });
   const vp = await visitor.newPage();
   const csp = cspViolations(vp);
   await vp.goto(`/${username}?s=qr`);
   await expect(vp.getByRole("link", { name: "GitHub" })).toBeVisible();
   const play = vp.getByRole("button", { name: /Trailer/ });
+  const cookieBanner = vp.getByRole("region", { name: "Cookies" });
+  await expect(cookieBanner).toBeVisible();
   await expect(play).toContainText("Loads YouTube");
   expect(await vp.locator("iframe").count()).toBe(0); // nothing third-party before consent
-  await play.click();
-  await expect(vp.locator("iframe")).toHaveAttribute(
-    "src",
-    /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/,
-  );
+  await play.click(); // a tap loads just this player
+  const player = /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/;
+  await expect(vp.locator("iframe")).toHaveAttribute("src", player);
+  // Allowing embedded players loads them straight away from then on.
+  await cookieBanner.getByRole("button", { name: "Accept all" }).click();
+  await expect(cookieBanner).toBeHidden();
+  await vp.reload();
+  await expect(vp.locator("iframe")).toHaveAttribute("src", player);
+  await expect(cookieBanner).toBeHidden();
   expect(csp).toEqual([]); // the embed iframe is allowed by the CSP
   await expect(vp.locator("strong", { hasText: "care" })).toBeVisible();
   const image = vp.getByRole("img", { name: "A test pattern" });

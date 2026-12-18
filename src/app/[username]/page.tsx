@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/cookie-consent";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { cache } from "react";
@@ -85,6 +86,7 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
             </Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
+            <CookieSettingsButton className="underline-offset-2 hover:text-(--p-text) hover:underline" />
           </nav>
         </footer>
       </main>

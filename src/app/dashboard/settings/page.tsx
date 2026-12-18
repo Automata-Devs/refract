@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CookieSettingsButton } from "@/components/cookie-consent";
 import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { hasPassword } from "@/server/account";
@@ -79,6 +80,12 @@ export default async function SettingsPage() {
       </Section>
       <Section title="Sessions" description="Lost a device or used a shared computer?">
         <SignOutOthers />
+      </Section>
+      <Section
+        title="Cookies"
+        description="Whether embedded players may load straight away in this browser."
+      >
+        <CookieSettingsButton className={buttonClass({ variant: "glass", size: "sm" })} />
       </Section>
       <Section
         title="Your data"

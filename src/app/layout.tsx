@@ -13,6 +13,7 @@ import {
   Space_Grotesk,
   Unbounded,
 } from "next/font/google";
+import { CookieConsent } from "@/components/cookie-consent";
 import { PointerLight } from "@/components/pointer-light";
 import { site } from "@/config/site";
 import "./globals.css";
@@ -82,6 +83,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <PointerLight />
         {children}
+        <CookieConsent />
       </body>
     </html>
   );

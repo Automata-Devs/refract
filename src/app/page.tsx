@@ -73,9 +73,9 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
 ];
 
 const PRIVACY = [
-  "No cookies on public pages, so visitors never see a banner",
+  "No tracking or advertising cookies, ever",
   "Visitor IP addresses are never stored",
-  "YouTube, Spotify and other embeds load only after a tap",
+  "YouTube, Spotify and other players wait for a tap or the visitor's OK",
   "Download everything we hold, or delete it, from your settings",
 ];
 
@@ -93,7 +93,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: (
       <>
         No. Analytics are counted without cookies and without storing IP addresses, and third-party
-        embeds wait for a tap. The details are in our{" "}
+        players wait for a tap or the visitor&apos;s OK. The details are in our{" "}
         <Link href="/privacy" className="underline underline-offset-2 hover:text-ink-100">
           privacy policy
         </Link>
@@ -177,7 +177,7 @@ export default function Home() {
           </p>
           <div className="mt-8 flex w-full animate-rise flex-col items-center gap-3 [animation-delay:180ms]">
             <ClaimForm id="claim" hero />
-            <p className="text-sm text-ink-400">Free to start. No card, no cookie banner.</p>
+            <p className="text-sm text-ink-400">Free to start. No card needed.</p>
           </div>
         </section>
 
