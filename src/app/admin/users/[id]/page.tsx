@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Glass } from "@/components/ui/glass";
 import { REPORT_REASONS } from "@/lib/validation/report";
+import { isOwner, isStaff } from "@/lib/roles";
 import { getUserDetail } from "@/server/admin";
 import { requireAdmin } from "@/server/session";
 import {
@@ -42,7 +43,8 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   if (!d) notFound();
   const u = d.user;
   const self = u.id === me.id;
-  const otherAdmin = u.role === "admin" && !self;
+  const owner = isOwner(u.role);
+  const otherAdmin = isStaff(u.role) && !self;
   const protectedTarget = self || otherAdmin;
   const notes = d.history.filter((h) => h.action === "admin.note");
   const history = d.history.filter((h) => h.action !== "admin.note");
@@ -55,7 +57,11 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="font-display text-3xl tracking-tight sm:text-4xl">@{u.username ?? "–"}</h1>
-          {u.role === "admin" ? <Pill tone="accent">Admin</Pill> : null}
+          {owner ? (
+            <Pill tone="accent">Owner</Pill>
+          ) : isStaff(u.role) ? (
+            <Pill tone="accent">Admin</Pill>
+          ) : null}
           {u.banned ? <Pill tone="bad">Suspended</Pill> : null}
           {!u.emailVerified ? <Pill tone="warn">Unverified</Pill> : null}
           {self ? <Pill>You</Pill> : null}
@@ -219,7 +225,9 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               <p className="text-sm text-ink-400">
                 {self
                   ? "You can't suspend, delete or change the role of your own account."
-                  : "This is an admin. Remove their admin role before suspending or deleting the account."}
+                  : owner
+                    ? "This is the owner of Refract. Their account can't be suspended, deleted, signed out or demoted here."
+                    : "This is an admin. Remove their admin role before suspending or deleting the account."}
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
@@ -232,13 +240,15 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   payload={{ userId: u.id }}
                 />
               ) : null}
-              <ConfirmAction
-                label="Sign out everywhere"
-                title="Sign this user out on every device?"
-                action={revokeSessions}
-                payload={{ userId: u.id }}
-              />
-              {!self ? (
+              {self || !owner ? (
+                <ConfirmAction
+                  label="Sign out everywhere"
+                  title="Sign this user out on every device?"
+                  action={revokeSessions}
+                  payload={{ userId: u.id }}
+                />
+              ) : null}
+              {!self && !owner ? (
                 u.role === "admin" ? (
                   <ConfirmAction
                     label="Remove admin"

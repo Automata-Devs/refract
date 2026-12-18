@@ -70,6 +70,7 @@ export function readExtras(value: unknown): ProfileExtras {
 }
 
 export const BADGES = {
+  founder: { label: "Founder", color: "#ffc83d" },
   staff: { label: "Refract staff", color: "#d4ff4f" },
   verified: { label: "Verified", color: "#4fa3ff" },
   early: { label: "Early supporter", color: "#ffb84f" },

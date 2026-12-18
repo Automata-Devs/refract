@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import { MODERATION_ACTIONS, type ModerationAction } from "@/lib/validation/report";
+import { BadgeArt } from "@/components/profile/badges";
 import { BADGES, BADGE_IDS, type Badge } from "@/lib/validation/details";
 import { decideReport, restoreReportedPage, setProfileBadges } from "./actions";
 import { cn } from "@/lib/cn";
@@ -128,6 +129,7 @@ export function BadgeForm({ slug, current }: { slug: string; current: Badge[] })
                 setBadges(e.target.checked ? [...badges, b] : badges.filter((x) => x !== b));
               }}
             />
+            <BadgeArt badge={b} className="size-5" />
             {BADGES[b].label}
           </label>
         ))}

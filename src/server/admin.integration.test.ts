@@ -21,7 +21,8 @@ describe.skipIf(!hasDb)("admin tools", async () => {
   const staff = mk("staff", "admin");
   const other = mk("other", "admin");
   const target = mk("target");
-  const all = [staff, other, target];
+  const owner = mk("owner", "owner");
+  const all = [staff, other, target, owner];
 
   beforeAll(async () => {
     for (const u of all) {
@@ -47,7 +48,7 @@ describe.skipIf(!hasDb)("admin tools", async () => {
   afterAll(async () => {
     await db()
       .delete(auditLog)
-      .where(inArray(auditLog.actorId, [staff.id, target.id]));
+      .where(inArray(auditLog.actorId, [staff.id, target.id, owner.id]));
     await db()
       .delete(user)
       .where(
@@ -72,6 +73,19 @@ describe.skipIf(!hasDb)("admin tools", async () => {
     expect(await admin.setRole(staff.id, staff.id, "user")).toMatchObject({ ok: false });
     const [o] = await db().select().from(user).where(eq(user.id, other.id));
     expect(o).toMatchObject({ banned: false, role: "admin" });
+  });
+
+  it("never lets an admin suspend, delete, sign out or demote the owner", async () => {
+    const refused = { ok: false, error: "This is the owner's account." };
+    expect(await admin.banUser(staff.id, owner.id, "testing the guard")).toMatchObject(refused);
+    expect(await admin.deleteUser(staff.id, owner.id, "testing the guard")).toMatchObject(refused);
+    expect(await admin.revokeSessions(staff.id, owner.id)).toMatchObject(refused);
+    expect(await admin.setRole(staff.id, owner.id, "user")).toMatchObject({ ok: false });
+    expect(await admin.setRole(staff.id, owner.id, "admin")).toMatchObject({ ok: false });
+    const [o] = await db().select().from(user).where(eq(user.id, owner.id));
+    expect(o).toMatchObject({ banned: false, role: "owner" });
+    // The owner can still sign their own sessions out.
+    expect(await admin.revokeSessions(owner.id, owner.id)).toEqual({ ok: true });
   });
 
   it("suspends an account: signed out, page gone, reason recorded and audited", async () => {

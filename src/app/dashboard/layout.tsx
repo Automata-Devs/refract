@@ -1,21 +1,13 @@
-import {
-  ChartNoAxesColumn,
-  ExternalLink,
-  Layers,
-  LayoutGrid,
-  Link2,
-  Palette,
-  QrCode,
-  Settings2,
-  ShieldCheck,
-  UserRound,
-} from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { GlassIcon } from "@/components/icons/glass-icon";
+import { NAV_ICONS } from "@/components/icons/paths";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { Scene } from "@/components/scene";
 import { buttonClass } from "@/components/ui/button";
+import { isStaff } from "@/lib/roles";
 import { readTheme } from "@/lib/validation/theme";
 import { shareImageHash } from "@/lib/share-image";
 import { getCurrentProfile } from "@/server/current-page";
@@ -49,16 +41,35 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
     {
       label: "Your page",
       items: [
-        { href: "/dashboard", label: "Overview", icon: <LayoutGrid />, exact: true },
-        { href: "/dashboard/profile", label: "Profile", icon: <UserRound /> },
-        { href: "/dashboard/links", label: "Links", icon: <Link2 /> },
-        { href: "/dashboard/appearance", label: "Appearance", icon: <Palette /> },
-        { href: "/dashboard/share", label: "Share", icon: <QrCode /> },
+        {
+          href: "/dashboard",
+          label: "Overview",
+          icon: <GlassIcon icon={NAV_ICONS.overview} />,
+          exact: true,
+        },
+        {
+          href: "/dashboard/profile",
+          label: "Profile",
+          icon: <GlassIcon icon={NAV_ICONS.profile} />,
+        },
+        { href: "/dashboard/links", label: "Links", icon: <GlassIcon icon={NAV_ICONS.links} /> },
+        {
+          href: "/dashboard/appearance",
+          label: "Appearance",
+          icon: <GlassIcon icon={NAV_ICONS.appearance} />,
+        },
+        { href: "/dashboard/share", label: "Share", icon: <GlassIcon icon={NAV_ICONS.share} /> },
       ],
     },
     {
       label: "Insights",
-      items: [{ href: "/dashboard/analytics", label: "Analytics", icon: <ChartNoAxesColumn /> }],
+      items: [
+        {
+          href: "/dashboard/analytics",
+          label: "Analytics",
+          icon: <GlassIcon icon={NAV_ICONS.analytics} />,
+        },
+      ],
     },
     {
       label: "Account",
@@ -66,7 +77,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         {
           href: "/dashboard/pages",
           label: "Pages",
-          icon: <Layers />,
+          icon: <GlassIcon icon={NAV_ICONS.pages} />,
           badge: (
             <span className="font-mono text-xs text-ink-400 tabular-nums">
               {pages.length}
@@ -74,9 +85,13 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             </span>
           ),
         },
-        { href: "/dashboard/settings", label: "Settings", icon: <Settings2 /> },
-        ...(user.role === "admin"
-          ? [{ href: "/admin", label: "Admin", icon: <ShieldCheck /> }]
+        {
+          href: "/dashboard/settings",
+          label: "Settings",
+          icon: <GlassIcon icon={NAV_ICONS.settings} />,
+        },
+        ...(isStaff(user.role)
+          ? [{ href: "/admin", label: "Admin", icon: <GlassIcon icon={NAV_ICONS.admin} /> }]
           : []),
       ],
     },
@@ -90,7 +105,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         homeHref="/dashboard"
         groups={groups}
         search={
-          user.role === "admin"
+          isStaff(user.role)
             ? [
                 ...DASHBOARD_SEARCH,
                 {

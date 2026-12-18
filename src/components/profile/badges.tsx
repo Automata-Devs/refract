@@ -1,41 +1,48 @@
-import { BadgeCheck, Crown, Handshake, Sparkles, type LucideIcon } from "lucide-react";
+import { useId } from "react";
 import { BADGES, type Badge } from "@/lib/validation/details";
+import { BADGE_ART } from "./badge-art";
 
-const ICONS: Record<Badge, LucideIcon> = {
-  staff: Crown,
-  verified: BadgeCheck,
-  early: Sparkles,
-  partner: Handshake,
-};
+/** One badge's drawing. The art is our own static markup, never user input. */
+export function BadgeArt({ badge, className }: { badge: Badge; className?: string }) {
+  const id = useId().replace(/[^\w-]/g, "");
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden
+      dangerouslySetInnerHTML={{ __html: BADGE_ART[badge](`b${id}`) }}
+    />
+  );
+}
 
 /** Staff-granted badges, shown after the name. Each has a visible tooltip and an accessible name. */
 export function Badges({ badges }: { badges: Badge[] }) {
   if (badges.length === 0) return null;
   return (
     <ul className="inline-flex items-center gap-1 align-middle" aria-label="Badges">
-      {badges.map((b) => {
-        const Icon = ICONS[b];
-        return (
-          <li key={b} className="group relative">
-            <span
-              role="img"
-              aria-label={BADGES[b].label}
-              title={BADGES[b].label}
-              tabIndex={0}
-              className="grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--accent)"
-              style={{ color: BADGES[b].color }}
-            >
-              <Icon className="size-[1.15rem] drop-shadow-[0_0_6px_currentColor]" aria-hidden />
-            </span>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-md border border-(--p-border) bg-(--p-surface) px-2 py-1 text-[0.6875rem] font-medium whitespace-nowrap text-(--p-text) opacity-0 backdrop-blur-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-            >
-              {BADGES[b].label}
-            </span>
-          </li>
-        );
-      })}
+      {badges.map((b) => (
+        <li key={b} className="group relative">
+          <span
+            role="img"
+            aria-label={BADGES[b].label}
+            title={BADGES[b].label}
+            tabIndex={0}
+            className="grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--accent)"
+          >
+            <BadgeArt
+              badge={b}
+              className="size-5 drop-shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform group-hover:scale-110 motion-reduce:transition-none"
+            />
+          </span>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-md border border-(--p-border) bg-(--p-surface) px-2 py-1 text-[0.6875rem] font-medium whitespace-nowrap text-(--p-text) opacity-0 backdrop-blur-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          >
+            {BADGES[b].label}
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

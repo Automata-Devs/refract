@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
+import { isOwner, isStaff } from "@/lib/roles";
 import { listUsers, PAGE_SIZE, USER_FILTERS, type UserFilter } from "@/server/admin";
 import {
   ago,
@@ -61,7 +62,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <span className="block truncate text-xs text-ink-400">{u.email}</span>
               </Link>
               <span className="flex flex-wrap gap-1">
-                {u.role === "admin" ? <Pill tone="accent">Admin</Pill> : null}
+                {isOwner(u.role) ? (
+                  <Pill tone="accent">Owner</Pill>
+                ) : isStaff(u.role) ? (
+                  <Pill tone="accent">Admin</Pill>
+                ) : null}
                 {u.banned ? <Pill tone="bad">Suspended</Pill> : null}
                 {!u.emailVerified ? <Pill tone="warn">Unverified</Pill> : null}
                 {u.suspended ? (

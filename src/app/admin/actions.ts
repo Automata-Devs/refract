@@ -76,7 +76,8 @@ export async function unbanUser(input: unknown) {
 
 export async function revokeSessions(input: unknown) {
   return guarded(z.object({ userId }), input, async (id, d) => {
-    await admin.revokeSessions(id, d.userId);
+    const res = await admin.revokeSessions(id, d.userId);
+    if (!res.ok) return res;
   });
 }
 

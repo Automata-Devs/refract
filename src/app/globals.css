@@ -84,6 +84,12 @@
 }
 
 @layer components {
+  /* Refract's icons: on the screen you're on, the icon's glass fills with the spectrum. */
+  [aria-current="page"] .glass-icon-fill {
+    fill: url(#refract-spectrum);
+    fill-opacity: 0.85;
+  }
+
   /*
    * Glass pane: translucent fill, inner top highlight, faint spectral edge and a specular glow
    * that follows the pointer (--mx/--my are set by <PointerLight />). Text on glass always sits

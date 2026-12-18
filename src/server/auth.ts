@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { admin, twoFactor, username } from "better-auth/plugins";
+import { defaultAc, userAc } from "better-auth/plugins/admin/access";
 import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/username";
 import { db } from "@/db";
 import { env } from "@/lib/env";
@@ -17,6 +18,8 @@ import { deleteMedia, mediaKeysOf } from "./media";
 import { deleteShareImages } from "./share-image";
 import { createProfileForUser, isExtraPageSlug } from "./profiles";
 import { authEmails } from "./auth-emails";
+
+const NO_PLUGIN_POWERS = defaultAc.newRole({ user: [], session: [] });
 
 /** Resend (our own templates) wins once configured; Firebase is the interim carrier. */
 const viaFirebase = () => !env().RESEND_API_KEY && firebaseConfigured();
@@ -116,7 +119,13 @@ function createAuth() {
         usernameValidator: async (value) =>
           usernameSchema.safeParse(value).success && !(await isExtraPageSlug(value)),
       }),
-      admin(),
+      // Staff work goes through Refract's own admin console (server/admin.ts), which writes the
+      // audit log and protects the owner. The plugin's own HTTP admin endpoints get no powers, so
+      // they can't be used to get around either.
+      admin({
+        roles: { user: userAc, admin: NO_PLUGIN_POWERS, owner: NO_PLUGIN_POWERS },
+        adminRoles: ["admin", "owner"],
+      }),
       // Authenticator-app codes for password sign-ins; Google and Discord use their own.
       twoFactor({
         issuer: "Refract",

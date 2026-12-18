@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { isStaff } from "@/lib/roles";
 import { listAudit, PAGE_SIZE } from "@/server/admin";
 import {
   dateTime,
@@ -80,7 +81,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
             <li key={r.id} className="px-4 py-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs text-ink-100">{r.action}</span>
-                {r.actorRole === "admin" ? <Pill tone="accent">staff</Pill> : null}
+                {isStaff(r.actorRole) ? <Pill tone="accent">staff</Pill> : null}
                 <span className="text-ink-300">
                   {r.actorId ? (
                     <Link href={`/admin/users/${r.actorId}`} className="hover:underline">

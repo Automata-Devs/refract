@@ -1,15 +1,8 @@
-import {
-  ArrowLeft,
-  FileText,
-  Flag,
-  Gauge,
-  Image as ImageIcon,
-  Link2,
-  ScrollText,
-  Users,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GlassIcon } from "@/components/icons/glass-icon";
+import { NAV_ICONS } from "@/components/icons/paths";
 import { Scene } from "@/components/scene";
 import { AppShell, type NavGroup } from "@/components/shell/app-shell";
 import { buttonClass } from "@/components/ui/button";
@@ -36,11 +29,16 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     {
       label: "Moderation",
       items: [
-        { href: "/admin", label: "Overview", icon: <Gauge />, exact: true },
+        {
+          href: "/admin",
+          label: "Overview",
+          icon: <GlassIcon icon={NAV_ICONS.gauge} />,
+          exact: true,
+        },
         {
           href: "/admin/reports",
           label: "Reports",
-          icon: <Flag />,
+          icon: <GlassIcon icon={NAV_ICONS.reports} />,
           badge:
             open > 0 ? (
               <span className="rounded-full bg-(--accent) px-1.5 text-[0.6875rem] font-semibold text-ink-950 tabular-nums">
@@ -49,16 +47,16 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               </span>
             ) : undefined,
         },
-        { href: "/admin/audit", label: "Audit log", icon: <ScrollText /> },
+        { href: "/admin/audit", label: "Audit log", icon: <GlassIcon icon={NAV_ICONS.audit} /> },
       ],
     },
     {
       label: "Directory",
       items: [
-        { href: "/admin/users", label: "Users", icon: <Users /> },
-        { href: "/admin/pages", label: "Pages", icon: <FileText /> },
-        { href: "/admin/links", label: "Links", icon: <Link2 /> },
-        { href: "/admin/media", label: "Media", icon: <ImageIcon /> },
+        { href: "/admin/users", label: "Users", icon: <GlassIcon icon={NAV_ICONS.users} /> },
+        { href: "/admin/pages", label: "Pages", icon: <GlassIcon icon={NAV_ICONS.file} /> },
+        { href: "/admin/links", label: "Links", icon: <GlassIcon icon={NAV_ICONS.links} /> },
+        { href: "/admin/media", label: "Media", icon: <GlassIcon icon={NAV_ICONS.media} /> },
       ],
     },
   ];

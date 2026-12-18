@@ -15,6 +15,7 @@ import {
   Pill,
   Rows,
 } from "../ui";
+import { BADGES } from "@/lib/validation/details";
 
 export const metadata: Metadata = { title: "Pages" };
 
@@ -71,7 +72,7 @@ export default async function PagesPage({ searchParams }: PageProps<"/admin/page
                   {p.ownerBanned ? <Pill tone="bad">Owner suspended</Pill> : null}
                   {p.badges.map((b) => (
                     <Pill key={b} tone="accent">
-                      {b}
+                      {BADGES[b].label}
                     </Pill>
                   ))}
                 </div>

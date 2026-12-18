@@ -2,7 +2,7 @@
 
 import { Globe } from "lucide-react";
 import { useState } from "react";
-import { SYMBOLS } from "@/components/profile/link-symbol";
+import { LinkSymbolIcon, SYMBOL_LABELS } from "@/components/profile/link-symbol";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -80,7 +80,7 @@ export function LinkIconPicker({
           className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1"
         >
           {LINK_SYMBOLS.map((name) => {
-            const { icon: Icon, label } = SYMBOLS[name];
+            const label = SYMBOL_LABELS[name];
             const on = name === symbol;
             return (
               <button
@@ -99,7 +99,7 @@ export function LinkIconPicker({
                   on && "border-(--accent)/50 bg-white/[0.08] text-(--accent)",
                 )}
               >
-                <Icon className="size-[1.125rem]" aria-hidden />
+                <LinkSymbolIcon name={name} className="size-[1.125rem]" />
               </button>
             );
           })}

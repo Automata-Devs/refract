@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { isStaff } from "@/lib/roles";
 import { auth } from "./auth";
 
 /** Session for the current request, deduplicated across a single render. */
@@ -22,6 +23,6 @@ export async function requireUser() {
 /** Admin-only pages and actions. Non-admins get a plain 404 so the area isn't advertised. */
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "admin") notFound();
+  if (!isStaff(user.role)) notFound();
   return user;
 }

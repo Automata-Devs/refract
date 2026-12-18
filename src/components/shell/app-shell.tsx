@@ -1,9 +1,11 @@
 "use client";
 
-import { Menu, Search, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GlassIcon, SpectrumDefs } from "@/components/icons/glass-icon";
+import { NAV_ICONS } from "@/components/icons/paths";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
 import { CommandMenu, useShortcutLabel } from "./command-menu";
@@ -57,8 +59,8 @@ function Nav({ groups, label }: { groups: NavGroup[]; label: string }) {
                     <span
                       aria-hidden
                       className={cn(
-                        "grid size-4 place-items-center text-ink-400 transition-colors group-hover:text-ink-200 [&_svg]:size-4",
-                        active && "text-(--accent) group-hover:text-(--accent)",
+                        "grid size-[1.125rem] place-items-center text-ink-400 transition-colors group-hover:text-ink-200 [&_svg]:size-[1.125rem]",
+                        active && "text-ink-100 group-hover:text-ink-100",
                       )}
                     >
                       {item.icon}
@@ -104,7 +106,7 @@ function SearchButton({ onClick, label }: { onClick: () => void; label: string }
       aria-keyshortcuts="Control+K Meta+K"
       className="flex h-9 w-full items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 text-[0.8125rem] text-ink-400 transition-colors hover:border-white/[0.12] hover:text-ink-200"
     >
-      <Search className="size-3.5" aria-hidden />
+      <GlassIcon icon={NAV_ICONS.search} className="size-4" />
       <span className="flex-1 text-left">
         Search<span className="sr-only"> {label}</span>
       </span>
@@ -183,6 +185,7 @@ export function AppShell({ children, mobileTitle, search, ...body }: ShellProps)
 
   return (
     <>
+      <SpectrumDefs />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-white/[0.06] bg-ink-950/75 backdrop-blur-xl lg:block">
         <SidebarBody {...body} onSearch={search ? openSearch : undefined} />
       </aside>
@@ -214,7 +217,7 @@ export function AppShell({ children, mobileTitle, search, ...body }: ShellProps)
               onClick={openSearch}
               className="grid size-10 shrink-0 place-items-center rounded-xl text-ink-200 hover:bg-white/[0.06]"
             >
-              <Search className="size-5" aria-hidden />
+              <GlassIcon icon={NAV_ICONS.search} className="size-5" />
             </button>
           ) : null}
         </div>

@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql }
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/db";
 import { account, auditLog, block, profile, report, session, user } from "@/db/schema";
+import { isOwner, isStaff } from "@/lib/roles";
 import { readBadges } from "@/lib/validation/details";
 import { deleteMedia, mediaKeysOf } from "./media";
 import { deleteShareImages } from "./share-image";
@@ -28,7 +29,7 @@ export async function overview() {
         month: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '30 days')::int`,
         verified: sql<number>`count(*) filter (where ${user.emailVerified})::int`,
         banned: sql<number>`count(*) filter (where ${user.banned})::int`,
-        admins: sql<number>`count(*) filter (where ${user.role} = 'admin')::int`,
+        admins: sql<number>`count(*) filter (where ${user.role} in ('admin', 'owner'))::int`,
       })
       .from(user),
     db()
@@ -113,7 +114,7 @@ export async function listUsers({
     filter === "new" ? sql`${user.createdAt} > now() - interval '7 days'` : undefined,
     filter === "unverified" ? eq(user.emailVerified, false) : undefined,
     filter === "banned" ? eq(user.banned, true) : undefined,
-    filter === "admins" ? eq(user.role, "admin") : undefined,
+    filter === "admins" ? inArray(user.role, ["admin", "owner"]) : undefined,
   );
   const [rows, [{ total }]] = await db().batch([
     db()
@@ -225,12 +226,16 @@ export async function getUserDetail(id: string) {
 
 type Guard = { ok: true } | { ok: false; error: string };
 
+const roleOf = async (userId: string) =>
+  (await db().select({ role: user.role }).from(user).where(eq(user.id, userId)))[0]?.role ?? null;
+
 /** Staff can't act on themselves or on other admins with these tools: that needs a second admin. */
 async function guardTarget(adminId: string, targetId: string): Promise<Guard> {
   if (adminId === targetId) return { ok: false, error: "You can't do this to your own account." };
   const [t] = await db().select({ role: user.role }).from(user).where(eq(user.id, targetId));
   if (!t) return { ok: false, error: "User not found." };
-  if (t.role === "admin") return { ok: false, error: "Remove their admin role first." };
+  if (isOwner(t.role)) return { ok: false, error: "This is the owner's account." };
+  if (isStaff(t.role)) return { ok: false, error: "Remove their admin role first." };
   return { ok: true };
 }
 
@@ -296,10 +301,13 @@ export async function unbanUser(adminId: string, userId: string, note: string) {
 }
 
 export async function revokeSessions(adminId: string, userId: string) {
+  if (adminId !== userId && isOwner(await roleOf(userId)))
+    return { ok: false as const, error: "This is the owner's account." };
   await run([
     db().delete(session).where(eq(session.userId, userId)),
     log(adminId, "admin.revoke_sessions", "user", userId),
   ]);
+  return { ok: true as const };
 }
 
 export async function verifyEmail(adminId: string, userId: string) {
@@ -311,6 +319,8 @@ export async function verifyEmail(adminId: string, userId: string) {
 
 export async function setRole(adminId: string, userId: string, role: "admin" | "user") {
   if (adminId === userId) return { ok: false as const, error: "You can't change your own role." };
+  if (isOwner(await roleOf(userId)))
+    return { ok: false as const, error: "The owner's role can't be changed here." };
   await run([
     db()
       .update(user)
