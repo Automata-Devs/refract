@@ -20,7 +20,11 @@ export function BadgeArt({ badge, className }: { badge: Badge; className?: strin
 export function Badges({ badges }: { badges: Badge[] }) {
   if (badges.length === 0) return null;
   return (
-    <ul className="inline-flex items-center gap-1 align-middle" aria-label="Badges">
+    // Wraps onto more lines rather than running past the card, following the header's alignment.
+    <ul
+      className="flex max-w-full min-w-0 flex-wrap items-center [justify-content:inherit] gap-1 align-middle"
+      aria-label="Badges"
+    >
       {badges.map((b) => (
         <li key={b} className="group relative">
           <span

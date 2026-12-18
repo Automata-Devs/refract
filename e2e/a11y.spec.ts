@@ -262,6 +262,21 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   const mine = page.getByRole("region", { name: "Your badges" });
   await expect(mine.getByRole("button", { name: /Moderator/ })).toBeVisible();
   await expect(mine.getByRole("button", { name: /Refract staff/ })).toBeVisible();
+  // However many badges a page has, they wrap inside the card instead of running off it.
+  await sql.query(
+    `update profile set badges = array['developer','tester','verified','partner','helper','translator','bughunter','ambassador','legend','supporter','staffpick','winner','second','third','launch','winter2026'] where slug = $1`,
+    [username],
+  );
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/${username}`);
+  const adult = page.getByRole("button", { name: /18 or older/ });
+  if (await adult.isVisible()) await adult.click();
+  const row = page.getByRole("list", { name: "Badges" });
+  await expect(row.getByRole("img")).toHaveCount(19);
+  const rowBox = (await row.boundingBox())!;
+  expect(rowBox.x).toBeGreaterThanOrEqual(0);
+  expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await sql.query(`update "user" set role = null where username = $1`, [username]);
   expect(csp).toEqual([]);
 
