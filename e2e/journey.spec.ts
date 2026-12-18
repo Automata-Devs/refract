@@ -117,10 +117,10 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("button", { name: "Add icon" }).click();
   await expect(page.getByRole("list", { name: "Your social icons" })).toContainText("GitHub");
   await page.getByRole("button", { name: "Add video or music" }).click();
-  await page.getByLabel("YouTube or Spotify link").fill("https://example.com/not-a-video");
+  await page.getByLabel("Video or music link").fill("https://example.com/not-a-video");
   await page.getByRole("button", { name: "Add embed" }).click();
-  await expect(page.getByText(/Paste a YouTube video/)).toBeVisible();
-  await page.getByLabel("YouTube or Spotify link").fill("https://youtu.be/dQw4w9WgXcQ");
+  await expect(page.getByText(/Paste a link to a YouTube/)).toBeVisible();
+  await page.getByLabel("Video or music link").fill("https://youtu.be/dQw4w9WgXcQ");
   await page.getByLabel("Title (optional)").fill("Trailer");
   await page.getByRole("button", { name: "Add embed" }).click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Trailer");

@@ -69,9 +69,9 @@ export default function CookiesPage() {
 
       <h2>Embedded players</h2>
       <p>
-        A page can include a YouTube or Spotify player. It stays a placeholder until you press play.
-        Only then does your browser connect to that service, which may set its own cookies under its
-        own policy.
+        A page can include a player from YouTube, Spotify, SoundCloud, Twitch, TikTok or Apple
+        Music. It stays a placeholder until you press play. Only then does your browser connect to
+        that service, which may set its own cookies under its own policy.
       </p>
     </LegalPage>
   );

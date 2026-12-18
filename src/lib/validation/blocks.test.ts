@@ -62,3 +62,11 @@ describe("content blocks", () => {
     expect(fromBlockRow({ type: "image", title: "", url: null, data: { key: 42 } })).toBeNull();
   });
 });
+
+describe("card blocks", () => {
+  it("keep the link in the url column and accept only repos and invites", () => {
+    const row = toBlockRow(contentBlockSchema.parse({ type: "card", url: "github.com/a/b" }));
+    expect(row).toMatchObject({ type: "card", url: "https://github.com/a/b", data: {} });
+    expect(contentBlockSchema.safeParse({ type: "card", url: "example.com" }).success).toBe(false);
+  });
+});

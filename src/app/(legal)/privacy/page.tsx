@@ -143,8 +143,10 @@ export default function PrivacyPage() {
         Commission&apos;s standard contractual clauses.
       </p>
       <p>
-        Pages can include YouTube or Spotify players. Nothing is loaded from those services until a
-        visitor presses play; from then on, their own privacy policies apply.
+        Pages can include players from YouTube, Spotify, SoundCloud, Twitch, TikTok and Apple Music.
+        Nothing is loaded from those services until a visitor presses play; from then on, their own
+        privacy policies apply. Cards for GitHub repositories and Discord servers are fetched by our
+        server from those services&apos; public APIs, so visitors&apos; browsers never contact them.
       </p>
       <p>We don&apos;t sell personal data and we don&apos;t show ads.</p>
 

@@ -3,7 +3,7 @@
 import { Play } from "lucide-react";
 import { useState } from "react";
 import { BrandIcon } from "@/components/ui/brand-icon";
-import { EMBED_LABEL, embedSrc, parseEmbed, platformOf } from "@/lib/platforms";
+import { EMBED_LABEL, embedSize, embedSrc, parseEmbed, platformOf } from "@/lib/platforms";
 
 /**
  * Click-to-load embed. Nothing is requested from the provider (no third-party cookies, no IP
@@ -23,13 +23,14 @@ export function EmbedBlock({
   if (!embed) return null;
   const provider = EMBED_LABEL[embed.provider];
   const label = title || `Play on ${provider}`;
-  const tall = embed.provider === "spotify" && !["track", "episode"].includes(embed.kind);
-  const size = embed.provider === "youtube" ? "aspect-video" : tall ? "h-[352px]" : "h-[152px]";
+  const size = embedSize(embed);
+  // Tall players start as a compact placeholder and grow when the visitor presses play.
+  const placeholder = size === "aspect-video" ? size : "h-[160px]";
 
   if (loaded) {
     return (
       <iframe
-        src={embedSrc(embed)}
+        src={embedSrc(embed, location.hostname)}
         title={label}
         className={`w-full rounded-(--p-radius) border-0 ${size}`}
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
@@ -45,7 +46,7 @@ export function EmbedBlock({
       type="button"
       onClick={() => setLoaded(true)}
       disabled={preview}
-      className={`group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-(--p-radius) border border-(--p-border) bg-(--p-item) p-4 text-center transition-colors enabled:hover:bg-(--p-item-hover) ${size}`}
+      className={`group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-(--p-radius) border border-(--p-border) bg-(--p-item) p-4 text-center transition-colors enabled:hover:bg-(--p-item-hover) ${placeholder}`}
     >
       <span className="grid size-12 place-items-center rounded-full bg-(--accent) text-(--on-accent) shadow-[0_8px_24px_-8px_var(--accent)] transition-transform group-enabled:group-hover:scale-105">
         <Play className="size-5 translate-x-px fill-current" aria-hidden />

@@ -14,6 +14,7 @@ import {
   profileDetailsSchema,
   socialInputSchema,
 } from "@/lib/validation/profile";
+import { cardUrl, parseCardUrl } from "@/lib/cards";
 import { contentBlockSchema, toBlockRow } from "@/lib/validation/blocks";
 import { themeSchema } from "@/lib/validation/theme";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
@@ -26,6 +27,7 @@ import {
   ownsMedia,
   putMedia,
 } from "@/server/media";
+import { fetchCardInfo } from "@/server/cards";
 import * as profiles from "@/server/profiles";
 import { requireUser } from "@/server/session";
 
@@ -172,6 +174,28 @@ export async function deleteLink(id: unknown): Promise<ActionResult> {
   return done(slug);
 }
 
+/** Cards store what the API said about the repository or server when they were added. */
+async function withCardData(row: ReturnType<typeof toBlockRow>) {
+  if (row.type !== "card") return row;
+  const target = row.url ? parseCardUrl(row.url) : null;
+  if (!target) return { error: "Paste a GitHub repository or a Discord invite link" };
+  const info = await fetchCardInfo(target);
+  if (info === null)
+    return {
+      error:
+        target.provider === "github"
+          ? "That repository doesn't exist or isn't public."
+          : "That invite has expired or doesn't exist.",
+    };
+  if (info === undefined)
+    return { error: "Couldn't reach GitHub or Discord just now. Try again in a minute." };
+  return {
+    ...row,
+    url: cardUrl(target),
+    data: { info, fetchedAt: new Date().toISOString(), gone: false },
+  };
+}
+
 const MEDIA_GONE = "One of the images isn't available. Upload it again.";
 
 export async function addContentBlock(input: unknown): Promise<ActionResult> {
@@ -179,7 +203,9 @@ export async function addContentBlock(input: unknown): Promise<ActionResult> {
   const parsed = contentBlockSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
-  const result = await profiles.addContent(user.id, toBlockRow(parsed.data), limit(plan, "blocks"));
+  const row = await withCardData(toBlockRow(parsed.data));
+  if ("error" in row) return { ok: false, error: row.error, fields: { url: row.error } };
+  const result = await profiles.addContent(user.id, row, limit(plan, "blocks"));
   return result.ok ? done(slug) : { ok: false, error: result.error };
 }
 
@@ -188,7 +214,9 @@ export async function updateContentBlock(id: unknown, input: unknown): Promise<A
   const parsed = contentBlockSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   if (!(await ownsMedia(user.id, keysIn(parsed.data)))) return { ok: false, error: MEDIA_GONE };
-  const ok = await profiles.updateContent(user.id, idSchema.parse(id), toBlockRow(parsed.data));
+  const row = await withCardData(toBlockRow(parsed.data));
+  if ("error" in row) return { ok: false, error: row.error, fields: { url: row.error } };
+  const ok = await profiles.updateContent(user.id, idSchema.parse(id), row);
   if (!ok) return { ok: false, error: "That block can't be edited. Refresh and try again." };
   after(() => collectUnusedMedia(user.id));
   return done(slug);

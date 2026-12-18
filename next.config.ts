@@ -7,6 +7,8 @@ const dev = process.env.NODE_ENV === "development";
  * scripts stay allowed for Next.js's bootstrap: per-request nonces would make every page dynamic,
  * including the static landing and legal pages.
  */
+import { EMBED_FRAME_HOSTS } from "./src/lib/embed-hosts";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
@@ -14,7 +16,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self'",
-  "frame-src https://www.youtube-nocookie.com https://open.spotify.com",
+  `frame-src ${EMBED_FRAME_HOSTS.join(" ")}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

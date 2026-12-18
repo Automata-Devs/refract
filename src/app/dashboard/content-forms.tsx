@@ -27,6 +27,7 @@ export const CONTENT_LABELS: Record<ContentType, string> = {
   countdown: "Countdown",
   divider: "Divider",
   faq: "FAQ",
+  card: "GitHub or Discord card",
 };
 
 /** A sensible starting point for each new block. */
@@ -44,6 +45,8 @@ function blank(type: ContentType): ContentBlock {
       return { type, style: "line" };
     case "faq":
       return { type, title: "", items: [{ q: "", a: "" }] };
+    case "card":
+      return { type, url: "" };
   }
 }
 
@@ -366,6 +369,22 @@ export function ContentForm({
           ) : null}
           {errors.items ? <p className="text-sm text-danger">{errors.items}</p> : null}
         </>
+      ) : null}
+
+      {draft.type === "card" ? (
+        <Field
+          label="GitHub repository or Discord invite"
+          value={draft.url}
+          inputMode="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="github.com/you/project or discord.gg/invite"
+          hint="Shows live stars or member counts, refreshed every few hours."
+          onChange={(e) => set({ url: e.target.value })}
+          error={errors.url}
+          required
+          autoFocus
+        />
       ) : null}
 
       <div className="flex justify-end gap-2">

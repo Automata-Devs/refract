@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCardUrl } from "@/lib/cards";
 import { MEDIA_KEY } from "@/lib/media";
 import { linkUrlSchema } from "./url";
 
@@ -72,6 +73,12 @@ export const contentBlockSchema = z.discriminatedUnion("type", [
       .min(1, "Add at least one question")
       .max(FAQ_MAX, `Up to ${FAQ_MAX} questions`),
   }),
+  z.object({
+    type: z.literal("card"),
+    url: linkUrlSchema.refine((u) => parseCardUrl(u) !== null, {
+      message: "Paste a GitHub repository or a Discord invite link",
+    }),
+  }),
 ]);
 
 export type ContentBlock = z.infer<typeof contentBlockSchema>;
@@ -83,16 +90,18 @@ export const CONTENT_TYPES = [
   "countdown",
   "divider",
   "faq",
+  "card",
 ] as const satisfies readonly ContentType[];
 
 /** Splits validated input into the block's columns. */
 export function toBlockRow(b: ContentBlock) {
   const { type, ...rest } = b;
   const title = "title" in rest ? rest.title : "";
-  const url = b.type === "image" && b.href ? b.href : null;
+  const url = b.type === "image" && b.href ? b.href : b.type === "card" ? b.url : null;
   const data: Record<string, unknown> = { ...rest };
   delete data.title;
   delete data.href;
+  delete data.url;
   return { type, title, url, data };
 }
 
@@ -108,6 +117,7 @@ export function fromBlockRow(row: {
     type: row.type,
     title: row.title,
     href: row.url ?? "",
+    url: row.url ?? "",
   });
   return parsed.success ? parsed.data : null;
 }

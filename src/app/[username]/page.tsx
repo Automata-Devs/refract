@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { cache } from "react";
 import { Logo } from "@/components/logo";
 import { ProfileView } from "@/components/profile/profile-view";
@@ -11,6 +12,7 @@ import { site } from "@/config/site";
 import { themeVars } from "@/lib/themes";
 import { readTheme } from "@/lib/validation/theme";
 import { usernameSchema } from "@/lib/validation/username";
+import { refreshStaleCards } from "@/server/cards";
 import { getPublicProfile } from "@/server/profiles";
 
 const load = cache(async (raw: string) => {
@@ -41,6 +43,9 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
   const p = await load((await params).username);
   if (!p) notFound();
   const theme = readTheme(p.theme);
+  if (p.blocks.some((b) => b.type === "card")) {
+    after(() => refreshStaleCards(p.blocks).catch((e) => console.error("card refresh", e)));
+  }
   return (
     <div style={themeVars(theme)} className="flex flex-1 flex-col">
       <ProfileBackground theme={theme} />

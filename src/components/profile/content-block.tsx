@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fromBlockRow } from "@/lib/validation/blocks";
 import { Countdown } from "./countdown";
+import { InfoCard } from "./info-card";
 import { RichText } from "./rich-text";
 
 const media = (key: string) => `/media/${key}`;
@@ -128,6 +129,8 @@ export function ContentBlock({
       ) : (
         <hr className="my-2 border-0 border-t border-(--p-border)" />
       );
+    case "card":
+      return <InfoCard id={block.id} data={block.data} preview={preview} />;
     case "faq":
       return (
         <div>

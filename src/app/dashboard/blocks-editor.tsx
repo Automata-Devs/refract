@@ -21,6 +21,7 @@ import {
   CalendarClock,
   CircleHelp,
   Eye,
+  SquareCode,
   EyeOff,
   GripVertical,
   Heading,
@@ -88,6 +89,7 @@ const CONTENT_ICONS: Record<ContentType, typeof Heading> = {
   countdown: Timer,
   divider: Minus,
   faq: CircleHelp,
+  card: SquareCode,
 };
 
 const isContent = (t: string): t is ContentType => (CONTENT_TYPES as readonly string[]).includes(t);
@@ -198,7 +200,8 @@ function EmbedForm({ onDone }: { onDone: () => void }) {
       }}
     >
       <Field
-        label="YouTube or Spotify link"
+        label="Video or music link"
+        hint="YouTube, Spotify, SoundCloud, Twitch, TikTok or Apple Music."
         name="url"
         inputMode="url"
         placeholder="youtube.com/watch?v=…"
@@ -371,6 +374,10 @@ function summary(b: EditorBlock) {
       return typeof d.at === "string" ? new Date(d.at).toLocaleString() : "";
     case "divider":
       return String(d.style ?? "line");
+    case "card": {
+      const info = (d.info ?? {}) as { name?: string };
+      return [info.name, b.url].filter(Boolean).join(" · ");
+    }
     case "faq":
       return count(Array.isArray(d.items) ? d.items.length : 0, "question");
     default:

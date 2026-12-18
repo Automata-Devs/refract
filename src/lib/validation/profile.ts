@@ -66,7 +66,8 @@ export const embedInputSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["url"],
-        message: "Paste a YouTube video or a Spotify track, album, playlist or episode link",
+        message:
+          "Paste a link to a YouTube, Spotify, SoundCloud, Twitch, TikTok or Apple Music page",
       });
       return z.NEVER;
     }

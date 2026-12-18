@@ -124,7 +124,7 @@ export async function getLinkTarget(blockId: string) {
     .where(
       and(
         eq(block.id, blockId),
-        inArray(block.type, ["link", "social", "image"]),
+        inArray(block.type, ["link", "social", "image", "card"]),
         eq(block.visible, true),
         eq(profile.published, true),
         isNull(profile.suspendedAt),
