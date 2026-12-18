@@ -28,6 +28,48 @@ For each report the admin picks an action and writes a statement of reasons:
 - The owner sees the statement in a banner on their dashboard, with a reference number and an appeal link (`/contact?reason=other&ref=…`).
 - A hidden page can be restored from the **Handled** tab.
 
+## Admin console
+
+The console lives at `/admin`. The **Admin** link in the dashboard header appears only for admins.
+
+| Section   | What it's for                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| Overview  | Open reports, disabled links, suspensions, totals and 30-day signup and view charts               |
+| Reports   | The report queue (above)                                                                          |
+| Users     | Search by username, name, email or ID. Filters: new, unverified, suspended, admins                |
+| User page | Account, sign-in methods, sessions, pages, badges, reports, activity, staff notes and all actions |
+| Pages     | Every page, with live, draft and hidden filters plus the most-viewed                              |
+| Links     | Every outbound link. Search a domain (e.g. `bit.ly`) to find and disable all links to it          |
+| Media     | Recent uploads, with removal                                                                      |
+| Audit log | Everything recorded in `audit_log`, filterable by kind and by who did it                          |
+
+Actions on a user page:
+
+| Action                    | Notes                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Verify email              | Marks the address as verified                                                                                           |
+| Sign out everywhere       | Deletes all sessions                                                                                                    |
+| Make admin / remove admin | Making someone an admin needs their username typed to confirm. Removing the role signs them out                         |
+| Suspend / lift            | A reason is required. Suspending bans the user, signs them out and hides their pages                                    |
+| Hide / restore page       | Per page, with a reason                                                                                                 |
+| Delete account            | Permanent. Needs the username or email typed to confirm. Removes uploads too, and the audit log keeps the username only |
+| Staff note                | Internal only, never shown to the user                                                                                  |
+
+**Safeguards**
+
+- Admins can't act on their own account or on another admin. Remove the other admin's role first.
+- Every action needs a reason of at least 10 characters. The reason is stored in `audit_log`.
+
+**Statements of reasons**
+
+- Actions taken without a report create an already-handled report "Opened by Refract staff." This means the owner gets a DSA statement of reasons with an appeal link, as for reported content.
+- Removing an upload shows the owner a "file removed" notice for 30 days.
+
+**Email**
+
+- Users are not emailed about any of these actions yet, because sending needs a Resend key and a verified domain.
+- A suspended user can't sign in to see the statement. Appeals go through `/contact`.
+
 ## Retention
 
 `purgeExpired` (`src/server/analytics.ts`) deletes the following:

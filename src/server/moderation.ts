@@ -79,6 +79,7 @@ export async function listReports(status: "open" | "handled") {
       slug: profile.slug,
       suspended: isNotNull(profile.suspendedAt),
       ownerBanned: user.banned,
+      ownerId: user.id,
       blockId: report.blockId,
       blockTitle: block.title,
       blockUrl: block.url,
@@ -193,7 +194,8 @@ export async function moderationNotices(userId: string) {
       handledAt: report.handledAt,
       blockTitle: block.title,
       pageSuspended: isNotNull(profile.suspendedAt),
-      linkDisabled: sql<boolean>`${block.safety} = 'flagged'`,
+      linkDisabled: sql<boolean>`coalesce(${block.safety} = 'flagged', false)`,
+      mediaRemoved: sql<boolean>`${report.details} = 'Refract staff removed an uploaded file.'`,
     })
     .from(report)
     .innerJoin(profile, eq(profile.id, report.profileId))
@@ -202,7 +204,10 @@ export async function moderationNotices(userId: string) {
       and(
         eq(profile.userId, userId),
         eq(report.status, "actioned"),
-        sql`(${profile.suspendedAt} is not null or ${block.safety} = 'flagged')`,
+        // Removed uploads are one-off actions, so they're shown for 30 days.
+        sql`(${profile.suspendedAt} is not null or ${block.safety} = 'flagged'
+          or (${report.details} = 'Refract staff removed an uploaded file.'
+              and ${report.handledAt} > now() - interval '30 days'))`,
       ),
     )
     .orderBy(desc(report.handledAt))

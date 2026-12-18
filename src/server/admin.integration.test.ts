@@ -1,0 +1,164 @@
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const hasDb = !!process.env.DATABASE_URL;
+
+describe.skipIf(!hasDb)("admin tools", async () => {
+  process.env.KV_FS_FALLBACK = "1";
+  const { db } = await import("@/db");
+  const { auditLog, block, profile, session, user } = await import("@/db/schema");
+  const admin = await import("./admin");
+  const profiles = await import("./profiles");
+  const media = await import("./media");
+  const { audit } = await import("./audit");
+  const { moderationNotices } = await import("./moderation");
+  const run = Date.now().toString(36);
+  const mk = (name: string, role?: string) => ({
+    id: `test-adm-${name}-${run}`,
+    username: `adm_${name}_${run}`,
+    role,
+  });
+  const staff = mk("staff", "admin");
+  const other = mk("other", "admin");
+  const target = mk("target");
+  const all = [staff, other, target];
+
+  beforeAll(async () => {
+    for (const u of all) {
+      await db()
+        .insert(user)
+        .values({
+          id: u.id,
+          name: u.username,
+          email: `${u.username}@example.test`,
+          username: u.username,
+          emailVerified: true,
+          role: u.role,
+        });
+      await profiles.createProfileForUser({
+        userId: u.id,
+        username: u.username,
+        displayName: u.username,
+      });
+    }
+    await profiles.setPublished(target.id, true);
+  });
+
+  afterAll(async () => {
+    await db()
+      .delete(auditLog)
+      .where(inArray(auditLog.actorId, [staff.id, target.id]));
+    await db()
+      .delete(user)
+      .where(
+        inArray(
+          user.id,
+          all.map((u) => u.id),
+        ),
+      );
+  });
+
+  it("refuses to act on yourself or on another admin", async () => {
+    expect(await admin.banUser(staff.id, staff.id, "testing the guard")).toMatchObject({
+      ok: false,
+    });
+    expect(await admin.banUser(staff.id, other.id, "testing the guard")).toMatchObject({
+      ok: false,
+      error: "Remove their admin role first.",
+    });
+    expect(await admin.deleteUser(staff.id, other.id, "testing the guard")).toMatchObject({
+      ok: false,
+    });
+    expect(await admin.setRole(staff.id, staff.id, "user")).toMatchObject({ ok: false });
+    const [o] = await db().select().from(user).where(eq(user.id, other.id));
+    expect(o).toMatchObject({ banned: false, role: "admin" });
+  });
+
+  it("suspends an account: signed out, page gone, reason recorded and audited", async () => {
+    await db()
+      .insert(session)
+      .values({
+        id: `s-${run}`,
+        token: `t-${run}`,
+        userId: target.id,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+    expect(await profiles.getPublicProfile(target.username)).not.toBeNull();
+    expect(await admin.banUser(staff.id, target.id, "Impersonation, terms §4")).toEqual({
+      ok: true,
+    });
+    expect(await profiles.getPublicProfile(target.username)).toBeNull();
+    expect(await db().select().from(session).where(eq(session.userId, target.id))).toHaveLength(0);
+    const [log] = await db()
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.targetId, target.id))
+      .orderBy(auditLog.id);
+    expect(log).toMatchObject({ actorId: staff.id, action: "admin.ban" });
+
+    await admin.unbanUser(staff.id, target.id, "appeal accepted");
+    expect(await profiles.getPublicProfile(target.username)).not.toBeNull();
+  });
+
+  it("hides a page and tells the owner why (DSA statement of reasons)", async () => {
+    const own = (await profiles.getOwnProfile(target.id))!;
+    await admin.suspendPage(staff.id, own.id, "Phishing links, terms §5");
+    expect(await profiles.getPublicProfile(target.username)).toBeNull();
+    const notices = await moderationNotices(target.id);
+    expect(notices[0]).toMatchObject({ pageSuspended: true, decision: "Phishing links, terms §5" });
+    await db().update(profile).set({ suspendedAt: null }).where(eq(profile.id, own.id));
+  });
+
+  it("disables and re-enables a link", async () => {
+    const res = await profiles.addLink(target.id, { title: "x", url: "https://example.com/" }, 50);
+    if (!res.ok) throw new Error(res.error);
+    expect(await admin.setLinkSafety(staff.id, res.id, "flagged", "Malware download")).toBe(true);
+    expect(await profiles.getLinkTarget(res.id)).toMatchObject({ safety: "flagged" });
+    expect((await moderationNotices(target.id)).some((n) => n.linkDisabled)).toBe(true);
+    await admin.setLinkSafety(staff.id, res.id, "safe", "");
+    const [b] = await db().select().from(block).where(eq(block.id, res.id));
+    expect(b.safety).toBe("safe");
+  });
+
+  it("removes an upload, clears the avatar and notifies the owner", async () => {
+    const key = media.newAvatarKey("webp");
+    await media.putMedia(key, new Uint8Array([1, 2, 3]));
+    await audit(target.id, "avatar.upload", { type: "media", id: key });
+    await profiles.setAvatar(target.id, key);
+    expect((await admin.listMedia(0)).rows.some((m) => m.key === key)).toBe(true);
+    await admin.removeMedia(staff.id, key, "Graphic violence, terms §4");
+    expect(await media.getMedia(key)).toBeNull();
+    expect((await profiles.getOwnProfile(target.id))?.avatarKey).toBeNull();
+    expect((await moderationNotices(target.id)).some((n) => n.mediaRemoved)).toBe(true);
+    expect((await admin.listMedia(0)).rows.some((m) => m.key === key)).toBe(false);
+  });
+
+  it("searches safely: LIKE wildcards in the query are literal", async () => {
+    expect((await admin.listUsers({ q: target.username, filter: "all", page: 0 })).total).toBe(1);
+    expect((await admin.listUsers({ q: "%", filter: "all", page: 0 })).total).toBe(0);
+    expect(
+      (await admin.listUsers({ q: "", filter: "admins", page: 0 })).rows.map((r) => r.id),
+    ).toEqual(expect.arrayContaining([staff.id, other.id]));
+  });
+
+  it("summarises the platform", async () => {
+    const o = await admin.overview();
+    expect(o.users.total).toBeGreaterThanOrEqual(3);
+    expect(o.series).toHaveLength(30);
+  });
+
+  it("deletes an account with everything in it", async () => {
+    expect(await admin.deleteUser(staff.id, target.id, "Requested by the owner")).toEqual({
+      ok: true,
+    });
+    expect(await db().select().from(user).where(eq(user.id, target.id))).toHaveLength(0);
+    const [log] = await db()
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "admin.delete_user"))
+      .orderBy(auditLog.id)
+      .limit(1)
+      .offset(0);
+    expect(log.metadata).not.toHaveProperty("email");
+  });
+});

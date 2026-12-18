@@ -1,3 +1,4 @@
+import { neon } from "@neondatabase/serverless";
 import { expect, test } from "@playwright/test";
 import { cspViolations, expectAccessible, latestEmailLink } from "./helpers";
 
@@ -69,6 +70,81 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Share" }).click();
   await expectAccessible(page, "share dialog");
+  expect(csp).toEqual([]);
+
+  // Admin console: promote this account, act on a throwaway target, scan every screen.
+  const sql = neon(process.env.DATABASE_URL!);
+  const target = `${username}_t`;
+  await sql.query(`update "user" set role = 'admin' where username = $1`, [username]);
+  await sql.query(
+    `insert into "user" (id, name, email, username, email_verified) values ($1, $2, $3, $2, true)`,
+    [`e2e-${target}`, target, `${target}@example.test`],
+  );
+  await sql.query(
+    `insert into profile (id, user_id, slug, display_name, theme, published) values (gen_random_uuid()::text, $1, $2, $2, '{}'::jsonb, true)`,
+    [`e2e-${target}`, target],
+  );
+  expect((await page.request.get(`/${target}`)).status()).toBe(200);
+
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Admin" })
+    .getByRole("link", { name: "Users" })
+    .click();
+  await page.getByRole("searchbox").fill(target);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("link", { name: new RegExp(`@${target}`) }).click();
+  await expect(page.getByRole("heading", { name: `@${target}` })).toBeVisible();
+  await page.getByRole("button", { name: "Suspend account" }).click();
+  const dialog = page.getByRole("dialog", { name: `Suspend @${target}?` });
+  await dialog.getByLabel("Statement of reasons").fill("Short");
+  await dialog.getByRole("button", { name: "Suspend account" }).click();
+  await expect(dialog.getByText(/at least 10 characters/)).toBeVisible();
+  await dialog.getByLabel("Statement of reasons").fill("Impersonates another creator (terms §4).");
+  await dialog.getByRole("button", { name: "Suspend account" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Suspended", { exact: true }).first()).toBeVisible();
+  expect((await page.request.get(`/${target}`)).status()).toBe(404);
+
+  const me = page.url();
+  await page.goto("/admin/audit?action=admin.");
+  await expect(page.getByRole("list", { name: "Audit entries" })).toContainText("admin.ban");
+  await expect(page.getByRole("list", { name: "Audit entries" })).toContainText("terms §4");
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of [
+      "/admin",
+      "/admin/reports",
+      "/admin/users",
+      "/admin/pages",
+      "/admin/links?filter=all",
+      "/admin/media",
+      "/admin/audit",
+      me,
+    ]) {
+      await page.goto(path);
+      await expectAccessible(page, `${path} @${width}`);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        `${path} @${width} overflows`,
+      ).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // An admin can't suspend themselves; deleting the target needs its username typed out.
+  await page.goto(me);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const del = page.getByRole("dialog", { name: /Delete @/ });
+  await del.getByLabel("Reason (kept in the audit log)").fill("Test account clean-up");
+  await expect(del.getByRole("button", { name: "Delete account" })).toBeDisabled();
+  await del.getByLabel(`Type ${target} to confirm`).fill(target);
+  await del.getByRole("button", { name: "Delete account" }).click();
+  await expect(page).toHaveURL(/\/admin\/users\?deleted=1/);
+  expect((await sql.query(`select 1 from "user" where username = $1`, [target])).length).toBe(0);
   expect(csp).toEqual([]);
 
   // Clean up through the UI, like a real user.

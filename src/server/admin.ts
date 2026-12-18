@@ -1,0 +1,588 @@
+import "server-only";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import { db } from "@/db";
+import { account, auditLog, block, profile, report, session, user } from "@/db/schema";
+import { readBadges } from "@/lib/validation/details";
+import { deleteMedia, mediaKeysOf } from "./media";
+
+/*
+ * Staff tools. Every function here assumes the caller already checked `requireAdmin()`; every
+ * change writes an audit_log row in the same batch, so a change and its record can't diverge.
+ */
+
+export const PAGE_SIZE = 40;
+const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+// ---------------------------------------------------------------------------------------------
+// Overview
+
+export async function overview() {
+  const [[users], [pages], [reports], [links], events, series, [uploads]] = await db().batch([
+    db()
+      .select({
+        total: count(),
+        day: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '1 day')::int`,
+        week: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '7 days')::int`,
+        month: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '30 days')::int`,
+        verified: sql<number>`count(*) filter (where ${user.emailVerified})::int`,
+        banned: sql<number>`count(*) filter (where ${user.banned})::int`,
+        admins: sql<number>`count(*) filter (where ${user.role} = 'admin')::int`,
+      })
+      .from(user),
+    db()
+      .select({
+        total: count(),
+        published: sql<number>`count(*) filter (where ${profile.published})::int`,
+        suspended: sql<number>`count(*) filter (where ${profile.suspendedAt} is not null)::int`,
+        views: sql<number>`coalesce(sum(${profile.viewCount}), 0)::float8`,
+      })
+      .from(profile),
+    db()
+      .select({
+        open: sql<number>`count(*) filter (where ${report.status} = 'open')::int`,
+        week: sql<number>`count(*) filter (where ${report.createdAt} > now() - interval '7 days')::int`,
+      })
+      .from(report),
+    db()
+      .select({
+        total: count(),
+        flagged: sql<number>`count(*) filter (where ${block.safety} = 'flagged')::int`,
+        unchecked: sql<number>`count(*) filter (where ${block.safety} = 'unchecked')::int`,
+      })
+      .from(block)
+      .where(isNotNull(block.url)),
+    db().execute<{ views: number; clicks: number }>(sql`
+      select count(*) filter (where type = 'view')::int as views,
+             count(*) filter (where type = 'click')::int as clicks
+      from event where created_at > now() - interval '7 days'`),
+    db().execute<{ day: string; signups: number; views: number }>(sql`
+      select to_char(d, 'YYYY-MM-DD') as day,
+        (select count(*) from "user" u
+          where u.created_at >= d and u.created_at < d + interval '1 day')::int as signups,
+        (select count(*) from event e where e.type = 'view'
+          and e.created_at >= d and e.created_at < d + interval '1 day')::int as views
+      from generate_series(date_trunc('day', now()) - interval '29 days', date_trunc('day', now()), interval '1 day') d
+      order by d`),
+    db()
+      .select({ week: count() })
+      .from(auditLog)
+      .where(
+        and(
+          inArray(auditLog.action, ["media.upload", "avatar.upload"]),
+          sql`${auditLog.createdAt} > now() - interval '7 days'`,
+        ),
+      ),
+  ]);
+  return {
+    users,
+    pages: { ...pages, views: Number(pages.views) },
+    reports,
+    links,
+    events: events.rows[0] ?? { views: 0, clicks: 0 },
+    series: series.rows,
+    uploads,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Users
+
+export const USER_FILTERS = ["all", "new", "unverified", "banned", "admins"] as const;
+export type UserFilter = (typeof USER_FILTERS)[number];
+
+export async function listUsers({
+  q,
+  filter,
+  page,
+}: {
+  q: string;
+  filter: UserFilter;
+  page: number;
+}) {
+  const where = and(
+    q
+      ? or(
+          ilike(user.username, like(q)),
+          ilike(user.email, like(q)),
+          ilike(user.name, like(q)),
+          eq(user.id, q),
+        )
+      : undefined,
+    filter === "new" ? sql`${user.createdAt} > now() - interval '7 days'` : undefined,
+    filter === "unverified" ? eq(user.emailVerified, false) : undefined,
+    filter === "banned" ? eq(user.banned, true) : undefined,
+    filter === "admins" ? eq(user.role, "admin") : undefined,
+  );
+  const [rows, [{ total }]] = await db().batch([
+    db()
+      .select({
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        email: user.email,
+        emailVerified: user.emailVerified,
+        role: user.role,
+        banned: user.banned,
+        createdAt: user.createdAt,
+        slug: profile.slug,
+        published: profile.published,
+        suspended: isNotNull(profile.suspendedAt),
+        views: profile.viewCount,
+      })
+      .from(user)
+      .leftJoin(profile, eq(profile.userId, user.id))
+      .where(where)
+      .orderBy(desc(user.createdAt))
+      .limit(PAGE_SIZE)
+      .offset(page * PAGE_SIZE),
+    db().select({ total: count() }).from(user).where(where),
+  ]);
+  return { rows, total };
+}
+
+export async function getUserDetail(id: string) {
+  const [[u], accounts, sessions, pages] = await db().batch([
+    db().select().from(user).where(eq(user.id, id)).limit(1),
+    db()
+      .select({ provider: account.providerId, createdAt: account.createdAt })
+      .from(account)
+      .where(eq(account.userId, id)),
+    db()
+      .select({
+        count: count(),
+        lastActive: sql<Date | null>`max(${session.updatedAt})`,
+      })
+      .from(session)
+      .where(and(eq(session.userId, id), sql`${session.expiresAt} > now()`)),
+    db()
+      .select({
+        id: profile.id,
+        slug: profile.slug,
+        displayName: profile.displayName,
+        published: profile.published,
+        suspendedAt: profile.suspendedAt,
+        badges: profile.badges,
+        views: profile.viewCount,
+        createdAt: profile.createdAt,
+        blocks: sql<number>`(select count(*) from ${block} where ${block.profileId} = ${profile.id})::int`,
+        flaggedLinks: sql<number>`(select count(*) from ${block} where ${block.profileId} = ${profile.id} and ${block.safety} = 'flagged')::int`,
+      })
+      .from(profile)
+      .where(eq(profile.userId, id))
+      .orderBy(asc(profile.createdAt)),
+  ]);
+  if (!u) return null;
+  const pageIds = pages.map((p) => p.id);
+  const targets = [id, ...pageIds];
+  const [reports, history] = await db().batch([
+    db()
+      .select({
+        id: report.id,
+        reason: report.reason,
+        status: report.status,
+        decision: report.decision,
+        createdAt: report.createdAt,
+      })
+      .from(report)
+      .where(pageIds.length ? inArray(report.profileId, pageIds) : sql`false`)
+      .orderBy(desc(report.createdAt))
+      .limit(20),
+    db()
+      .select({
+        id: auditLog.id,
+        action: auditLog.action,
+        actorId: auditLog.actorId,
+        actor: user.username,
+        targetType: auditLog.targetType,
+        targetId: auditLog.targetId,
+        metadata: auditLog.metadata,
+        createdAt: auditLog.createdAt,
+      })
+      .from(auditLog)
+      .leftJoin(user, eq(user.id, auditLog.actorId))
+      .where(or(eq(auditLog.actorId, id), inArray(auditLog.targetId, targets)))
+      .orderBy(desc(auditLog.createdAt))
+      .limit(60),
+  ]);
+  return {
+    user: u,
+    accounts,
+    sessions: sessions[0],
+    pages: pages.map((p) => ({ ...p, badges: readBadges(p.badges) })),
+    reports,
+    history,
+  };
+}
+
+type Guard = { ok: true } | { ok: false; error: string };
+
+/** Staff can't act on themselves or on other admins with these tools: that needs a second admin. */
+async function guardTarget(adminId: string, targetId: string): Promise<Guard> {
+  if (adminId === targetId) return { ok: false, error: "You can't do this to your own account." };
+  const [t] = await db().select({ role: user.role }).from(user).where(eq(user.id, targetId));
+  if (!t) return { ok: false, error: "User not found." };
+  if (t.role === "admin") return { ok: false, error: "Remove their admin role first." };
+  return { ok: true };
+}
+
+const log = (
+  adminId: string,
+  action: string,
+  targetType: string,
+  targetId: string,
+  metadata: Record<string, unknown> = {},
+) => db().insert(auditLog).values({ actorId: adminId, action, targetType, targetId, metadata });
+
+/**
+ * A restriction made without a user report still needs a statement of reasons the owner can see
+ * (DSA art. 17). It's stored as an actioned report so it shows in the owner's dashboard banner
+ * and in the handled-reports list, with the same appeal route.
+ */
+const staffDecision = (
+  adminId: string,
+  values: { profileId: string; blockId?: string; statement: string; details?: string },
+) =>
+  db()
+    .insert(report)
+    .values({
+      profileId: values.profileId,
+      blockId: values.blockId ?? null,
+      reason: "other",
+      details: values.details ?? STAFF_DETAILS,
+      status: "actioned",
+      decision: values.statement,
+      handledBy: adminId,
+      handledAt: new Date(),
+    });
+
+export const STAFF_DETAILS = "Opened by Refract staff.";
+export const MEDIA_REMOVED = "Refract staff removed an uploaded file.";
+
+const run = (ops: BatchItem<"pg">[]) => db().batch(ops as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+
+export async function banUser(adminId: string, userId: string, reason: string): Promise<Guard> {
+  const g = await guardTarget(adminId, userId);
+  if (!g.ok) return g;
+  const pages = await db()
+    .select({ id: profile.id })
+    .from(profile)
+    .where(eq(profile.userId, userId));
+  await run([
+    db().update(user).set({ banned: true, banReason: reason }).where(eq(user.id, userId)),
+    db().delete(session).where(eq(session.userId, userId)),
+    ...pages.map((p) => staffDecision(adminId, { profileId: p.id, statement: reason })),
+    log(adminId, "admin.ban", "user", userId, { reason }),
+  ]);
+  return { ok: true };
+}
+
+export async function unbanUser(adminId: string, userId: string, note: string) {
+  await run([
+    db()
+      .update(user)
+      .set({ banned: false, banReason: null, banExpires: null })
+      .where(eq(user.id, userId)),
+    log(adminId, "admin.unban", "user", userId, { note }),
+  ]);
+}
+
+export async function revokeSessions(adminId: string, userId: string) {
+  await run([
+    db().delete(session).where(eq(session.userId, userId)),
+    log(adminId, "admin.revoke_sessions", "user", userId),
+  ]);
+}
+
+export async function verifyEmail(adminId: string, userId: string) {
+  await run([
+    db().update(user).set({ emailVerified: true }).where(eq(user.id, userId)),
+    log(adminId, "admin.verify_email", "user", userId),
+  ]);
+}
+
+export async function setRole(adminId: string, userId: string, role: "admin" | "user") {
+  if (adminId === userId) return { ok: false as const, error: "You can't change your own role." };
+  await run([
+    db()
+      .update(user)
+      .set({ role: role === "admin" ? "admin" : null })
+      .where(eq(user.id, userId)),
+    // A demoted admin must sign in again so the old role can't linger in a session.
+    ...(role === "user" ? [db().delete(session).where(eq(session.userId, userId))] : []),
+    log(adminId, "admin.set_role", "user", userId, { role }),
+  ]);
+  return { ok: true as const };
+}
+
+export async function addNote(adminId: string, userId: string, note: string) {
+  await log(adminId, "admin.note", "user", userId, { note });
+}
+
+/** Permanently deletes an account and everything in it, including uploaded media. */
+export async function deleteUser(adminId: string, userId: string, reason: string): Promise<Guard> {
+  const g = await guardTarget(adminId, userId);
+  if (!g.ok) return g;
+  const [u] = await db()
+    .select({ email: user.email, username: user.username })
+    .from(user)
+    .where(eq(user.id, userId));
+  const keys = await mediaKeysOf(userId);
+  await Promise.all(keys.map(deleteMedia));
+  const { deleteFirebaseMirror } = await import("./firebase-mailer");
+  await deleteFirebaseMirror(u.email).catch(() => undefined);
+  // The audit row keeps the username for the record, never the email address.
+  await run([
+    log(adminId, "admin.delete_user", "user", userId, { username: u.username, reason }),
+    db().delete(user).where(eq(user.id, userId)),
+  ]);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pages
+
+export const PAGE_FILTERS = ["all", "published", "drafts", "suspended", "popular"] as const;
+export type PageFilter = (typeof PAGE_FILTERS)[number];
+
+export async function listPages({
+  q,
+  filter,
+  page,
+}: {
+  q: string;
+  filter: PageFilter;
+  page: number;
+}) {
+  const where = and(
+    q
+      ? or(
+          ilike(profile.slug, like(q)),
+          ilike(profile.displayName, like(q)),
+          ilike(profile.bio, like(q)),
+        )
+      : undefined,
+    filter === "published"
+      ? and(eq(profile.published, true), isNull(profile.suspendedAt))
+      : undefined,
+    filter === "drafts" ? eq(profile.published, false) : undefined,
+    filter === "suspended" ? isNotNull(profile.suspendedAt) : undefined,
+  );
+  const [rows, [{ total }]] = await db().batch([
+    db()
+      .select({
+        id: profile.id,
+        slug: profile.slug,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        published: profile.published,
+        suspendedAt: profile.suspendedAt,
+        views: profile.viewCount,
+        badges: profile.badges,
+        createdAt: profile.createdAt,
+        updatedAt: profile.updatedAt,
+        ownerId: user.id,
+        ownerBanned: user.banned,
+        blocks: sql<number>`(select count(*) from ${block} where ${block.profileId} = ${profile.id})::int`,
+      })
+      .from(profile)
+      .innerJoin(user, eq(user.id, profile.userId))
+      .where(where)
+      .orderBy(filter === "popular" ? desc(profile.viewCount) : desc(profile.updatedAt))
+      .limit(PAGE_SIZE)
+      .offset(page * PAGE_SIZE),
+    db().select({ total: count() }).from(profile).where(where),
+  ]);
+  return { rows: rows.map((r) => ({ ...r, badges: readBadges(r.badges) })), total };
+}
+
+export async function suspendPage(adminId: string, profileId: string, statement: string) {
+  await run([
+    db().update(profile).set({ suspendedAt: new Date() }).where(eq(profile.id, profileId)),
+    staffDecision(adminId, { profileId, statement }),
+    log(adminId, "admin.suspend_page", "profile", profileId, { reason: statement }),
+  ]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Links
+
+export const LINK_FILTERS = ["flagged", "unchecked", "all"] as const;
+export type LinkFilter = (typeof LINK_FILTERS)[number];
+
+export async function listLinks({
+  q,
+  filter,
+  page,
+}: {
+  q: string;
+  filter: LinkFilter;
+  page: number;
+}) {
+  const where = and(
+    isNotNull(block.url),
+    q ? or(ilike(block.url, like(q)), ilike(block.title, like(q))) : undefined,
+    filter === "flagged" ? eq(block.safety, "flagged") : undefined,
+    filter === "unchecked" ? eq(block.safety, "unchecked") : undefined,
+  );
+  const [rows, [{ total }]] = await db().batch([
+    db()
+      .select({
+        id: block.id,
+        type: block.type,
+        title: block.title,
+        url: block.url,
+        safety: block.safety,
+        visible: block.visible,
+        updatedAt: block.updatedAt,
+        profileId: profile.id,
+        slug: profile.slug,
+        ownerId: profile.userId,
+        clicks: sql<number>`(select count(*) from event e where e.block_id = ${block.id} and e.type = 'click')::int`,
+      })
+      .from(block)
+      .innerJoin(profile, eq(profile.id, block.profileId))
+      .where(where)
+      .orderBy(desc(block.updatedAt))
+      .limit(PAGE_SIZE)
+      .offset(page * PAGE_SIZE),
+    db().select({ total: count() }).from(block).where(where),
+  ]);
+  return { rows, total };
+}
+
+export async function setLinkSafety(
+  adminId: string,
+  blockId: string,
+  safety: "flagged" | "safe",
+  statement: string,
+) {
+  const [b] = await db()
+    .select({ profileId: block.profileId })
+    .from(block)
+    .where(eq(block.id, blockId));
+  if (!b) return false;
+  await run([
+    db().update(block).set({ safety, safetyCheckedAt: new Date() }).where(eq(block.id, blockId)),
+    ...(safety === "flagged"
+      ? [staffDecision(adminId, { profileId: b.profileId, blockId, statement })]
+      : []),
+    log(adminId, safety === "flagged" ? "admin.flag_link" : "admin.clear_link", "block", blockId, {
+      reason: statement,
+      profileId: b.profileId,
+    }),
+  ]);
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Media
+
+/** Recent uploads that haven't been deleted, newest first. */
+export async function listMedia(page: number) {
+  const deleted = sql`not exists (select 1 from ${auditLog} d where d.action in ('media.delete', 'admin.media.delete') and d.target_id = ${auditLog.targetId})`;
+  const where = and(inArray(auditLog.action, ["media.upload", "avatar.upload"]), deleted);
+  const [rows, [{ total }]] = await db().batch([
+    db()
+      .select({
+        key: auditLog.targetId,
+        action: auditLog.action,
+        bytes: sql<number | null>`(${auditLog.metadata}->>'bytes')::int`,
+        createdAt: auditLog.createdAt,
+        userId: auditLog.actorId,
+        username: user.username,
+      })
+      .from(auditLog)
+      .leftJoin(user, eq(user.id, auditLog.actorId))
+      .where(where)
+      .orderBy(desc(auditLog.createdAt))
+      .limit(PAGE_SIZE)
+      .offset(page * PAGE_SIZE),
+    db().select({ total: count() }).from(auditLog).where(where),
+  ]);
+  return { rows: rows.filter((r): r is typeof r & { key: string } => !!r.key), total };
+}
+
+/** Removes a file and anything on the owner's profile that points at it. */
+export async function removeMedia(adminId: string, key: string, reason: string) {
+  const [up] = await db()
+    .select({ userId: auditLog.actorId })
+    .from(auditLog)
+    .where(
+      and(inArray(auditLog.action, ["media.upload", "avatar.upload"]), eq(auditLog.targetId, key)),
+    )
+    .limit(1);
+  await deleteMedia(key);
+  const ops: BatchItem<"pg">[] = [
+    log(adminId, "admin.media.delete", "media", key, { reason, owner: up?.userId }),
+  ];
+  if (up?.userId) {
+    ops.push(
+      db()
+        .update(profile)
+        .set({ avatarKey: null })
+        .where(and(eq(profile.userId, up.userId), eq(profile.avatarKey, key))),
+    );
+    // Theme references (backgrounds, banner, music) fall back to defaults when the file is gone:
+    // the profile renders without it, and the owner sees the file is missing in the editor.
+    const pages = await db()
+      .select({ id: profile.id })
+      .from(profile)
+      .where(eq(profile.userId, up.userId));
+    for (const p of pages) {
+      ops.push(
+        staffDecision(adminId, { profileId: p.id, statement: reason, details: MEDIA_REMOVED }),
+      );
+    }
+  }
+  await run(ops);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Audit log
+
+export async function listAudit({
+  action,
+  actor,
+  page,
+}: {
+  action: string;
+  actor: string;
+  page: number;
+}) {
+  const where = and(
+    action ? ilike(auditLog.action, `${action.replace(/[\\%_]/g, "")}%`) : undefined,
+    actor ? or(ilike(user.username, like(actor)), eq(auditLog.actorId, actor)) : undefined,
+  );
+  const [rows, [{ total }]] = await db().batch([
+    db()
+      .select({
+        id: auditLog.id,
+        action: auditLog.action,
+        actorId: auditLog.actorId,
+        actor: user.username,
+        actorRole: user.role,
+        targetType: auditLog.targetType,
+        targetId: auditLog.targetId,
+        metadata: auditLog.metadata,
+        createdAt: auditLog.createdAt,
+      })
+      .from(auditLog)
+      .leftJoin(user, eq(user.id, auditLog.actorId))
+      .where(where)
+      .orderBy(desc(auditLog.createdAt))
+      .limit(PAGE_SIZE)
+      .offset(page * PAGE_SIZE),
+    db()
+      .select({ total: count() })
+      .from(auditLog)
+      .leftJoin(user, eq(user.id, auditLog.actorId))
+      .where(where),
+  ]);
+  return { rows, total };
+}
+
+export async function openReportCount() {
+  const [{ n }] = await db().select({ n: count() }).from(report).where(eq(report.status, "open"));
+  return n;
+}

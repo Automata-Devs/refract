@@ -30,7 +30,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
                 href="/admin"
                 className="rounded-lg px-3 py-2 text-sm text-ink-300 hover:bg-white/5 hover:text-ink-100"
               >
-                Moderation
+                Admin
               </Link>
             ) : null}
             <Link

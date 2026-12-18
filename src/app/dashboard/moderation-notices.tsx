@@ -15,7 +15,11 @@ export async function ModerationNotices({ userId }: { userId: string }) {
           <p className="font-medium">
             {n.pageSuspended
               ? "Your page has been suspended and is not visible to visitors."
-              : `Your link “${n.blockTitle ?? "Untitled"}” has been disabled.`}
+              : n.linkDisabled
+                ? `Your link “${n.blockTitle ?? "Untitled"}” has been disabled.`
+                : n.mediaRemoved
+                  ? "One of your uploaded files has been removed."
+                  : "A moderation decision applies to your page."}
           </p>
           <p className="mt-1 whitespace-pre-line">{n.decision}</p>
           <p className="mt-2 text-xs opacity-80">
