@@ -19,7 +19,8 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  ...(dev ? [] : ["upgrade-insecure-requests"]),
+  // No upgrade-insecure-requests: HSTS already forces https in production, and Firefox and Safari
+  // would apply it to http://localhost too, breaking local and CI runs.
 ].join("; ");
 
 const securityHeaders = [

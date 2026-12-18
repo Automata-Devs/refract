@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { cspViolations, expectAccessible, latestEmailLink } from "./helpers";
 
+// Pages that check for a session need the auth database; without it (CI without the secret) they
+// can't render, so they're skipped like the other database tests.
+const NEEDS_DB = new Set(["/login", "/signup"]);
+
 const PUBLIC_PAGES = [
   "/",
   "/login",
@@ -16,6 +20,7 @@ const PUBLIC_PAGES = [
 
 for (const path of PUBLIC_PAGES) {
   test(`${path} has no detectable accessibility violations`, async ({ page }) => {
+    test.skip(NEEDS_DB.has(path) && !process.env.DATABASE_URL, "requires DATABASE_URL");
     const csp = cspViolations(page);
     await page.goto(path);
     await expectAccessible(page, path);
