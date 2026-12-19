@@ -13,7 +13,8 @@ export function ResendVerification() {
     () => null,
   );
   const [state, setState] = useState<"idle" | "sending" | "sent" | { error: string }>("idle");
-  const [cooldown, setCooldown] = useState(0);
+  // The first email was sent a moment ago, and only one a minute can go out to an address.
+  const [cooldown, setCooldown] = useState(60);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -33,7 +34,11 @@ export function ResendVerification() {
       <p className="text-sm text-ink-300">
         Sent to <span className="font-medium text-ink-100">{email}</span>
       </p>
-      {state === "sent" ? <Alert tone="success">A new link is on its way.</Alert> : null}
+      {state === "sent" ? (
+        <Alert tone="success">
+          A new link is on its way. It can take a minute or two; check spam too.
+        </Alert>
+      ) : null}
       {typeof state === "object" ? <Alert>{state.error}</Alert> : null}
       <Button
         variant="glass"

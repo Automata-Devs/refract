@@ -18,8 +18,18 @@
   // MEDIA holds avatars; CACHE holds short-lived values such as the daily analytics salt.
   // One ChatHub per signed-in user holds their open chat tabs (see worker/chat-hub.ts). SQLite-backed
   // classes run on the Workers Free plan; the hub stores nothing itself.
-  "durable_objects": { "bindings": [{ "name": "CHAT_HUB", "class_name": "ChatHub" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatHub"] }],
+  // One MailQueue per email address keeps outgoing emails and retries them until they're
+  // delivered or their link expires (see worker/mail-queue.ts).
+  "durable_objects": {
+    "bindings": [
+      { "name": "CHAT_HUB", "class_name": "ChatHub" },
+      { "name": "MAIL_QUEUE", "class_name": "MailQueue" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["ChatHub"] },
+    { "tag": "v2", "new_sqlite_classes": ["MailQueue"] },
+  ],
   // Workers AI for auto-moderation (Llama Guard for text, a vision model for uploads). Billed per
   // use beyond the free daily allowance; nothing is kept by Cloudflare.
   "ai": { "binding": "AI" },

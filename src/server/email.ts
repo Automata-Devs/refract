@@ -4,11 +4,11 @@ import { env } from "@/lib/env";
 type Email = { to: string; subject: string; text: string; html?: string };
 
 /**
- * Sends through Resend. Without an API key (local dev, tests) the message is logged and written
+ * Sends through Resend, via the retrying mail queue. Without an API key (local dev, tests) the message is logged and written
  * to `.outbox/` so end-to-end tests can follow verification and reset links.
  */
 export async function sendEmail({ to, subject, text, html }: Email): Promise<void> {
-  const { RESEND_API_KEY, EMAIL_FROM, NODE_ENV } = env();
+  const { RESEND_API_KEY, NODE_ENV } = env();
   if (!RESEND_API_KEY) {
     if (NODE_ENV === "production" && !process.env.EMAIL_OUTBOX) {
       throw new Error("RESEND_API_KEY is not configured");
@@ -22,10 +22,14 @@ export async function sendEmail({ to, subject, text, html }: Email): Promise<voi
     );
     return;
   }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: EMAIL_FROM, to, subject, text, html }),
+  // Retried by the mail queue for up to three days if Resend is briefly unavailable.
+  const { queueMail } = await import("./firebase-mailer");
+  await queueMail({
+    kind: "message",
+    to,
+    subject,
+    text,
+    html,
+    expiresAt: Date.now() + 72 * 3_600_000,
   });
-  if (!res.ok) throw new Error(`Email delivery failed with status ${res.status}`);
 }

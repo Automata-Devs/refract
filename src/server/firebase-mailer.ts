@@ -1,85 +1,96 @@
 import "server-only";
 import { env } from "@/lib/env";
+import { firebaseDelete, send, type MailConfig, type MailJob } from "@/lib/mail/delivery";
 
 /*
  * Uses Firebase Authentication purely as a mail carrier for verification and password-reset
  * emails, so we can send them before Refract has its own domain. Better Auth stays the source of
  * truth: Firebase's email links forward (via /auth/email-link) to our own signed verify/reset URL.
- *
- * Firebase only emails addresses that belong to one of its users, so each address gets a
- * mirror user with a password derived from our secret. It holds no other data and is deleted
- * with the Refract account.
+ * The sending itself lives in lib/mail/delivery.ts, shared with the mail queue.
  */
 
-const API = "https://identitytoolkit.googleapis.com/v1";
+type Queue = {
+  getByName(name: string): { fetch(url: string, init: RequestInit): Promise<Response> };
+};
 
-class FirebaseError extends Error {}
+const config = (): MailConfig => {
+  const e = env();
+  return {
+    secret: e.BETTER_AUTH_SECRET,
+    firebaseApiKey: e.FIREBASE_API_KEY,
+    resendApiKey: e.RESEND_API_KEY,
+    emailFrom: e.EMAIL_FROM,
+  };
+};
 
-async function call<T>(method: string, body: Record<string, unknown>): Promise<T> {
-  const res = await fetch(`${API}/${method}?key=${env().FIREBASE_API_KEY}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & T;
-  if (!res.ok) throw new FirebaseError(json.error?.message ?? `HTTP ${res.status}`);
-  return json;
-}
-
-async function mirrorPassword(email: string) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(env().BETTER_AUTH_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = new Uint8Array(
-    await crypto.subtle.sign(
-      "HMAC",
-      key,
-      new TextEncoder().encode(`firebase-mailer:${email.toLowerCase()}`),
-    ),
-  );
-  return btoa(String.fromCharCode(...sig));
-}
-
-/** Signs in the mirror user, creating it on first use. */
-async function mirrorToken(email: string) {
-  const password = await mirrorPassword(email);
-  const creds = { email, password, returnSecureToken: true };
+async function mailQueue(): Promise<Queue | null> {
   try {
-    return (await call<{ idToken: string }>("accounts:signInWithPassword", creds)).idToken;
-  } catch (error) {
-    const msg = (error as Error).message;
-    if (!/EMAIL_NOT_FOUND|INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD/.test(msg)) throw error;
-    return (await call<{ idToken: string }>("accounts:signUp", creds)).idToken;
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { env: bindings } = await getCloudflareContext({ async: true });
+    return (bindings as { MAIL_QUEUE?: Queue }).MAIL_QUEUE ?? null;
+  } catch {
+    return null;
   }
+}
+
+/** Tries up to three times with short pauses, for when the durable queue isn't there. */
+async function sendNow(job: MailJob) {
+  let last = "";
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const res = await send(job, config());
+    if (res.ok) return;
+    last = res.error;
+    if (!res.retry) break;
+    await new Promise((r) => setTimeout(r, 1000 * attempt));
+  }
+  throw new Error(`Email not sent: ${last}`);
+}
+
+/**
+ * Hands an email to the address's durable queue (worker/mail-queue.ts), which retries until it's
+ * delivered or its link expires. Without the queue (local `next start`), sends directly.
+ */
+export async function queueMail(job: MailJob): Promise<void> {
+  const queue = await mailQueue();
+  if (queue) {
+    try {
+      const res = await queue.getByName(job.to.toLowerCase()).fetch("https://mail/enqueue", {
+        method: "POST",
+        body: JSON.stringify(job),
+      });
+      if (res.ok) return;
+      console.error("mail queue refused a job", res.status);
+    } catch (error) {
+      console.error("mail queue unreachable", (error as Error).message);
+    }
+  }
+  await sendNow(job);
 }
 
 export const firebaseConfigured = () => !!env().FIREBASE_API_KEY;
 
+const HOUR = 3_600_000;
+
 export async function sendVerificationViaFirebase(email: string, continueUrl: string) {
-  const idToken = await mirrorToken(email);
-  await call("accounts:sendOobCode", { requestType: "VERIFY_EMAIL", idToken, continueUrl });
+  // Better Auth's verification links last 24 hours (server/auth.ts).
+  await queueMail({
+    kind: "verify",
+    to: email,
+    url: continueUrl,
+    expiresAt: Date.now() + 24 * HOUR,
+  });
 }
 
 export async function sendResetViaFirebase(email: string, continueUrl: string) {
-  await mirrorToken(email); // Firebase only sends resets to its own users.
-  await call("accounts:sendOobCode", { requestType: "PASSWORD_RESET", email, continueUrl });
+  // Reset links last an hour.
+  await queueMail({ kind: "reset", to: email, url: continueUrl, expiresAt: Date.now() + HOUR });
 }
 
 /** Best effort: removes the mirror user when the Refract account is deleted. */
 export async function deleteFirebaseMirror(email: string) {
   if (!firebaseConfigured()) return;
   try {
-    const password = await mirrorPassword(email);
-    const { idToken } = await call<{ idToken: string }>("accounts:signInWithPassword", {
-      email,
-      password,
-      returnSecureToken: true,
-    });
-    await call("accounts:delete", { idToken });
+    await firebaseDelete(env().FIREBASE_API_KEY!, email, env().BETTER_AUTH_SECRET);
   } catch (error) {
     if (!/EMAIL_NOT_FOUND|INVALID_LOGIN_CREDENTIALS/.test((error as Error).message)) {
       console.error("firebase mirror not deleted", error);

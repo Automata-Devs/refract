@@ -79,6 +79,51 @@ describe("firebase mailer", () => {
   });
 });
 
+describe("mail delivery", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reply = (status: number, data: unknown) =>
+    new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+
+  it("signs in again when another email just made the mirror user", async () => {
+    const { send } = await import("@/lib/mail/delivery");
+    const seen: string[] = [];
+    let signIns = 0;
+    vi.stubGlobal("fetch", async (input: string) => {
+      const method = new URL(input).pathname.split("/").pop()!;
+      seen.push(method);
+      if (method === "accounts:signInWithPassword")
+        return signIns++ === 0
+          ? reply(400, { error: { message: "EMAIL_NOT_FOUND" } })
+          : reply(200, { idToken: "tok" });
+      if (method === "accounts:signUp") return reply(400, { error: { message: "EMAIL_EXISTS" } });
+      return reply(200, {});
+    });
+    const res = await send(
+      { kind: "verify", to: "c@example.test", url: "https://x", expiresAt: Date.now() + 1000 },
+      { secret: "s".repeat(40), firebaseApiKey: "k" },
+    );
+    expect(res).toEqual({ ok: true });
+    expect(seen.at(-1)).toBe("accounts:sendOobCode");
+  });
+
+  it("marks Firebase throttling and outages as worth retrying, bad addresses as not", async () => {
+    const { send } = await import("@/lib/mail/delivery");
+    const job = { kind: "reset", to: "d@example.test", url: "https://x", expiresAt: 0 } as const;
+    const cfg = { secret: "s".repeat(40), firebaseApiKey: "k" };
+    const answer = (r: () => Response) => vi.stubGlobal("fetch", async () => r());
+    answer(() => reply(400, { error: { message: "TOO_MANY_ATTEMPTS_TRY_LATER" } }));
+    expect(await send(job, cfg)).toMatchObject({ ok: false, retry: true });
+    answer(() => reply(503, {}));
+    expect(await send(job, cfg)).toMatchObject({ ok: false, retry: true });
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await send(job, cfg)).toMatchObject({ ok: false, retry: true });
+    answer(() => reply(400, { error: { message: "INVALID_EMAIL" } }));
+    expect(await send(job, cfg)).toMatchObject({ ok: false, retry: false, error: /INVALID_EMAIL/ });
+  });
+});
+
 describe("safeContinueUrl", async () => {
   const { safeContinueUrl } = await import("@/lib/email-link");
   const app = "https://refract.test";
