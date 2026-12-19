@@ -5,7 +5,7 @@ import { useSelectedLayoutSegments } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
-import { ChatAvatar, ShortTime, type Person } from "./chat-ui";
+import { ChatAvatar, PersonName, ShortTime, type Person } from "./chat-ui";
 
 export type InboxItem = {
   id: string;
@@ -57,7 +57,7 @@ function List({
                       unread ? "text-ink-50 font-semibold" : "font-medium text-ink-100",
                     )}
                   >
-                    {c.person.displayName}
+                    <PersonName person={c.person} />
                   </span>
                   {c.last ? (
                     <ShortTime

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { BadgeArt } from "@/components/profile/badges";
+import { BADGES, type Badge } from "@/lib/validation/details";
 
 export type Person = {
   id: string;
@@ -9,7 +11,46 @@ export type Person = {
   displayName: string;
   avatarKey: string | null;
   slug: string | null;
+  /** Their highest badge that shows next to names. */
+  badge: Badge | null;
 };
+
+/**
+ * A name with their top badge after it. The name truncates; the badge always stays visible, with
+ * its meaning as a tooltip and as its accessible name.
+ */
+export function PersonName({
+  person,
+  className,
+  size = "sm",
+}: {
+  person: Pick<Person, "displayName" | "badge">;
+  className?: string;
+  size?: "sm" | "md";
+}) {
+  const b = person.badge;
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      <span className="min-w-0 truncate">{person.displayName}</span>
+      {b ? (
+        <span
+          role="img"
+          aria-label={BADGES[b].label}
+          title={BADGES[b].label}
+          className="inline-grid shrink-0 place-items-center"
+        >
+          <BadgeArt
+            badge={b}
+            className={cn(
+              "drop-shadow-[0_1px_2px_rgb(0_0_0/0.3)]",
+              size === "md" ? "size-5" : "size-4",
+            )}
+          />
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 /** Rounded-square avatar; people without a photo get their initial on a prism gradient. */
 export function ChatAvatar({

@@ -40,7 +40,7 @@ import {
   setBlocked,
   unsendChatMessage,
 } from "./actions";
-import { ChatAvatar, MessageText, clock, dayLabel, type Person } from "./chat-ui";
+import { ChatAvatar, MessageText, PersonName, clock, dayLabel, type Person } from "./chat-ui";
 import { useChatLive } from "./live";
 
 type ThreadData = {
@@ -83,7 +83,9 @@ function Header({ person, menu }: { person: Person; menu?: React.ReactNode }) {
       </Link>
       <ChatAvatar person={person} />
       <div className="min-w-0 flex-1">
-        <h2 className="text-ink-50 truncate font-medium">{person.displayName}</h2>
+        <h2 className="text-ink-50 font-medium">
+          <PersonName person={person} />
+        </h2>
         {person.slug ? (
           <Link
             href={`/${person.slug}`}
@@ -679,7 +681,9 @@ export function ThreadView({ initial }: { initial: ThreadData }) {
         ) : (
           <div className="mb-6 grid justify-items-center gap-2 pt-4 text-center">
             <ChatAvatar person={t.person} size="lg" />
-            <p className="font-medium text-ink-100">{t.person.displayName}</p>
+            <p className="font-medium text-ink-100">
+              <PersonName person={t.person} size="md" className="justify-center" />
+            </p>
             <p className="font-mono text-xs text-ink-400">@{t.person.username} on Refract</p>
           </div>
         )}

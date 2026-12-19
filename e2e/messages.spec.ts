@@ -34,8 +34,9 @@ test("request → accept → reply → report and block", async ({ browser }) =>
   const alice = await signUp(browser, aliceName);
   const csp = [...cspViolations(alice), ...cspViolations(bob)];
   try {
+    // Bob is verified and a beta tester: only his highest name badge shows by his name.
     await sql().query(
-      `update profile set published = true where user_id = (select id from "user" where username = $1)`,
+      `update profile set published = true, badges = '{tester,verified}' where user_id = (select id from "user" where username = $1)`,
       [bobName],
     );
 
@@ -73,6 +74,11 @@ test("request → accept → reply → report and block", async ({ browser }) =>
     await alice.keyboard.press("Enter");
     await expect(bob.getByRole("log")).toContainText("Now we can talk", { timeout: 15_000 });
     await expectAccessible(alice, "accepted chat");
+    await expect(
+      alice.getByRole("heading", { level: 2 }).getByRole("img", { name: "Verified" }),
+    ).toBeVisible();
+    await expect(alice.getByRole("img", { name: "Beta tester" })).toHaveCount(0);
+    await alice.screenshot({ path: "shots/chat-badge.png" });
 
     // Phone layout: the chat fills the screen and nothing overflows.
     await alice.setViewportSize({ width: 360, height: 760 });

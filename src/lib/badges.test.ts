@@ -90,3 +90,22 @@ describe("badges", () => {
     }
   });
 });
+
+describe("the badge next to a name", async () => {
+  const { nameBadge } = await import("./badges");
+  it("picks the highest one that qualifies", () => {
+    expect(nameBadge({ team: ["staff", "moderator"], granted: ["verified", "tester"] })).toBe(
+      "moderator",
+    );
+    expect(nameBadge({ team: [], granted: ["tester", "verified"] })).toBe("verified");
+    expect(nameBadge({ team: ["founder", "staff"], granted: [] })).toBe("founder");
+  });
+  it("skips badges that never show by names, and ones they took off", () => {
+    expect(nameBadge({ team: [], granted: ["legend", "supporter", "winner"] })).toBeNull();
+    expect(nameBadge({ team: [], granted: ["verified", "tester"], hidden: ["verified"] })).toBe(
+      "tester",
+    );
+    // The general staff badge alone never shows: their role badge does.
+    expect(nameBadge({ team: ["staff"], granted: [] })).toBeNull();
+  });
+});

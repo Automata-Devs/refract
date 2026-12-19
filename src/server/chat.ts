@@ -1,4 +1,7 @@
 import "server-only";
+import { nameBadge } from "@/lib/badges";
+import { roleBadges } from "@/lib/roles";
+import { readBadges, readExtras, type Badge } from "@/lib/validation/details";
 import { bannedNow } from "./bans";
 import { and, asc, count, desc, eq, gt, gte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -93,6 +96,8 @@ export type ChatPerson = {
   avatarKey: string | null;
   /** Their public page, if it's live. */
   slug: string | null;
+  /** Their highest badge that shows next to names (lib/badges.ts NAME_BADGES), if any. */
+  badge: Badge | null;
 };
 
 /** Name and avatar come from the person's first page; accounts without a page use the username. */
@@ -104,8 +109,11 @@ async function people(ids: string[]): Promise<Map<string, ChatPerson>> {
     display_name: string | null;
     avatar_key: string | null;
     slug: string | null;
+    role: string | null;
+    badges: string[] | null;
+    details: unknown;
   }>(sql`
-    select u.id, u.username, p.display_name, p.avatar_key,
+    select u.id, u.username, u.role, p.display_name, p.avatar_key, p.badges, p.details,
       case when p.published and p.suspended_at is null and (not coalesce(u.banned, false) or (u.ban_expires is not null and u.ban_expires < now()))
         then p.slug end as slug
     from "user" u
@@ -126,6 +134,11 @@ async function people(ids: string[]): Promise<Map<string, ChatPerson>> {
         displayName: r.display_name || r.username || "Refract user",
         avatarKey: r.avatar_key,
         slug: r.slug,
+        badge: nameBadge({
+          team: roleBadges(r.role),
+          granted: readBadges(r.badges ?? []),
+          hidden: readExtras(r.details ?? {}).hiddenBadges,
+        }),
       },
     ]),
   );
