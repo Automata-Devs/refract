@@ -32,7 +32,7 @@ const hash = async (text: string) =>
 
 /**
  * One instance ("main") keeps the Refract Discord app connected to Discord's gateway around the
- * clock, so it shows as online with a status, and keeps its slash commands registered. The site
+ * clock, so it shows as online, and keeps its slash commands registered. The site
  * answers the commands themselves over HTTP (src/app/api/discord/interactions).
  *
  * An outgoing WebSocket can't hibernate, so this object stays in memory the whole time. If it's

@@ -10,6 +10,7 @@ export const OP = {
   DISPATCH: 0,
   HEARTBEAT: 1,
   IDENTIFY: 2,
+  PRESENCE_UPDATE: 3,
   RESUME: 6,
   RECONNECT: 7,
   INVALID_SESSION: 9,
@@ -23,13 +24,8 @@ export const NO_SESSION: Session = { id: null, resumeUrl: null, seq: null };
 
 export type Payload = { op: number; d?: unknown; s?: number | null; t?: string | null };
 
-/** The bot's status: a custom status line under its name. */
-export const PRESENCE = {
-  since: null,
-  afk: false,
-  status: "online",
-  activities: [{ type: 4, name: "Custom Status", state: "Try /profile ✦ Refract pages" }],
-};
+/** Shown as online, with no status line under its name. */
+export const PRESENCE = { since: null, afk: false, status: "online", activities: [] };
 
 export type Step = {
   session: Session;
@@ -44,6 +40,9 @@ export type Step = {
   /** Logged in (READY) as this user, or picked the session back up (RESUMED). */
   ready?: { tag: string; appId: string } | "resumed";
 };
+
+/** Sent after every login and resume, so a status set before is cleared too. */
+const presence: Payload = { op: OP.PRESENCE_UPDATE, d: PRESENCE };
 
 const identify = (token: string): Payload => ({
   op: OP.IDENTIFY,
@@ -86,11 +85,11 @@ export function onPayload(session: Session, msg: Payload, token: string): Step {
           d.user.discriminator && d.user.discriminator !== "0" ? `#${d.user.discriminator}` : "";
         return {
           session: { ...s, id: d.session_id, resumeUrl: d.resume_gateway_url },
-          send: [],
+          send: [presence],
           ready: { tag: `${d.user.username}${disc}`, appId: d.application.id },
         };
       }
-      if (msg.t === "RESUMED") return { session: s, send: [], ready: "resumed" };
+      if (msg.t === "RESUMED") return { session: s, send: [presence], ready: "resumed" };
       return { session: s, send: [] };
     }
     case OP.HEARTBEAT:
