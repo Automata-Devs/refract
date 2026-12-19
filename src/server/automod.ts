@@ -10,6 +10,9 @@ import { isStaff } from "@/lib/roles";
 import type { ReportReason } from "@/lib/validation/report";
 import { after } from "next/server";
 import { kv } from "./kv";
+import { EnforcementError } from "./enforcement";
+import { applyFix } from "./fixes";
+import { FIXES, type FixAction } from "@/lib/moderation";
 
 /** Runs after the response is sent where Next allows it, otherwise straight away. */
 export function later(task: () => Promise<void>) {
@@ -261,8 +264,16 @@ export async function screen(
     };
   }
   if (result.flags.length) await recordFlags({ userId: user.id, ...subject }, result.flags);
-  const text = stringsIn(data)
-    .filter((s) => !s.url)
+  const strings = stringsIn(data).filter((s) => !s.url);
+  // A page's name and bio are fixed by auto-mod itself when the AI finds a problem; the rest of
+  // the text is flagged for staff.
+  const fixable = subject.profileId ? strings.filter((s) => FIXABLE[s.field] && s.text) : [];
+  for (const s of fixable)
+    later(() =>
+      aiFix({ userId: user.id, profileId: subject.profileId }, FIXABLE[s.field]!, s.text),
+    );
+  const text = strings
+    .filter((s) => !fixable.includes(s))
     .map((s) => s.text)
     .join("\n");
   if (text.length >= 3) later(() => aiText({ userId: user.id, ...subject }, text));
@@ -292,7 +303,7 @@ const GUARD: Record<string, { rule: ReportReason; priority: number; name: string
   S4: { rule: "child_safety", priority: 2, name: "child exploitation" },
   S7: { rule: "harassment", priority: 1, name: "private information" },
   S9: { rule: "violence", priority: 1, name: "weapons" },
-  S10: { rule: "harassment", priority: 0, name: "hate" },
+  S10: { rule: "hate", priority: 0, name: "hate" },
   S11: { rule: "harassment", priority: 1, name: "self-harm" },
   S12: { rule: "sexual", priority: 0, name: "sexual content" },
 };
@@ -309,26 +320,72 @@ export function readGuard(output: unknown): string[] {
   return text.match(/S\d{1,2}/g) ?? [];
 }
 
+/** Llama Guard's findings for a text, mapped to rules. Null when the AI isn't available. */
+async function guard(text: string) {
+  const model = await ai();
+  if (!model) return null;
+  const out = await model.run("@cf/meta/llama-guard-3-8b", {
+    messages: [{ role: "user", content: text.slice(0, 4000) }],
+    max_tokens: 32,
+  });
+  return readGuard(out)
+    .map((c) => GUARD[c])
+    .filter((g): g is NonNullable<typeof g> => !!g);
+}
+
+/** Profile fields auto-mod fixes itself, and the fix for each. */
+const FIXABLE: Record<string, FixAction> = {
+  displayName: "reset_display_name",
+  bio: "blank_bio",
+};
+
+const FIELD_NAME: Partial<Record<FixAction, string>> = {
+  reset_display_name: "display name",
+  blank_bio: "bio",
+  reset_username: "username",
+};
+
+/**
+ * A name, bio or username the AI finds a problem with is fixed straight away: the person gets a
+ * notice saying what and why (no strike), staff review it first in Decisions, and undoing it puts
+ * the old value back. Only if the field still says what was checked.
+ */
+export async function aiFix(
+  subject: { userId: string; profileId?: string | null },
+  action: FixAction,
+  text: string,
+) {
+  try {
+    const found = await guard(text);
+    if (!found?.length) return;
+    const g = [...found].sort((a, b) => b.priority - a.priority)[0]!;
+    await applyFix({
+      userId: subject.userId,
+      profileId: subject.profileId,
+      action,
+      rule: g.rule,
+      expect: text,
+      source: "auto",
+      reason: `Our automatic check found ${g.name} in your ${FIELD_NAME[action]}, which isn't allowed on Refract. ${FIXES[action].text} A member of staff reviews every automatic decision, and you can appeal if you think it's wrong.`,
+    });
+  } catch (e) {
+    if (!(e instanceof EnforcementError)) console.error("automod ai fix", e);
+  }
+}
+
 /** Text the rules let through, checked by Llama Guard. Findings become flags, never blocks. */
 export async function aiText(subject: Subject, text: string) {
-  const model = await ai();
-  if (!model) return;
   try {
-    const out = await model.run("@cf/meta/llama-guard-3-8b", {
-      messages: [{ role: "user", content: text.slice(0, 4000) }],
-      max_tokens: 32,
-    });
-    const flags: Hit[] = readGuard(out)
-      .map((c) => GUARD[c])
-      .filter((g): g is NonNullable<typeof g> => !!g)
-      .map((g) => ({
-        id: `ai.text.${g.rule}`,
-        rule: g.rule,
-        severity: "flag",
-        message: `AI check: may contain ${g.name}.`,
-        match: text.slice(0, 500),
-        priority: g.priority,
-      }));
+    const found = await guard(text);
+    if (!found) return;
+    const flags: Hit[] = found.map((g) => ({
+      id: `ai.text.${g.rule}`,
+      rule: g.rule,
+      severity: "flag",
+      message: `AI check: may contain ${g.name}.`,
+      match: text.slice(0, 500),
+      priority: g.priority,
+    }));
     if (flags.length) await recordFlags(subject, flags);
   } catch (e) {
     console.error("automod ai text", e);

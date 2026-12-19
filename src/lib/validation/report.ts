@@ -8,10 +8,14 @@ export const REPORT_REASONS = {
   phishing: "Phishing or scam",
   malware: "Malware or dangerous link",
   copyright: "Copyright or trademark infringement",
-  harassment: "Harassment, hate or private information",
+  hate: "Hate speech",
+  harassment: "Harassment, bullying or private information",
   sexual: "Sexual content or nudity",
   violence: "Violence, gore or threats",
   spam: "Spam",
+  bad_name: "Inappropriate username or display name",
+  bad_bio: "Inappropriate bio",
+  bad_media: "Inappropriate avatar, banner or background",
   other: "Something else, or a question",
 } as const;
 
@@ -58,6 +62,12 @@ export const MODERATION_ACTIONS = {
   disable_link: "Disable the reported link",
   suspend_page: "Hide the page from the public",
   remove_message: "Remove the reported message",
+  reset_username: "Replace their username with a neutral one",
+  reset_display_name: "Reset their display name",
+  blank_bio: "Blank their bio",
+  remove_avatar: "Remove their avatar",
+  remove_banner: "Remove their banner",
+  remove_background: "Remove their background",
 } as const;
 
 export type ModerationAction = keyof typeof MODERATION_ACTIONS;

@@ -47,8 +47,64 @@ export function suggestedAction(rule: ReportReason, strikes: number): AccountAct
   return LADDER[step]!;
 }
 
+/**
+ * Fixes to one part of a profile, by staff or auto-mod. Each is recorded as a `note` (no strike)
+ * that the person must read, can appeal, and that a review or appeal can undo.
+ */
+export const FIXES = {
+  reset_username: {
+    label: "Replace the username",
+    title: "Username changed",
+    rule: "bad_name",
+    text: "Your username broke our rules, so we changed it.",
+  },
+  reset_display_name: {
+    label: "Reset the display name",
+    title: "Display name reset",
+    rule: "bad_name",
+    text: "Your display name broke our rules, so we reset it to your username.",
+  },
+  blank_bio: {
+    label: "Blank the bio",
+    title: "Bio removed",
+    rule: "bad_bio",
+    text: "Your bio broke our rules, so we removed it.",
+  },
+  remove_avatar: {
+    label: "Remove the avatar",
+    title: "Avatar removed",
+    rule: "bad_media",
+    text: "Your avatar broke our rules, so we removed it.",
+  },
+  remove_banner: {
+    label: "Remove the banner",
+    title: "Banner removed",
+    rule: "bad_media",
+    text: "Your banner broke our rules, so we removed it.",
+  },
+  remove_background: {
+    label: "Remove the background",
+    title: "Background removed",
+    rule: "bad_media",
+    text: "Your page background broke our rules, so we replaced it with a default one.",
+  },
+} as const satisfies Record<
+  string,
+  { label: string; title: string; rule: ReportReason; text: string }
+>;
+
+export type FixAction = keyof typeof FIXES;
+export const FIX_KEYS = Object.keys(FIXES) as [FixAction, ...FixAction[]];
+export const isFix = (a: string): a is FixAction => a in FIXES;
+
 /** The names people see on their notice, Roblox-style but plain. */
-export function actionTitle(a: { kind: string; endsAt: Date | null; createdAt: Date }) {
+export function actionTitle(a: {
+  kind: string;
+  endsAt: Date | null;
+  createdAt: Date;
+  content?: { fix?: { action: FixAction } };
+}) {
+  if (a.content?.fix) return FIXES[a.content.fix.action].title;
   if (a.kind === "note") return "Content removed";
   if (a.kind === "warning") return "Warning";
   if (!a.endsAt) return "Account banned";
@@ -67,7 +123,13 @@ export const RULE_TEXT: Record<ReportReason, string> = {
     'No scams: fake giveaways, fake logins, "free Nitro", or anything built to take people\'s accounts, money or crypto.',
   malware: "No links to viruses, cracked software, token grabbers or other harmful downloads.",
   copyright: "Only post what you have the right to share.",
-  harassment: "No hate, slurs, bullying, threats or sharing someone's private information.",
+  hate: "No slurs or attacks on people for their race, ethnicity, religion, nationality, gender, sexuality or disability.",
+  harassment: "No bullying, targeting someone, or sharing their private information.",
+  bad_name:
+    "Usernames and display names must not be offensive, sexual, hateful or pretend to be someone else.",
+  bad_bio: "Your bio must follow the same rules as everything else on Refract.",
+  bad_media:
+    "Avatars, banners and backgrounds must not be sexual, gory, hateful or someone else's photo used to deceive.",
   spam: "No mass messaging, repeated posts, fake engagement or misleading links.",
   sexual: "No nudity or sexual content anywhere on Refract, including avatars and messages.",
   violence: "No gore, glorifying violence, or threats against anyone.",

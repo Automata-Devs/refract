@@ -76,6 +76,13 @@ export default function RulesPage() {
           : null}{" "}
         Small problems may only have the content removed, without a strike.
       </p>
+      <p id="fixes">
+        If your username, display name, bio, avatar, banner or background breaks the rules, we may
+        change or remove just that part: a username becomes a neutral one like user_4f9k2a, a
+        display name goes back to your username. Our AI check does this for names and bios too. It
+        isn&apos;t a strike. You&apos;ll see a notice saying what changed and why, staff review
+        every automatic change, and if it&apos;s overturned on review or appeal we put it back.
+      </p>
       <p>
         When we act on your account you&apos;ll see a notice the next time you sign in, with the
         rule, the reason, what we saw and when a ban ends. You can find all of it later under{" "}

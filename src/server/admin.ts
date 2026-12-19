@@ -1,6 +1,7 @@
 import "server-only";
-import { issueAction, reverse, syncBan } from "./enforcement";
-import type { AccountAction } from "@/lib/moderation";
+import { EnforcementError, issueAction, notifyOutcome, reverse, syncBan } from "./enforcement";
+import { applyFix } from "./fixes";
+import { actionTitle, type AccountAction, type FixAction } from "@/lib/moderation";
 import type { ReportReason } from "@/lib/validation/report";
 import {
   and,
@@ -186,6 +187,10 @@ export async function getUserDetail(id: string) {
         id: profile.id,
         slug: profile.slug,
         displayName: profile.displayName,
+        bio: profile.bio,
+        avatarKey: profile.avatarKey,
+        bannerKey: profile.bannerKey,
+        mediaBackground: sql<boolean>`(${profile.theme}->'background'->>'type') = 'media'`,
         published: profile.published,
         suspendedAt: profile.suspendedAt,
         badges: profile.badges,
@@ -316,6 +321,50 @@ export async function banUser(
     source: "staff",
     createdBy: adminId,
   });
+  return { ok: true };
+}
+
+/** A fix to one part of their profile (username, name, bio, images), from the user's page. */
+export async function fixProfile(
+  adminId: string,
+  userId: string,
+  input: {
+    action: FixAction;
+    rule: ReportReason;
+    reason: string;
+    value?: string;
+    profileId?: string;
+  },
+): Promise<Guard> {
+  const g = await guardTarget(adminId, userId);
+  if (!g.ok) return g;
+  try {
+    const id = await applyFix({ ...input, userId, source: "staff", createdBy: adminId });
+    if (!id) return { ok: false, error: "There was nothing to change." };
+  } catch (e) {
+    if (e instanceof EnforcementError) return { ok: false, error: e.message };
+    throw e;
+  }
+  return { ok: true };
+}
+
+/**
+ * Removes one action from their record (a warning given by mistake, a fix that was wrong): it
+ * stops counting as a strike, a ban lifts and a fixed field goes back. They're emailed.
+ */
+export async function removeAction(actor: Actor, actionId: string, note: string): Promise<Guard> {
+  const [a] = await db().select().from(modAction).where(eq(modAction.id, actionId));
+  if (!a) return { ok: false, error: "Action not found." };
+  if (a.reversedAt) return { ok: false, error: "This was already removed." };
+  if (a.userId === actor.id) return { ok: false, error: "This is about you." };
+  if (a.kind === "ban" && !a.endsAt && !isAdmin(actor.role))
+    return { ok: false, error: "Only an admin can remove a permanent ban." };
+  await reverse(actor.id, actionId, note);
+  await notifyOutcome(
+    a.userId,
+    "A moderation decision was removed",
+    `We removed a decision from your account record: ${actionTitle(a)}. It no longer counts against you.\n\n${note}`,
+  );
   return { ok: true };
 }
 

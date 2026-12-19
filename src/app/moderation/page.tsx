@@ -193,7 +193,7 @@ export default async function ModerationPage({ searchParams }: PageProps<"/moder
   if (u.banned && !bannedNow(u)) await syncBan(u.id);
   const [all, strikes] = await Promise.all([history(u.id), strikeCount(u.id)]);
   const open = all
-    .filter((a) => a.kind !== "note" && !a.reversedAt && (!a.acknowledgedAt || a.inForce))
+    .filter((a) => !a.reversedAt && (!a.acknowledgedAt || a.inForce))
     // A ban in force first, then the oldest unread.
     .sort(
       (x, y) =>

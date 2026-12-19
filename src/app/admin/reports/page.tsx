@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Glass } from "@/components/ui/glass";
-import type { AccountAction } from "@/lib/moderation";
+import { FIX_KEYS, type AccountAction } from "@/lib/moderation";
 import { isAdmin, isModerator } from "@/lib/roles";
 import { REPORT_REASONS, type ModerationAction } from "@/lib/validation/report";
 import { suggestion } from "@/server/enforcement";
@@ -30,6 +30,7 @@ function allowedActions(r: Report): ModerationAction[] {
   if (r.messageId && !r.messageRemoved) out.push("remove_message");
   if (r.blockId && r.blockSafety !== "flagged") out.push("disable_link");
   if (r.profileId && !r.suspended) out.push("suspend_page");
+  out.push(...FIX_KEYS);
   out.push("keep");
   return out;
 }

@@ -103,8 +103,12 @@ function createAuth() {
           // Email sign-ups pick a username up front; OAuth users choose one in /onboarding.
           after: async (user) => {
             const username = (user as { username?: string | null }).username;
-            if (username)
+            if (username) {
               await createProfileForUser({ userId: user.id, username, displayName: username });
+              // The rules already refused bad usernames; the AI looks for what they missed.
+              const { aiFix, later } = await import("./automod");
+              later(() => aiFix({ userId: user.id }, "reset_username", username));
+            }
           },
         },
       },

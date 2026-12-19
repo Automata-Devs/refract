@@ -13,6 +13,7 @@ import { strikeCount } from "@/server/enforcement";
 import { requireModerator } from "@/server/session";
 import {
   addNote,
+  removeAction,
   deleteUser,
   revokeSessions,
   setRole,
@@ -21,7 +22,7 @@ import {
   verifyEmail,
   restoreReportedPage,
 } from "../../actions";
-import { AccountActionForm, BadgeForm, ConfirmAction } from "../../forms";
+import { AccountActionForm, BadgeForm, ConfirmAction, FixProfileForm } from "../../forms";
 import { ago, dateTime, num, Pill } from "../../ui";
 
 export const metadata: Metadata = { title: "User" };
@@ -182,6 +183,18 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   {num.format(p.views)} views · {p.blocks} blocks
                 </span>
               </div>
+              <dl className="grid gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-sm">
+                <div className="flex gap-2">
+                  <dt className="text-ink-400">Name</dt>
+                  <dd className="break-words text-ink-100">{p.displayName}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="text-ink-400">Bio</dt>
+                  <dd className="break-words whitespace-pre-line text-ink-100">
+                    {p.bio || <span className="text-ink-400">Empty</span>}
+                  </dd>
+                </div>
+              </dl>
               <div className="flex flex-wrap gap-2">
                 {p.suspendedAt ? (
                   <ConfirmAction
@@ -340,6 +353,16 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                 </div>
               </details>
             ) : null}
+            {!protectedTarget ? (
+              <details className="border-t border-white/[0.06] pt-3">
+                <summary className="cursor-pointer text-sm font-medium text-ink-200">
+                  Fix profile
+                </summary>
+                <div className="mt-3">
+                  <FixProfileForm userId={u.id} pages={d.pages} />
+                </div>
+              </details>
+            ) : null}
             {iAmAdmin && !protectedTarget ? (
               <div className="border-t border-white/[0.06] pt-3">
                 <ConfirmAction
@@ -362,7 +385,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               Moderation history
             </h2>
             {modHistory.length === 0 ? (
-              <p className="text-sm text-ink-400">No warnings or bans.</p>
+              <p className="text-sm text-ink-400">No warnings, bans or fixes.</p>
             ) : (
               <ul className="grid gap-2">
                 {modHistory.map(({ action: a, by, appealStatus }) => (
@@ -378,10 +401,23 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                       {a.reviewStatus === "overturned" ? <Pill tone="bad">Overturned</Pill> : null}
                     </p>
                     <p className="mt-1 line-clamp-3 whitespace-pre-line text-ink-300">{a.reason}</p>
-                    <p className="mt-1 text-xs text-ink-400">
-                      {a.source === "auto" ? "Auto-mod" : `@${by ?? "deleted"}`} ·{" "}
-                      {ago(a.createdAt)}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-ink-400">
+                        {a.source === "auto" ? "Auto-mod" : `@${by ?? "deleted"}`} ·{" "}
+                        {ago(a.createdAt)}
+                      </p>
+                      {!a.reversedAt && !self && (iAmAdmin || a.kind !== "ban" || a.endsAt) ? (
+                        <ConfirmAction
+                          label="Remove"
+                          title={`Remove "${actionTitle(a)}" from their record?`}
+                          description="It stops counting as a strike. A ban lifts and a fixed profile field goes back. They're told why."
+                          action={removeAction}
+                          payload={{ actionId: a.id }}
+                          reason={{ label: "Why is it removed?", required: true }}
+                          variant="ghost"
+                        />
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>

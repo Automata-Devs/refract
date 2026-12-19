@@ -16,8 +16,12 @@ import {
 import {
   ACCOUNT_ACTION_KEYS,
   ACCOUNT_ACTIONS,
+  FIX_KEYS,
+  FIXES,
+  isFix,
   suggestedAction,
   type AccountAction,
+  type FixAction,
 } from "@/lib/moderation";
 import { BadgeArt } from "@/components/profile/badges";
 import { BADGES, GRANTED_BADGE_IDS, type GrantedBadge } from "@/lib/validation/details";
@@ -29,6 +33,7 @@ import {
   decideApplication,
   decideReport,
   escalateReport,
+  fixProfile,
   restoreReportedPage,
   reviewDecision,
   setProfileBadges,
@@ -106,13 +111,13 @@ export function DecisionForm({
       </fieldset>
       {accountOk ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${id}-rule`}>
+          <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${id}-rule`}>
             Rule broken
             <select
               id={`${id}-rule`}
               name="rule"
               defaultValue={rule}
-              className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+              className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
             >
               {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
                 <option key={r} value={r}>
@@ -121,16 +126,22 @@ export function DecisionForm({
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${id}-account`}>
+          <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${id}-account`}>
             Account action
             <select
               id={`${id}-account`}
               name="account"
+              // A profile fix is usually enough on its own; the ladder is for content and conduct.
+              key={isFix(action) ? "fix" : "content"}
               defaultValue={
-                suggested.action === "ban_perm" && !canPermaban ? "ban_30d" : suggested.action
+                isFix(action)
+                  ? "none"
+                  : suggested.action === "ban_perm" && !canPermaban
+                    ? "ban_30d"
+                    : suggested.action
               }
               aria-describedby={`${id}-ladder`}
-              className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+              className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
             >
               {ACCOUNT_ACTION_KEYS.filter((k) => action !== "keep" || k !== "none").map((k) => (
                 <option key={k} value={k} disabled={k === "ban_perm" && !canPermaban}>
@@ -300,12 +311,12 @@ export function AppealDecisionForm({
         <p className="text-xs text-ink-400">Only an admin can lift or reduce a permanent ban.</p>
       ) : null}
       {outcome === "reduced" ? (
-        <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${uid}-to`}>
+        <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${uid}-to`}>
           Reduce to
           <select
             id={`${uid}-to`}
             name="reduceTo"
-            className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+            className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
           >
             {options.map((k) => (
               <option key={k} value={k}>
@@ -399,13 +410,13 @@ export function AccountActionForm({
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${uid}-rule`}>
+        <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${uid}-rule`}>
           Rule broken
           <select
             id={`${uid}-rule`}
             value={rule}
             onChange={(e) => setRule(e.target.value as ReportReason)}
-            className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+            className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
           >
             {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
               <option key={r} value={r}>
@@ -414,13 +425,13 @@ export function AccountActionForm({
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-sm text-ink-200" htmlFor={`${uid}-action`}>
+        <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${uid}-action`}>
           Action
           <select
             id={`${uid}-action`}
             value={chosen}
             onChange={(e) => setAction(e.target.value as AccountAction)}
-            className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+            className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
           >
             {ACCOUNT_ACTION_KEYS.filter((k) => k !== "none" && k !== "note").map((k) => (
               <option key={k} value={k} disabled={k === "ban_perm" && !canPermaban}>
@@ -453,6 +464,143 @@ export function AccountActionForm({
         className="justify-self-start"
       >
         {pending ? "Saving…" : ACCOUNT_ACTIONS[chosen].label}
+      </Button>
+    </form>
+  );
+}
+
+/** One fix to their profile, like the "Warn or ban" form: they read why on a notice. */
+export function FixProfileForm({
+  userId,
+  pages,
+}: {
+  userId: string;
+  pages: {
+    id: string;
+    slug: string;
+    bio: string;
+    avatarKey: string | null;
+    bannerKey: string | null;
+    mediaBackground: boolean;
+  }[];
+}) {
+  const { pending, error, submit } = useSubmit(fixProfile);
+  const [action, setAction] = useState<FixAction>("reset_display_name");
+  const [pageId, setPageId] = useState(pages[0]?.id ?? "");
+  const page = pages.find((p) => p.id === pageId);
+  const uid = useId();
+  const named = action === "reset_username" || action === "reset_display_name";
+  const available = (a: FixAction) =>
+    a === "reset_username" ||
+    (!!page &&
+      (a === "reset_display_name" ||
+        (a === "blank_bio" && !!page.bio) ||
+        (a === "remove_avatar" && !!page.avatarKey) ||
+        (a === "remove_banner" && !!page.bannerKey) ||
+        (a === "remove_background" && page.mediaBackground)));
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        void submit({
+          userId,
+          action,
+          rule: form.get("rule"),
+          value: named ? String(form.get("value") ?? "") : undefined,
+          reason: form.get("reason"),
+          profileId: action === "reset_username" ? undefined : pageId,
+        });
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${uid}-fix`}>
+          Fix
+          <select
+            id={`${uid}-fix`}
+            value={action}
+            onChange={(e) => setAction(e.target.value as FixAction)}
+            className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+          >
+            {FIX_KEYS.map((k) => (
+              <option key={k} value={k} disabled={!available(k)}>
+                {FIXES[k].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${uid}-rule`}>
+          Rule broken
+          <select
+            id={`${uid}-rule`}
+            name="rule"
+            key={action}
+            defaultValue={FIXES[action].rule}
+            className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+          >
+            {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+              <option key={r} value={r}>
+                {REPORT_REASONS[r]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {pages.length > 1 && action !== "reset_username" ? (
+        <label className="grid min-w-0 gap-1 text-sm text-ink-200" htmlFor={`${uid}-page`}>
+          Page
+          <select
+            id={`${uid}-page`}
+            value={pageId}
+            onChange={(e) => setPageId(e.target.value)}
+            className="h-10 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900 px-3 text-ink-100"
+          >
+            {pages.map((p) => (
+              <option key={p.id} value={p.id}>
+                /{p.slug}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {named ? (
+        <Field
+          key={action}
+          label={action === "reset_username" ? "New username" : "New display name"}
+          hint={
+            action === "reset_username"
+              ? "Leave empty for a neutral one like user_4f9k2a. Their page address changes too."
+              : "Leave empty to use their username."
+          }
+          name="value"
+          maxLength={action === "reset_username" ? 24 : 64}
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      ) : null}
+      <TextareaField
+        key={`${action}-reason`}
+        label="Statement of reasons"
+        hint="They see this on a notice they must read, and can appeal. At least 20 characters."
+        name="reason"
+        rows={3}
+        minLength={20}
+        maxLength={4000}
+        defaultValue={FIXES[action].text}
+        required
+      />
+      <p className="text-xs text-ink-400">
+        No strike. A review or appeal puts the old value back. Add a warning separately if needed.
+      </p>
+      {error ? <Alert>{error}</Alert> : null}
+      <Button
+        type="submit"
+        size="sm"
+        disabled={pending || !available(action)}
+        className="justify-self-start"
+      >
+        {pending ? "Saving…" : FIXES[action].label}
       </Button>
     </form>
   );

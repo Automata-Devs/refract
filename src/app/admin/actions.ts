@@ -13,7 +13,7 @@ import {
   REPORT_REASONS,
   type ReportReason,
 } from "@/lib/validation/report";
-import { ACCOUNT_ACTION_KEYS } from "@/lib/moderation";
+import { ACCOUNT_ACTION_KEYS, FIX_KEYS } from "@/lib/moderation";
 import * as appeals from "@/server/appeals";
 import * as moderation from "@/server/moderation";
 import { usernameSchema } from "@/lib/validation/username";
@@ -117,6 +117,40 @@ export async function banUser(input: unknown) {
     if (d.action === "ban_perm" && !isAdmin(me.role))
       return { ok: false, error: "Only an admin can ban someone permanently." };
     const res = await admin.banUser(me.id, d.userId, d);
+    if (!res.ok) return res;
+  });
+}
+
+export async function fixProfile(input: unknown) {
+  const schema = z.object({
+    userId,
+    action: z.enum(FIX_KEYS),
+    rule: z.enum(reasonKeys),
+    value: z.string().max(64).optional(),
+    profileId: z.string().max(100).optional(),
+    reason: z
+      .string()
+      .trim()
+      .min(20, "Write the reasons they'll see (at least 20 characters)")
+      .max(4000),
+  });
+  return staff(schema, input, async (me, d) => {
+    const res = await admin.fixProfile(me.id, d.userId, d);
+    if (!res.ok) return res;
+  });
+}
+
+export async function removeAction(input: unknown) {
+  const schema = z.object({
+    actionId: z.uuid(),
+    reason: z
+      .string()
+      .trim()
+      .min(10, "Say why in at least 10 characters. They'll read it.")
+      .max(2000),
+  });
+  return staff(schema, input, async (me, d) => {
+    const res = await admin.removeAction(me, d.actionId, d.reason);
     if (!res.ok) return res;
   });
 }

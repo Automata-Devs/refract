@@ -6,9 +6,10 @@ import { alias } from "drizzle-orm/pg-core";
 import { auditLog, block, message, profile, report, user } from "@/db/schema";
 import { visitorHash } from "@/lib/analytics";
 import type { ModerationAction, ReportReason } from "@/lib/validation/report";
-import type { AccountAction } from "@/lib/moderation";
+import { isFix, type AccountAction } from "@/lib/moderation";
 import type { ModEvidence } from "@/db/schema";
-import { issueAction } from "./enforcement";
+import { EnforcementError, issueAction } from "./enforcement";
+import { applyFix } from "./fixes";
 import { dailySalt } from "./analytics";
 import { kv } from "./kv";
 
@@ -261,6 +262,27 @@ export async function decide(
     return { ok: false, error: "The owner's account can't be actioned. Choose no account action." };
   if (input.action === "disable_link" && !r.blockId)
     return { ok: false, error: "This report doesn't name a link" };
+  // A profile fix is its own record (a notice they read); it goes first so a fix that can't be
+  // made (no avatar, say) leaves the report open.
+  const fixing = isFix(input.action) ? input.action : null;
+  if (fixing) {
+    try {
+      const done = await applyFix({
+        userId: ownerId!,
+        action: fixing,
+        rule: input.rule,
+        reason: input.decision,
+        source: "staff",
+        createdBy: adminId,
+        reportId: r.id,
+        profileId: r.profileId,
+      });
+      if (!done) return { ok: false, error: "There was nothing to change." };
+    } catch (e) {
+      if (e instanceof EnforcementError) return { ok: false, error: e.message };
+      throw e;
+    }
+  }
 
   const now = new Date();
   const ops: BatchItem<"pg">[] = [
@@ -299,7 +321,8 @@ export async function decide(
     );
   await db().batch(ops as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
 
-  if (acting && ownerId) {
+  // With a fix, a separate record is only needed for a warning or ban.
+  if (acting && ownerId && !(fixing && account === "none")) {
     const evidence: ModEvidence[] = [];
     if (r.messageId && r.evidence) evidence.push({ label: "Your message", text: r.evidence });
     else if (r.evidence) evidence.push({ label: "What was found", text: r.evidence });

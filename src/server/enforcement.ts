@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   appeal,
@@ -17,6 +17,7 @@ import type { Hit } from "@/lib/automod/text";
 import {
   ACCOUNT_ACTIONS,
   actionTitle,
+  FIXES,
   banEnd,
   RULE_TEXT,
   STRIKE_WINDOW_DAYS,
@@ -96,6 +97,8 @@ export type IssueInput = {
   evidence?: ModEvidence[];
   content?: ModContent;
   source: "auto" | "staff";
+  /** A note the person still has to read (profile fixes); other notes are just history. */
+  notice?: boolean;
   createdBy?: string | null;
   reportId?: string | null;
 };
@@ -125,7 +128,7 @@ export async function issueAction(input: IssueInput): Promise<string | null> {
       createdBy: input.createdBy ?? null,
       reportId: input.reportId ?? null,
       // A content-only note needs no "I understand"; it's in their history and dashboard.
-      acknowledgedAt: def.kind === "note" ? now : null,
+      acknowledgedAt: def.kind === "note" && !input.notice ? now : null,
       createdAt: now,
     })
     .returning();
@@ -231,7 +234,6 @@ export async function pendingNotice(userId: string) {
     .where(
       and(
         eq(modAction.userId, userId),
-        ne(modAction.kind, "note"),
         isNull(modAction.reversedAt),
         or(isNull(modAction.acknowledgedAt), inForce()),
       ),
@@ -259,8 +261,9 @@ export async function acknowledge(userId: string, actionId: string) {
 // ---------------------------------------------------------------------------------------------
 // Undoing and changing actions (reviews and appeals)
 
-/** Puts back what the action hid: the page, the link, the message stays as it was. */
-async function restoreContent(c: ModContent) {
+/** Puts back what the action hid: the page, the link, a fixed profile field. */
+async function restoreContent(userId: string, c: ModContent) {
+  if (c.fix) await (await import("./fixes")).undoFix(userId, c);
   if (c.pageSuspended && c.profileId)
     await db().update(profile).set({ suspendedAt: null }).where(eq(profile.id, c.profileId));
   if (c.linkDisabled && c.blockId)
@@ -279,7 +282,7 @@ export async function reverse(actorId: string, actionId: string, note: string) {
     .update(modAction)
     .set({ reversedAt: new Date(), acknowledgedAt: r.acknowledgedAt ?? new Date() })
     .where(eq(modAction.id, actionId));
-  await restoreContent(r.content);
+  await restoreContent(r.userId, r.content);
   await syncBan(r.userId);
   await db()
     .insert(auditLog)
@@ -323,8 +326,9 @@ export async function reduce(actorId: string, actionId: string, to: AccountActio
 
 async function notify(email: string, r: Row) {
   const title = actionTitle(r);
-  const what =
-    r.kind === "note"
+  const what = r.content.fix
+    ? FIXES[r.content.fix.action].text
+    : r.kind === "note"
       ? "We removed some of your content because it breaks our rules. This isn't a strike on your account."
       : r.kind === "warning"
         ? "Your account received a warning."

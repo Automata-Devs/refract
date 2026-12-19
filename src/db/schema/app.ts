@@ -163,6 +163,10 @@ export const reportReason = pgEnum("report_reason", [
   "sexual",
   "violence",
   "child_safety",
+  "hate",
+  "bad_name",
+  "bad_bio",
+  "bad_media",
   "other",
 ]);
 export const reportStatus = pgEnum("report_status", ["open", "actioned", "dismissed"]);
@@ -219,6 +223,12 @@ export type ModContent = {
   mediaKey?: string;
   pageSuspended?: boolean;
   linkDisabled?: boolean;
+  /** A fixed profile field, with what it was, so undoing it can put it back. */
+  fix?: {
+    action: import("@/lib/moderation").FixAction;
+    before: string | null;
+    after: string | null;
+  };
 };
 
 /**

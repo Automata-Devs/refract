@@ -56,7 +56,7 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
 
     // Someone reports the page; a moderator claims it and bans for 3 days.
     await mod2.goto(`/contact?profile=${name}`);
-    await mod2.getByLabel("Harassment, hate or private information").check();
+    await mod2.getByLabel("Harassment, bullying or private information").check();
     await mod2.getByLabel("What's wrong, and why?").fill("Their page insults a named creator.");
     await mod2.getByRole("checkbox").last().check();
     await mod2.getByRole("button", { name: "Send report" }).click();
@@ -130,6 +130,30 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
     await mod2.goto("/admin/team");
     await expect(mod2.getByRole("link", { name: `@${modName}` })).toBeVisible();
     await expectAccessible(mod2, "/admin/team");
+
+    // A moderator fixes one part of the profile; the person reads why, then it can be undone.
+    const [{ id: myId }] = (await sql().query(`select id from "user" where username = $1`, [
+      name,
+    ])) as { id: string }[];
+    await mod2.goto(`/admin/users/${myId}`);
+    await mod2.getByText("Fix profile").click();
+    await mod2.getByRole("combobox", { name: "Fix" }).selectOption("blank_bio");
+    await expectAccessible(mod2, "/admin/users/[id] fix profile");
+    await mod2.getByRole("button", { name: "Blank the bio" }).click();
+    await expect(mod2.getByRole("definition").filter({ hasText: "Empty" })).toBeVisible();
+    await me.goto("/dashboard");
+    await expect(me).toHaveURL(/\/moderation$/);
+    await expect(me.getByRole("heading", { name: "Bio removed", level: 1 })).toBeVisible();
+    await expect(me.getByText("I make music.")).toBeVisible();
+    await me.getByRole("checkbox", { name: /I've read this/ }).check();
+    await me.getByRole("button", { name: "I understand" }).click();
+    await expect(me).toHaveURL(/\/dashboard$/);
+    await mod2.reload();
+    const fixRow = mod2.getByRole("listitem").filter({ hasText: "Bio removed" });
+    await fixRow.getByRole("button", { name: "Remove" }).click();
+    await mod2.getByLabel("Why is it removed?").fill("Removed by mistake, sorry.");
+    await mod2.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(mod2.getByRole("definition").filter({ hasText: "I make music." })).toBeVisible();
 
     await me.goto("/rules");
     await expect(me.getByRole("heading", { name: "Community rules", level: 1 })).toBeVisible();

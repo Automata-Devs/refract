@@ -192,7 +192,7 @@ export function checkText(text: string, ctx: TextContext = {}): Hit[] {
   if (slur)
     hits.push({
       id: "text.slur",
-      rule: "harassment",
+      rule: "hate",
       severity: "block",
       message: "This contains a slur. Slurs aren't allowed anywhere on Refract.",
       match: slur,
@@ -203,7 +203,7 @@ export function checkText(text: string, ctx: TextContext = {}): Hit[] {
     if (maybe)
       hits.push({
         id: "text.maybe_slur",
-        rule: "harassment",
+        rule: "hate",
         severity: "flag",
         message: "Contains a word that is often used as a slur.",
         match: maybe,

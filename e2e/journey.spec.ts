@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { neon } from "@neondatabase/serverless";
 import { expect, test, type Page } from "@playwright/test";
 import { cspViolations, expectAccessible, latestEmailLink, signupUrl, totp } from "./helpers";
 
@@ -59,7 +60,10 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   await expect(page.getByRole("region", { name: "Setup" })).toContainText("0/6");
 
-  // Signing up again with the same email says it's taken.
+  // Signing up again with the same email says it's taken. (Sign-ups are limited to 3 a minute.)
+  await neon(process.env.DATABASE_URL!).query(
+    `delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`,
+  );
   const again = await browser.newPage();
   await again.goto(signupUrl(`${username}x`));
   await again.getByLabel("Email").fill(email.toUpperCase());
@@ -498,6 +502,9 @@ test("password reset and two-step login", async ({ page }, info) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("first password 123");
   await page.getByRole("checkbox").check();
+  await neon(process.env.DATABASE_URL!).query(
+    `delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`,
+  );
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await page.goto(await latestEmailLink(email, /verify/i));
