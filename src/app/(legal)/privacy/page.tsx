@@ -93,6 +93,22 @@ export default function PrivacyPage() {
           </tr>
           <tr>
             <td>
+              In the Refract Discord server: your Discord user ID and name, moderation cases
+              (warnings, timeouts, kicks, bans, with the reason), XP, tickets you open, reminders
+              and giveaway entries. If server logs are on, a copy of each message you send there.
+            </td>
+            <td>
+              Running the server: moderation and its history, logging deleted and edited messages so
+              staff can act on abuse, levels, tickets, reminders and giveaways
+            </td>
+            <td>Legitimate interest in a safe, working community</td>
+            <td>
+              Message copies: 7 days. Ticket transcripts are posted to a staff channel and sent to
+              you. The rest: until staff remove it or you ask us to
+            </td>
+          </tr>
+          <tr>
+            <td>
               Your page: display name, bio, avatar, links, icons, embeds, appearance, saved themes,
               the share card (a preview image made from your page) and link settings such as short
               links, click limits and campaign tags. Link passwords are stored only as a one-way
@@ -229,7 +245,10 @@ export default function PrivacyPage() {
         <li>
           <strong>Google and Discord</strong>, only if you choose to sign in with them or link them.
           When you use the Refract app in Discord, Discord sends us your Discord user ID and the
-          command, and we answer with public page details only.
+          command, and we answer with public page details only. In the Refract Discord server, the
+          bot receives the server&apos;s events from Discord (messages, joins, role changes) to
+          moderate and run it. If the AI check is on, the text of messages there is also checked by
+          Cloudflare Workers AI.
         </li>
         <li>
           <strong>Google Safe Browsing</strong> receives the web addresses you add to your page or

@@ -121,6 +121,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
                 label: "Audit log",
                 icon: <GlassIcon icon={NAV_ICONS.audit} />,
               },
+              {
+                href: "/admin/discord",
+                label: "Discord bot",
+                icon: <GlassIcon icon={SYMBOL_ICONS.chat} />,
+              },
             ]
           : []),
       ],
@@ -202,6 +207,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             keywords: ["verified", "verification", "organization", "staff", "hiring", "moderator"],
           },
           { title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] },
+          {
+            title: "Discord bot",
+            href: "/admin/discord",
+            keywords: ["discord", "server", "automod", "tickets", "leveling", "logs", "giveaway"],
+          },
         ]
       : []),
     ...(moderator

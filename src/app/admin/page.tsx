@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { listAudit, listUsers, overview } from "@/server/admin";
 import { BarChart } from "./bar-chart";
@@ -207,6 +208,16 @@ function DiscordAppCard({ gateway }: { gateway: Awaited<ReturnType<typeof gatewa
           <dd className="font-mono text-xs break-all text-ink-100">{s.redirect}</dd>
         </div>
       </dl>
+      {gateway?.limited ? (
+        <p className="text-sm text-[#ffc2c8]">
+          Server Members and Message Content intents are off, so logs are limited.
+        </p>
+      ) : null}
+      <div>
+        <Link href="/admin/discord" className={buttonClass({ variant: "glass", size: "sm" })}>
+          Bot settings
+        </Link>
+      </div>
       {s.commands ? (
         <div>
           <ConfirmAction

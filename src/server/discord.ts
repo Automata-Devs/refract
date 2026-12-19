@@ -1,4 +1,5 @@
 import "server-only";
+import type { BotStatus } from "@/lib/discord-bot/config";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -194,14 +195,7 @@ export async function finishDeferred(i: Interaction, message: object) {
   );
 }
 
-type GatewayStatus = {
-  configured: boolean;
-  connected: boolean;
-  tag: string | null;
-  since: number | null;
-  stopped: string | null;
-  lastError: string | null;
-};
+type GatewayStatus = BotStatus;
 type Gateway = { getByName(name: string): { ensure(): Promise<GatewayStatus> } };
 
 /**

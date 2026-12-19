@@ -1,0 +1,57 @@
+import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { BotSection, BotState, BotStatus } from "@/lib/discord-bot/config";
+
+/**
+ * The site's side of the Refract bot. The bot itself runs in the DiscordGateway Durable Object
+ * (worker/discord-gateway.ts); these call it over RPC. Every function returns null where there's
+ * no Worker binding, such as local development.
+ */
+
+export type BotStats = { cases: number; openTickets: number; messages: number };
+export type BotPage = BotState & { stats: BotStats };
+
+type Stub = {
+  ensure(): Promise<BotStatus>;
+  state(): Promise<BotPage>;
+  saveSection(section: BotSection, value: unknown): Promise<string | null>;
+  chooseGuild(guildId: string): Promise<void>;
+  postTicketPanel(channelId: string): Promise<string | null>;
+  resyncAutomod(): Promise<string | null>;
+  retry(): Promise<BotStatus>;
+  interaction(i: unknown): Promise<{ type: number; data?: unknown }>;
+};
+
+async function stub(): Promise<Stub | null> {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const ns = (env as { DISCORD_GATEWAY?: { getByName(name: string): Stub } }).DISCORD_GATEWAY;
+    return ns ? ns.getByName("main") : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function botState() {
+  const s = await stub();
+  return s ? s.state() : null;
+}
+
+/** The bot's answer to a button, form or server command. */
+export async function botInteraction(i: unknown) {
+  const s = await stub();
+  return s ? s.interaction(i) : null;
+}
+
+async function withBot<T>(run: (s: Stub) => Promise<T>): Promise<T> {
+  const s = await stub();
+  if (!s) throw new Error("The bot only runs on the deployed site.");
+  return run(s);
+}
+
+export const saveBotSection = (section: BotSection, value: unknown) =>
+  withBot((s) => s.saveSection(section, value));
+export const chooseBotGuild = (guildId: string) => withBot((s) => s.chooseGuild(guildId));
+export const postTicketPanel = (channelId: string) => withBot((s) => s.postTicketPanel(channelId));
+export const resyncAutomod = () => withBot((s) => s.resyncAutomod());
+export const retryBot = () => withBot((s) => s.retry());

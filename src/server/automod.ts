@@ -4,6 +4,7 @@ import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, report } from "@/db/schema";
 import { checkUrl, urlsIn } from "@/lib/automod/links";
+import { readGuard } from "@/lib/automod/guard";
 import { checkText, type Hit } from "@/lib/automod/text";
 import { env } from "@/lib/env";
 import { isStaff } from "@/lib/roles";
@@ -310,17 +311,7 @@ const GUARD: Record<string, { rule: ReportReason; priority: number; name: string
   S12: { rule: "sexual", priority: 0, name: "sexual content" },
 };
 
-/** Reads Llama Guard's answer: "safe", or "unsafe\nS10,S12". */
-export function readGuard(output: unknown): string[] {
-  const r = (output as { response?: unknown })?.response;
-  if (r && typeof r === "object") {
-    const o = r as { safe?: boolean; categories?: string[] };
-    return o.safe === false ? (o.categories ?? []) : [];
-  }
-  const text = String(r ?? "");
-  if (!/^\s*unsafe/i.test(text)) return [];
-  return text.match(/S\d{1,2}/g) ?? [];
-}
+export { readGuard };
 
 /** Llama Guard's findings for a text, mapped to rules. Null when the AI isn't available. */
 async function guard(text: string) {

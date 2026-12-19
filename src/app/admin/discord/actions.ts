@@ -1,0 +1,87 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { fromZodError, type ActionResult } from "@/lib/action-result";
+import { SECTIONS, type BotSection } from "@/lib/discord-bot/config";
+import { audit } from "@/server/audit";
+import {
+  chooseBotGuild,
+  postTicketPanel,
+  resyncAutomod,
+  retryBot,
+  saveBotSection,
+} from "@/server/discord-bot";
+import { requireAdmin } from "@/server/session";
+
+const snowflake = z.string().regex(/^\d{15,22}$/, "Pick one from the list");
+const sectionNames = Object.keys(SECTIONS) as [BotSection, ...BotSection[]];
+
+async function guarded(fn: (meId: string) => Promise<ActionResult>): Promise<ActionResult> {
+  const me = await requireAdmin();
+  try {
+    const res = await fn(me.id);
+    revalidatePath("/admin/discord");
+    return res;
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "The bot didn't answer." };
+  }
+}
+
+/** Saves one settings section of the Refract bot. */
+export async function saveBotSettings(input: unknown): Promise<ActionResult> {
+  const head = z.object({ section: z.enum(sectionNames), value: z.unknown() }).safeParse(input);
+  if (!head.success) return fromZodError(head.error);
+  const parsed = SECTIONS[head.data.section].safeParse(head.data.value);
+  if (!parsed.success) return fromZodError(parsed.error);
+  return guarded(async (meId) => {
+    const warning = await saveBotSection(head.data.section, parsed.data);
+    await audit(
+      meId,
+      "admin.discord_bot",
+      { type: "app", id: "discord" },
+      { section: head.data.section },
+    );
+    return warning
+      ? { ok: false, error: `Saved, but: ${warning}` }
+      : { ok: true, message: "Saved." };
+  });
+}
+
+export async function chooseServer(input: unknown): Promise<ActionResult> {
+  const parsed = z.object({ guildId: snowflake }).safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  return guarded(async (meId) => {
+    await chooseBotGuild(parsed.data.guildId);
+    await audit(
+      meId,
+      "admin.discord_bot",
+      { type: "app", id: "discord" },
+      { server: parsed.data.guildId },
+    );
+    return { ok: true, message: "Switched. The bot is reconnecting to load the server." };
+  });
+}
+
+export async function postPanel(input: unknown): Promise<ActionResult> {
+  const parsed = z.object({ channelId: snowflake }).safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  return guarded(async () => {
+    const error = await postTicketPanel(parsed.data.channelId);
+    return error ? { ok: false, error } : { ok: true, message: "Posted the ticket panel." };
+  });
+}
+
+export async function syncAutomodRules(): Promise<ActionResult> {
+  return guarded(async () => {
+    const error = await resyncAutomod();
+    return error ? { ok: false, error } : { ok: true, message: "AutoMod rules are up to date." };
+  });
+}
+
+export async function reconnectBot(): Promise<ActionResult> {
+  return guarded(async () => {
+    await retryBot();
+    return { ok: true, message: "Reconnecting. Refresh in a few seconds." };
+  });
+}

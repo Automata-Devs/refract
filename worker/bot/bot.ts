@@ -1,0 +1,388 @@
+import { discordClient, friendly, type Discord } from "../../src/lib/discord-bot/api";
+import { SERVER_COMMANDS } from "../../src/lib/discord-bot/commands";
+import {
+  readConfig,
+  SECTIONS,
+  type BotConfig,
+  type BotSection,
+  type GuildSummary,
+} from "../../src/lib/discord-bot/config";
+import {
+  caseEmbed,
+  caseNotice,
+  EPHEMERAL,
+  problem,
+  tag,
+  type Embed,
+  type MessageData,
+  type ModCase,
+} from "../../src/lib/discord-bot/format";
+import type { Upload } from "../../src/lib/discord-bot/api";
+import { onAutomodMessage, syncAutomod } from "./automod";
+import { GuildCache } from "./guild";
+import { onLevelMessage, levelCommand } from "./leveling";
+import { logEvent, onLogEvent } from "./logs";
+import { moderationCommand } from "./moderation";
+import { Store } from "./store";
+import { ticketComponent, ticketCommand, ticketModal, onTicketChannelDelete } from "./tickets";
+import {
+  reminderTick,
+  giveawayTick,
+  utilityCommand,
+  utilityComponent,
+  utilityModal,
+} from "./utility";
+import { INTERACTION, REPLY, type Guild, type Interaction, type Option, type Reply } from "./types";
+
+export type BotEnv = { DISCORD_BOT_TOKEN?: string; AI?: Ai };
+
+const hash = async (text: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+/** The options of a command, with a subcommand's options lifted up. */
+export function readOptions(i: Interaction) {
+  let opts: Option[] = i.data?.options ?? [];
+  let sub: string | null = null;
+  if (opts[0]?.type === 1) {
+    sub = opts[0].name;
+    opts = opts[0].options ?? [];
+  }
+  const get = (name: string) => opts.find((o) => o.name === name)?.value;
+  return {
+    sub,
+    string: (name: string) => {
+      const v = get(name);
+      return typeof v === "string" && v.trim() ? v.trim() : null;
+    },
+    number: (name: string) => {
+      const v = get(name);
+      return typeof v === "number" ? v : null;
+    },
+    bool: (name: string) => {
+      const v = get(name);
+      return typeof v === "boolean" ? v : null;
+    },
+    /** A user option, with their membership when they're in the server. */
+    user: (name: string) => {
+      const id = get(name);
+      if (typeof id !== "string") return null;
+      const user = i.data?.resolved?.users?.[id];
+      if (!user) return null;
+      return { id, user, member: i.data?.resolved?.members?.[id] ?? null };
+    },
+    channel: (name: string) => {
+      const id = get(name);
+      return typeof id === "string" ? id : null;
+    },
+    role: (name: string) => {
+      const id = get(name);
+      return typeof id === "string" ? id : null;
+    },
+  };
+}
+
+export const reply = (data: MessageData): Reply => ({ type: REPLY.MESSAGE, data });
+export const privately = (data: MessageData): Reply => ({
+  type: REPLY.MESSAGE,
+  data: { ...data, flags: (data.flags ?? 0) | EPHEMERAL },
+});
+
+/**
+ * The Refract bot for one server. The DiscordGateway Durable Object owns one of these, hands it
+ * every gateway event and every interaction, and calls tick() from its 30-second alarm.
+ */
+export class Bot {
+  readonly store: Store;
+  readonly api: Discord;
+  config: BotConfig = readConfig({});
+  guild: GuildCache | null = null;
+  guilds = new Map<string, GuildSummary>();
+  selfId: string | null = null;
+  appId: string | null = null;
+  /** The bot's own roles in its server, for its permissions. */
+  selfRoles: string[] = [];
+  private lastPrune = 0;
+
+  constructor(
+    readonly ctx: DurableObjectState,
+    readonly env: BotEnv,
+  ) {
+    this.store = new Store(ctx.storage.sql);
+    this.api = discordClient(env.DISCORD_BOT_TOKEN ?? "");
+  }
+
+  async load() {
+    this.config = readConfig(await this.ctx.storage.get("config"));
+  }
+
+  async saveConfig(next: BotConfig) {
+    this.config = readConfig(next);
+    await this.ctx.storage.put("config", this.config);
+  }
+
+  async saveSection(section: BotSection, value: unknown) {
+    const parsed = SECTIONS[section].parse(value);
+    await this.saveConfig({ ...this.config, [section]: parsed });
+    // The rules alert into the log channels, so those changes matter to them too.
+    if (
+      section === "automod" ||
+      (this.config.automod.enabled && (section === "logs" || section === "moderation"))
+    )
+      return syncAutomod(this);
+    return null;
+  }
+
+  /** Whether an event or interaction is from the bot's own server. */
+  ours(guildId: string | undefined | null) {
+    return !!guildId && guildId === this.config.guildId;
+  }
+
+  get permissions() {
+    return this.guild && this.selfId ? this.guild.permissionsOf(this.selfRoles, this.selfId) : null;
+  }
+
+  // Sending
+
+  async send(channelId: string, data: MessageData, files?: Upload[]) {
+    return this.api<{ id: string; channel_id: string }>(
+      "POST",
+      `/channels/${channelId}/messages`,
+      { allowed_mentions: { parse: [] }, ...data },
+      { files },
+    );
+  }
+
+  /** Posts to a channel, logging failures instead of throwing (logs must never break actions). */
+  async post(channelId: string | null, data: MessageData, files?: Upload[]) {
+    if (!channelId) return null;
+    try {
+      return await this.send(channelId, data, files);
+    } catch (error) {
+      console.warn(`discord bot couldn't post in ${channelId}: ${friendly(error)}`);
+      return null;
+    }
+  }
+
+  async dm(userId: string, data: MessageData, files?: Upload[]) {
+    try {
+      const ch = await this.api<{ id: string }>("POST", "/users/@me/channels", {
+        recipient_id: userId,
+      });
+      await this.send(ch.id, data, files);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Records a moderation case, tells the member if set to, and posts it to the mod log. */
+  async recordCase(c: Omit<ModCase, "id" | "created">, notify = true) {
+    const saved = this.store.addCase({ ...c, created: Date.now() });
+    if (notify && this.config.moderation.dmMembers && c.kind !== "unban")
+      await this.dm(c.userId, caseNotice(saved, this.guild?.name ?? "the server"));
+    await this.post(this.config.moderation.logChannel, { embeds: [caseEmbed(saved)] });
+    return saved;
+  }
+
+  async log(kind: "messages" | "members" | "server", embed: Embed, files?: Upload[]) {
+    return logEvent(this, kind, embed, files);
+  }
+
+  /** Replaces a deferred "thinking…" reply. */
+  async editReply(i: Interaction, data: MessageData) {
+    await this.api(
+      "PATCH",
+      `/webhooks/${i.application_id}/${i.token}/messages/@original`,
+      { allowed_mentions: { parse: [] }, ...data },
+      { noAuth: true },
+    );
+  }
+
+  /**
+   * Answers "thinking…" now and the result once `work` is done, for anything that may take more
+   * than a moment (Discord wants a first answer within 3 seconds).
+   */
+  later(i: Interaction, work: () => Promise<MessageData>, ephemeral = true): Reply {
+    const run = async () => {
+      let data: MessageData;
+      try {
+        data = await work();
+      } catch (error) {
+        console.error("discord bot task failed", error);
+        data = problem(friendly(error));
+      }
+      await this.editReply(i, data).catch((e) =>
+        console.error("discord bot couldn't finish a reply", e),
+      );
+    };
+    this.ctx.waitUntil(run());
+    return { type: REPLY.DEFERRED, data: ephemeral ? { flags: EPHEMERAL } : {} };
+  }
+
+  // Gateway events
+
+  async onReady(userId: string, appId: string) {
+    this.selfId = userId;
+    this.appId = appId;
+  }
+
+  async onDispatch(t: string, d: unknown) {
+    switch (t) {
+      case "GUILD_CREATE":
+        return this.onGuild(d as Guild);
+      case "GUILD_UPDATE": {
+        const g = d as Guild;
+        this.guilds.set(g.id, { id: g.id, name: g.name, icon: g.icon });
+        if (this.guild?.id === g.id) this.guild.update(g);
+        return;
+      }
+      case "GUILD_DELETE": {
+        const g = d as { id: string; unavailable?: boolean };
+        if (g.unavailable) return;
+        this.guilds.delete(g.id);
+        if (this.guild?.id === g.id) this.guild = null;
+        return;
+      }
+    }
+    const guildId = (d as { guild_id?: string })?.guild_id;
+    if (!this.ours(guildId) || !this.guild) return;
+    switch (t) {
+      case "MESSAGE_CREATE": {
+        const m = d as import("./types").Message;
+        if (m.author.bot || m.webhook_id) return;
+        await onLogEvent(this, t, d);
+        await Promise.all([onLevelMessage(this, m), onAutomodMessage(this, m)]);
+        return;
+      }
+      case "CHANNEL_DELETE":
+        await onTicketChannelDelete(this, (d as { id: string }).id);
+        break;
+      case "GUILD_MEMBER_UPDATE": {
+        const m = d as { user: { id: string } };
+        if (m.user.id === this.selfId) this.selfRoles = (d as { roles: string[] }).roles;
+        break;
+      }
+    }
+    await onLogEvent(this, t, d);
+  }
+
+  private async onGuild(g: Guild) {
+    if (g.unavailable) return;
+    this.guilds.set(g.id, { id: g.id, name: g.name, icon: g.icon });
+    // The bot is for one server: the first one it's in, unless another was chosen.
+    if (!this.config.guildId) await this.saveConfig({ ...this.config, guildId: g.id });
+    if (g.id !== this.config.guildId) return;
+    this.guild = new GuildCache(g);
+    const self = g.members?.find((m) => m.user?.id === this.selfId);
+    if (self) this.selfRoles = self.roles;
+    else if (this.selfId) {
+      try {
+        const m = await this.api<{ roles: string[] }>(
+          "GET",
+          `/guilds/${g.id}/members/${this.selfId}`,
+        );
+        this.selfRoles = m.roles;
+      } catch {
+        // Permissions show as unknown in the admin console.
+      }
+    }
+    await this.syncServerCommands();
+  }
+
+  /** Registers the server commands in the bot's server when they changed. */
+  async syncServerCommands(force = false) {
+    const guildId = this.config.guildId;
+    if (!guildId || !this.appId) return;
+    const body = JSON.stringify(SERVER_COMMANDS);
+    const version = await hash(`${this.appId}:${guildId}:${body}`);
+    if (!force && (await this.ctx.storage.get("serverCommands")) === version) return;
+    try {
+      await this.api(
+        "PUT",
+        `/applications/${this.appId}/guilds/${guildId}/commands`,
+        SERVER_COMMANDS,
+      );
+      await this.ctx.storage.put("serverCommands", version);
+      console.log(`discord server commands registered in ${guildId}`);
+    } catch (error) {
+      console.error("discord server command registration failed", friendly(error));
+    }
+  }
+
+  /** Moves the bot to another of its servers: commands go with it. */
+  async chooseGuild(guildId: string) {
+    if (!this.guilds.has(guildId)) throw new Error("The bot isn't in that server.");
+    const old = this.config.guildId;
+    if (old === guildId) return;
+    if (old && this.appId)
+      await this.api("PUT", `/applications/${this.appId}/guilds/${old}/commands`, []).catch(
+        () => undefined,
+      );
+    await this.saveConfig({ ...this.config, guildId });
+    this.guild = null;
+    // The full server arrives with the next login; ask for it now by reconnecting.
+    await this.ctx.storage.delete("serverCommands");
+  }
+
+  // Interactions
+
+  async interaction(i: Interaction): Promise<Reply> {
+    if (!this.ours(i.guild_id))
+      return privately({
+        content: "This bot only works in the Refract server.",
+        allowed_mentions: { parse: [] },
+      });
+    if (!this.guild)
+      return privately(problem("The bot is still starting up. Try again in a few seconds."));
+    try {
+      if (i.type === INTERACTION.COMMAND) {
+        const name = i.data?.name ?? "";
+        return (
+          (await moderationCommand(this, name, i)) ??
+          (await ticketCommand(this, name, i)) ??
+          (await utilityCommand(this, name, i)) ??
+          (await levelCommand(this, name, i)) ??
+          privately(problem("That command isn't available any more."))
+        );
+      }
+      const id = i.data?.custom_id ?? "";
+      if (i.type === INTERACTION.COMPONENT)
+        return (
+          (await ticketComponent(this, id, i)) ??
+          (await utilityComponent(this, id, i)) ??
+          privately(problem("That button no longer works."))
+        );
+      if (i.type === INTERACTION.MODAL)
+        return (
+          (await ticketModal(this, id, i)) ??
+          (await utilityModal(this, id, i)) ??
+          privately(problem("That form no longer works."))
+        );
+      return privately(problem("Nothing to do here."));
+    } catch (error) {
+      console.error("discord bot interaction failed", error);
+      return privately(problem(friendly(error)));
+    }
+  }
+
+  /** The person behind an interaction. */
+  invoker(i: Interaction) {
+    const user = i.member?.user ?? i.user!;
+    return { id: user.id, tag: tag(user), user, roles: i.member?.roles ?? [] };
+  }
+
+  // Timers
+
+  async tick(now = Date.now()) {
+    if (!this.config.guildId) return;
+    await Promise.all([reminderTick(this, now), giveawayTick(this, now)]).catch((e) =>
+      console.error("discord bot tick failed", e),
+    );
+    if (now - this.lastPrune > 3_600_000) {
+      this.lastPrune = now;
+      this.store.pruneMessages(now);
+    }
+  }
+}
