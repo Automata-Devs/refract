@@ -33,5 +33,11 @@
   // Workers AI for auto-moderation (Llama Guard for text, a vision model for uploads). Billed per
   // use beyond the free daily allowance; nothing is kept by Cloudflare.
   "ai": { "binding": "AI" },
-  "vars": { "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev" },
+  // The Discord app's id and public key are public (Discord shows them to anyone it talks to); the
+  // client secret is a Worker secret.
+  "vars": {
+    "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev",
+    "DISCORD_CLIENT_ID": "1583936559474941984",
+    "DISCORD_PUBLIC_KEY": "2da993d5279b223dc9680a07f87a7d3de694fa6a410a0dcca1344924f092b94b",
+  },
 }
