@@ -20,7 +20,9 @@ import { createProfileForUser, isExtraPageSlug } from "./profiles";
 import { authEmails } from "./auth-emails";
 import { inClosedBeta } from "@/config/early-access";
 import { consumeInvite, INVITE_COOKIE } from "./invites";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { eq } from "drizzle-orm";
+import { user as userTable } from "@/db/schema";
 
 /** Resend (our own templates) wins once configured; Firebase is the interim carrier. */
 const viaFirebase = () => !env().RESEND_API_KEY && firebaseConfigured();
@@ -48,22 +50,6 @@ function createAuth() {
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 60 * 60,
-      // Sign-up with a taken email looks like it worked (so nobody can probe for accounts), and
-      // the owner of the address hears about it instead: the confirmation email again if they
-      // never confirmed, otherwise a nudge to log in. Firebase can only send its own templates,
-      // so there the nudge is a password-reset link.
-      onExistingUserSignUp: async ({ user }) => {
-        const email = user.email;
-        if (!user.emailVerified)
-          await auth().api.sendVerificationEmail({ body: { email, callbackURL: "/dashboard" } });
-        else if (viaFirebase())
-          await auth().api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
-        else
-          await sendEmail({
-            to: email,
-            ...authEmails.existing(new URL("/login", e.NEXT_PUBLIC_APP_URL).toString()),
-          });
-      },
       sendResetPassword: async ({ user, url }) =>
         viaFirebase()
           ? sendResetViaFirebase(user.email, url)
@@ -80,6 +66,25 @@ function createAuth() {
           : sendEmail({ to: user.email, ...authEmails.verify(url) }),
     },
     socialProviders,
+    // With email verification on, Better Auth answers a sign-up with a taken email as if it
+    // worked. Refract says so plainly instead, so people know to log in.
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-up/email") return;
+        const email = String((ctx.body as { email?: unknown })?.email ?? "").toLowerCase();
+        if (!email) return;
+        const [taken] = await db()
+          .select({ id: userTable.id })
+          .from(userTable)
+          .where(eq(userTable.email, email))
+          .limit(1);
+        if (taken)
+          throw new APIError("UNPROCESSABLE_ENTITY", {
+            code: "EMAIL_ALREADY_IN_USE",
+            message: "This email is already used by another account.",
+          });
+      }),
+    },
     databaseHooks: {
       user: {
         create: {

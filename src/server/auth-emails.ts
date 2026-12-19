@@ -51,16 +51,6 @@ export const authEmails = {
       url,
     ),
   }),
-  existing: (url: string) => ({
-    subject: `You already have a ${site.name} account`,
-    ...layout(
-      "You already have an account",
-      `Someone tried to sign up for ${site.name} with this email, but it already has an account. If that was you, log in instead. Forgot your password? Choose "Forgot password" on the log-in page.`,
-      "Log in",
-      url,
-      "If this wasn't you, you can ignore this email. Nothing about your account changed.",
-    ),
-  }),
   reset: (url: string) => ({
     subject: `Reset your ${site.name} password`,
     ...layout(

@@ -59,16 +59,16 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   await expect(page.getByRole("region", { name: "Setup" })).toContainText("0/6");
 
-  // Signing up again with the same email looks the same to the visitor; the owner of the
-  // address is emailed instead.
+  // Signing up again with the same email says it's taken.
   const again = await browser.newPage();
   await again.goto(signupUrl(`${username}x`));
-  await again.getByLabel("Email").fill(email);
+  await again.getByLabel("Email").fill(email.toUpperCase());
   await again.getByLabel("Password").fill("another long password");
   await again.getByRole("checkbox").check();
   await again.getByRole("button", { name: "Create account" }).click();
-  await expect(again.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
-  expect(await latestEmailLink(email, /already have/i)).toMatch(/\/login$/);
+  await expect(
+    again.getByRole("alert").filter({ hasText: "This email is already used" }),
+  ).toBeVisible();
   await again.close();
 
   await go(page, "Profile");
