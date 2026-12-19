@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Alert } from "@/components/ui/alert";
+import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
+import { toast } from "@/components/ui/toast";
 import type { ActionResult } from "@/lib/action-result";
 import type { BotDiagnostics } from "@/server/discord-bot";
 import { reregisterCommands, testChannels } from "./actions";
@@ -20,31 +20,21 @@ function ActionButton({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<ActionResult | null>(null);
   return (
-    <div className="grid gap-2">
-      <div>
-        <Button
-          variant="glass"
-          size="sm"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const res = await action();
-              setResult(res);
-              router.refresh();
-            })
-          }
-        >
-          {pending ? busy : label}
-        </Button>
-      </div>
-      {result ? (
-        <Alert tone={result.ok ? "success" : "error"}>
-          {result.ok ? result.message : result.error}
-        </Alert>
-      ) : null}
-    </div>
+    <Button
+      variant="glass"
+      size="sm"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const res = await action();
+          toast.result(res);
+          router.refresh();
+        })
+      }
+    >
+      {pending ? busy : label}
+    </Button>
   );
 }
 

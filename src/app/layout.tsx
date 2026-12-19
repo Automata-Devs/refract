@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/toast";
 import type { Metadata, Viewport } from "next";
 import {
   Bricolage_Grotesque,
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <PointerLight />
         {children}
         <CookieConsent />
+        <Toaster />
       </body>
     </html>
   );

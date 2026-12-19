@@ -546,3 +546,52 @@ select.dropdown option {
     color: var(--accent);
   }
 }
+
+/* Toasts and the unsaved-changes bar (components/ui/toast.tsx, unsaved-bar.tsx). */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+@keyframes unsaved-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes unsaved-shake {
+  10%,
+  90% {
+    transform: translateX(-2px);
+  }
+  20%,
+  80% {
+    transform: translateX(4px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-8px);
+  }
+  40%,
+  60% {
+    transform: translateX(8px);
+  }
+}
+.toast-in {
+  animation: toast-in 0.25s var(--ease-spring, ease-out);
+}
+.unsaved-in {
+  animation: unsaved-in 0.3s var(--ease-spring, ease-out);
+}
+.unsaved-shake {
+  animation: unsaved-shake 0.45s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in,
+  .unsaved-in,
+  .unsaved-shake {
+    animation: none;
+  }
+}

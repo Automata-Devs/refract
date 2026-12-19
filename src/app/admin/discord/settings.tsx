@@ -3,11 +3,12 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import type { ActionResult } from "@/lib/action-result";
 import type {
   BotConfig,
@@ -22,52 +23,53 @@ import { postPanel, saveBotSettings, syncAutomodRules } from "./actions";
 const TEXT = [0, 5];
 const CATEGORY = [4];
 
+const SECTION_ORDER: BotSection[] = ["moderation", "automod", "logs", "tickets", "leveling"];
+const SECTION_NAME: Record<BotSection, string> = {
+  moderation: "Moderation",
+  automod: "AutoMod",
+  logs: "Server logs",
+  tickets: "Tickets",
+  leveling: "Leveling",
+};
+
 type Picker = { channels: GuildChannel[]; roles: GuildRole[] };
 
-function Result({ result }: { result: ActionResult | null }) {
-  if (!result) return null;
-  return (
-    <Alert tone={result.ok ? "success" : "error"}>
-      {result.ok ? (result.message ?? "Saved.") : result.error}
-    </Alert>
-  );
-}
-
+/** Runs an action (not a settings save) and shows its result as a toast. */
 function useAction() {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<ActionResult | null>(null);
   const run = (fn: () => Promise<ActionResult>) =>
     start(async () => {
-      setResult(null);
       const res = await fn();
-      setResult(res);
+      toast.result(res);
       if (res.ok) router.refresh();
     });
-  return { pending, result, run };
+  return { pending, run };
 }
 
-/** One settings card with its own Save button. */
-function Section<S extends BotSection>({
-  id,
-  section,
-  title,
-  description,
-  initial,
-  children,
-  extra,
-}: {
-  id: string;
+type SectionProps<S extends BotSection> = {
   section: S;
+  id: string;
   title: string;
   description: string;
-  initial: BotConfig[S];
+  value: BotConfig[S];
+  set: (patch: Partial<BotConfig[S]>) => void;
+  changed: boolean;
   children: (value: BotConfig[S], set: (patch: Partial<BotConfig[S]>) => void) => ReactNode;
   extra?: ReactNode;
-}) {
-  const [value, setValue] = useState(initial);
-  const { pending, result, run } = useAction();
-  const set = (patch: Partial<BotConfig[S]>) => setValue((v) => ({ ...v, ...patch }));
+};
+
+/** One settings card. Changes are saved together from the unsaved-changes bar. */
+function Section<S extends BotSection>({
+  id,
+  title,
+  description,
+  value,
+  set,
+  changed,
+  children,
+  extra,
+}: SectionProps<S>) {
   return (
     <Glass
       as="section"
@@ -76,19 +78,25 @@ function Section<S extends BotSection>({
       className="grid scroll-mt-24 gap-5 p-5 sm:p-6"
     >
       <div>
-        <h2 id={`${id}-title`} className="font-display text-xl tracking-tight">
+        <h2
+          id={`${id}-title`}
+          className="flex items-center gap-2 font-display text-xl tracking-tight"
+        >
           {title}
+          {changed ? (
+            <span className="rounded-full bg-[#f0b232]/15 px-2 py-0.5 font-sans text-xs font-medium text-[#f0b232]">
+              Unsaved
+            </span>
+          ) : null}
         </h2>
         <p className="mt-1 text-sm text-ink-400">{description}</p>
       </div>
       {children(value, set)}
-      <Result result={result} />
-      <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-4">
-        <Button disabled={pending} onClick={() => run(() => saveBotSettings({ section, value }))}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        {extra}
-      </div>
+      {extra ? (
+        <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-4">
+          {extra}
+        </div>
+      ) : null}
     </Glass>
   );
 }
@@ -269,15 +277,53 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
   const automodSync = useAction();
   const panel = useAction();
   const [panelChannel, setPanelChannel] = useState<string | null>(null);
+  const router = useRouter();
+  const [saved, setSaved] = useState(config);
+  const [draft, setDraft] = useState(config);
+  // Bumped on Reset so text fields that keep their own typing state start over.
+  const [generation, setGeneration] = useState(0);
+  const [saving, startSaving] = useTransition();
+  const changed = (s: BotSection) => JSON.stringify(draft[s]) !== JSON.stringify(saved[s]);
+  const dirtySections = SECTION_ORDER.filter(changed);
+  const bind = <S extends BotSection>(section: S) => ({
+    section,
+    value: draft[section],
+    set: (patch: Partial<BotConfig[S]>) =>
+      setDraft((d) => ({ ...d, [section]: { ...d[section], ...patch } })),
+    changed: changed(section),
+  });
+
+  function reset() {
+    setDraft(saved);
+    setGeneration((g) => g + 1);
+  }
+
+  function save() {
+    startSaving(async () => {
+      const failed: string[] = [];
+      let next = saved;
+      for (const section of dirtySections) {
+        const res = await saveBotSettings({ section, value: draft[section] });
+        // "Saved, but…" means the settings were kept even though Discord refused a part.
+        if (res.ok || res.error.startsWith("Saved, but"))
+          next = { ...next, [section]: draft[section] };
+        if (!res.ok) failed.push(`${SECTION_NAME[section]}: ${res.error}`);
+      }
+      setSaved(next);
+      if (failed.length) failed.forEach((f) => toast.error(f));
+      else toast.success(dirtySections.length > 1 ? "All changes saved." : "Changes saved.");
+      router.refresh();
+    });
+  }
 
   return (
-    <div className="grid gap-6">
+    <div key={generation} className="grid gap-6 pb-24">
+      <UnsavedBar dirty={dirtySections.length > 0} saving={saving} onReset={reset} onSave={save} />
       <Section
         id="moderation"
-        section="moderation"
+        {...bind("moderation")}
         title="Moderation"
         description="/ban, /kick, /timeout, /warn, /warnings, /purge, /slowmode, /lock and /unlock. Every action gets a case number in the mod log."
-        initial={config.moderation}
       >
         {(v, set) => (
           <div className="grid gap-4">
@@ -318,10 +364,9 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
 
       <Section
         id="automod"
-        section="automod"
+        {...bind("automod")}
         title="AutoMod"
         description="Rules run by Discord's own AutoMod, so blocked messages never appear. The bot manages the rules named “Refract · …”; rules you made yourself stay."
-        initial={config.automod}
         extra={
           <>
             <Button
@@ -331,7 +376,6 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
             >
               {automodSync.pending ? "Syncing…" : "Re-sync rules"}
             </Button>
-            {automodSync.result ? <Result result={automodSync.result} /> : null}
           </>
         }
       >
@@ -440,10 +484,9 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
 
       <Section
         id="logs"
-        section="logs"
+        {...bind("logs")}
         title="Server logs"
         description="Deleted and edited messages, joins and leaves, nickname and role changes, bans, and channel and role changes. Message copies are kept for 7 days for this."
-        initial={config.logs}
       >
         {(v, set) => (
           <div className="grid gap-4">
@@ -489,10 +532,9 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
 
       <Section
         id="tickets"
-        section="tickets"
+        {...bind("tickets")}
         title="Tickets"
         description="A button members press to open a private channel with staff. Closing saves a transcript to the transcript channel and sends it to the member."
-        initial={config.tickets}
         extra={
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-56">
@@ -511,7 +553,6 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
             >
               {panel.pending ? "Posting…" : "Post ticket button"}
             </Button>
-            {panel.result ? <Result result={panel.result} /> : null}
           </div>
         }
       >
@@ -573,10 +614,9 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
 
       <Section
         id="leveling"
-        section="leveling"
+        {...bind("leveling")}
         title="Leveling"
         description="Members earn 15–25 XP for a message, once a minute. /rank shows a member's level, /leaderboard the top 10, and /xp lets staff change levels."
-        initial={config.leveling}
       >
         {(v, set) => (
           <div className="grid gap-4">

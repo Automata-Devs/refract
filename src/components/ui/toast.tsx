@@ -1,0 +1,107 @@
+"use client";
+
+import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ActionResult } from "@/lib/action-result";
+import { cn } from "@/lib/cn";
+
+/**
+ * Notification toasts. Call `toast.success("Saved")` (or `toast.error`, `toast.info`,
+ * `toast.result(res)`) from any client component; the <Toaster /> in the root layout shows them.
+ */
+
+type Tone = "success" | "error" | "info";
+type Item = { id: number; tone: Tone; message: string };
+
+let items: Item[] = [];
+let nextId = 1;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+function dismiss(id: number) {
+  items = items.filter((t) => t.id !== id);
+  emit();
+}
+
+function show(tone: Tone, message: string) {
+  const id = nextId++;
+  // At most four at once: the oldest makes room.
+  items = [...items, { id, tone, message }].slice(-4);
+  emit();
+  return id;
+}
+
+export const toast = Object.assign((message: string) => show("info", message), {
+  success: (message: string) => show("success", message),
+  error: (message: string) => show("error", message),
+  info: (message: string) => show("info", message),
+  /** A server action's result: its message when it worked, its error when it didn't. */
+  result: (res: ActionResult, fallback = "Done.") =>
+    res.ok ? show("success", res.message ?? fallback) : show("error", res.error),
+  dismiss,
+});
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+const ICON = { success: CircleCheck, error: CircleAlert, info: Info };
+const LIFETIME: Record<Tone, number> = { success: 4000, info: 5000, error: 8000 };
+
+function ToastCard({ item }: { item: Item }) {
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(() => dismiss(item.id), LIFETIME[item.tone]);
+    return () => clearTimeout(timer);
+  }, [item, paused]);
+  const Icon = ICON[item.tone];
+  return (
+    <li
+      role={item.tone === "error" ? "alert" : "status"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="toast-in pointer-events-auto flex w-full items-start gap-3 rounded-(--radius-control) border border-white/10 bg-ink-900/95 px-4 py-3 text-sm text-ink-100 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] backdrop-blur-xl"
+    >
+      <Icon
+        aria-hidden
+        className={cn(
+          "mt-0.5 size-4 shrink-0",
+          item.tone === "success" && "text-success",
+          item.tone === "error" && "text-danger",
+          item.tone === "info" && "text-(--accent)",
+        )}
+      />
+      <p className="min-w-0 flex-1 leading-relaxed break-words">{item.message}</p>
+      <button
+        type="button"
+        onClick={() => dismiss(item.id)}
+        aria-label="Dismiss"
+        className="-mr-1 rounded p-0.5 text-ink-400 transition-colors hover:text-ink-100 focus-visible:ring-2 focus-visible:ring-(--accent) focus-visible:outline-none"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+export function Toaster() {
+  const list = useSyncExternalStore(
+    subscribe,
+    () => items,
+    () => items,
+  );
+  return (
+    <ol
+      aria-label="Notifications"
+      className="pointer-events-none fixed top-4 right-4 left-4 z-[100] grid justify-items-end gap-2 sm:left-auto sm:w-96"
+    >
+      {list.map((item) => (
+        <ToastCard key={item.id} item={item} />
+      ))}
+    </ol>
+  );
+}
