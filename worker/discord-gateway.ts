@@ -119,6 +119,18 @@ export class DiscordGateway extends DurableObject<Env> {
     }
   }
 
+  async diagnostics() {
+    return this.bot.diagnostics();
+  }
+
+  async registerServerCommands(): Promise<string | null> {
+    return this.bot.syncServerCommands(true);
+  }
+
+  async testChannels() {
+    return this.bot.testChannels();
+  }
+
   async resyncAutomod() {
     return syncAutomod(this.bot);
   }
@@ -222,9 +234,7 @@ export class DiscordGateway extends DurableObject<Env> {
     if (step.dispatch) {
       const { t, d } = step.dispatch;
       // Events are handled alongside the connection, never holding it up.
-      this.ctx.waitUntil(
-        this.bot.onDispatch(t, d).catch((error) => console.error(`discord bot ${t} failed`, error)),
-      );
+      this.ctx.waitUntil(this.bot.onDispatch(t, d).catch((error) => this.bot.report(t, error)));
     }
     if (step.reconnect) this.drop(ws, step.reconnect, 4000);
   }

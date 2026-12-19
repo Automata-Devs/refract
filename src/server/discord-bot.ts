@@ -10,6 +10,14 @@ import type { BotSection, BotState, BotStatus } from "@/lib/discord-bot/config";
 
 export type BotStats = { cases: number; openTickets: number; messages: number };
 export type BotPage = BotState & { stats: BotStats };
+export type BotDiagnostics = {
+  events: Record<string, number>;
+  problems: { at: number; where: string; message: string }[];
+  commands: string[] | null;
+  commandsError: string | null;
+  commandsSyncedAt: number | null;
+};
+export type ChannelTest = { name: string; ok: boolean; error: string | null };
 
 type Stub = {
   ensure(): Promise<BotStatus>;
@@ -19,6 +27,9 @@ type Stub = {
   postTicketPanel(channelId: string): Promise<string | null>;
   resyncAutomod(): Promise<string | null>;
   retry(): Promise<BotStatus>;
+  diagnostics(): Promise<BotDiagnostics>;
+  registerServerCommands(): Promise<string | null>;
+  testChannels(): Promise<ChannelTest[]>;
   interaction(i: unknown): Promise<{ type: number; data?: unknown }>;
 };
 
@@ -35,6 +46,11 @@ async function stub(): Promise<Stub | null> {
 export async function botState() {
   const s = await stub();
   return s ? s.state() : null;
+}
+
+export async function botDiagnostics() {
+  const s = await stub();
+  return s ? s.diagnostics() : null;
 }
 
 /** The bot's answer to a button, form or server command. */
@@ -55,3 +71,5 @@ export const chooseBotGuild = (guildId: string) => withBot((s) => s.chooseGuild(
 export const postTicketPanel = (channelId: string) => withBot((s) => s.postTicketPanel(channelId));
 export const resyncAutomod = () => withBot((s) => s.resyncAutomod());
 export const retryBot = () => withBot((s) => s.retry());
+export const registerServerCommands = () => withBot((s) => s.registerServerCommands());
+export const testBotChannels = () => withBot((s) => s.testChannels());

@@ -30,7 +30,9 @@ const channel = (description: string) => ({
   channel_types: TEXT_CHANNELS,
 });
 
-const server = { contexts: [0], integration_types: [0] };
+// Server commands take no `contexts` or `integration_types`: Discord documents those for global
+// commands only, and server commands sent with them didn't show up.
+const server = {};
 
 export const SERVER_COMMANDS = [
   // Moderation

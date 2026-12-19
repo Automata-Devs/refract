@@ -104,6 +104,10 @@ export class Bot {
   /** The bot's own roles in its server, for its permissions. */
   selfRoles: string[] = [];
   private lastPrune = 0;
+  /** Recent problems and event counts, for the admin console (Workers logs miss socket work). */
+  problems: { at: number; where: string; message: string }[] = [];
+  events: Record<string, number> = {};
+  commandsSyncedAt: number | null = null;
 
   constructor(
     readonly ctx: DurableObjectState,
@@ -111,6 +115,14 @@ export class Bot {
   ) {
     this.store = new Store(ctx.storage.sql);
     this.api = discordClient(env.DISCORD_BOT_TOKEN ?? "");
+  }
+
+  /** Remembers a problem for the admin console's diagnostics, and logs it. */
+  report(where: string, error: unknown) {
+    const message = error instanceof Error ? friendly(error) : String(error);
+    console.error(`discord bot: ${where}: ${message}`);
+    this.problems.unshift({ at: Date.now(), where, message: message.slice(0, 300) });
+    this.problems.length = Math.min(this.problems.length, 20);
   }
 
   async load() {
@@ -160,7 +172,7 @@ export class Bot {
     try {
       return await this.send(channelId, data, files);
     } catch (error) {
-      console.warn(`discord bot couldn't post in ${channelId}: ${friendly(error)}`);
+      this.report(`posting in <#${channelId}>`, error);
       return null;
     }
   }
@@ -210,7 +222,7 @@ export class Bot {
       try {
         data = await work();
       } catch (error) {
-        console.error("discord bot task failed", error);
+        this.report(`/${i.data?.name ?? i.data?.custom_id ?? "action"}`, error);
         data = problem(friendly(error));
       }
       await this.editReply(i, data).catch((e) =>
@@ -229,6 +241,7 @@ export class Bot {
   }
 
   async onDispatch(t: string, d: unknown) {
+    this.events[t] = (this.events[t] ?? 0) + 1;
     switch (t) {
       case "GUILD_CREATE":
         return this.onGuild(d as Guild);
@@ -294,10 +307,10 @@ export class Bot {
   /** Registers the server commands in the bot's server when they changed. */
   async syncServerCommands(force = false) {
     const guildId = this.config.guildId;
-    if (!guildId || !this.appId) return;
+    if (!guildId || !this.appId) return "The bot isn't connected to a server yet.";
     const body = JSON.stringify(SERVER_COMMANDS);
     const version = await hash(`${this.appId}:${guildId}:${body}`);
-    if (!force && (await this.ctx.storage.get("serverCommands")) === version) return;
+    if (!force && (await this.ctx.storage.get("serverCommands")) === version) return null;
     try {
       await this.api(
         "PUT",
@@ -305,10 +318,62 @@ export class Bot {
         SERVER_COMMANDS,
       );
       await this.ctx.storage.put("serverCommands", version);
+      this.commandsSyncedAt = Date.now();
       console.log(`discord server commands registered in ${guildId}`);
+      return null;
     } catch (error) {
-      console.error("discord server command registration failed", friendly(error));
+      this.report("registering server commands", error);
+      return friendly(error);
     }
+  }
+
+  /** What the admin console's diagnostics show, with the commands Discord actually has. */
+  async diagnostics() {
+    let commands: string[] | null = null;
+    let commandsError: string | null = null;
+    if (this.appId && this.config.guildId) {
+      try {
+        commands = (
+          await this.api<{ name: string }[]>(
+            "GET",
+            `/applications/${this.appId}/guilds/${this.config.guildId}/commands`,
+          )
+        ).map((c) => c.name);
+      } catch (error) {
+        commandsError = friendly(error);
+      }
+    }
+    return {
+      events: this.events,
+      problems: this.problems,
+      commands,
+      commandsError,
+      commandsSyncedAt: this.commandsSyncedAt,
+    };
+  }
+
+  /** Posts a test message in each configured channel, and says which failed and why. */
+  async testChannels() {
+    const c = this.config;
+    const channels = [
+      ["Mod log", c.moderation.logChannel],
+      ["Server log", c.logs.channel],
+      ["AutoMod alerts", c.automod.alertChannel],
+      ["Ticket transcripts", c.tickets.transcriptChannel],
+      ["Level-ups", c.leveling.announce === "channel" ? c.leveling.channel : null],
+    ].filter((x): x is [string, string] => !!x[1]);
+    const out: { name: string; ok: boolean; error: string | null }[] = [];
+    for (const [name, id] of channels) {
+      try {
+        await this.send(id, {
+          content: `✅ Refract test: ${name.toLowerCase()} messages arrive here.`,
+        });
+        out.push({ name, ok: true, error: null });
+      } catch (error) {
+        out.push({ name, ok: false, error: friendly(error) });
+      }
+    }
+    return out;
   }
 
   /** Moves the bot to another of its servers: commands go with it. */
@@ -362,7 +427,7 @@ export class Bot {
         );
       return privately(problem("Nothing to do here."));
     } catch (error) {
-      console.error("discord bot interaction failed", error);
+      this.report(`/${i.data?.name ?? i.data?.custom_id ?? "interaction"}`, error);
       return privately(problem(friendly(error)));
     }
   }
@@ -378,7 +443,7 @@ export class Bot {
   async tick(now = Date.now()) {
     if (!this.config.guildId) return;
     await Promise.all([reminderTick(this, now), giveawayTick(this, now)]).catch((e) =>
-      console.error("discord bot tick failed", e),
+      this.report("timers", e),
     );
     if (now - this.lastPrune > 3_600_000) {
       this.lastPrune = now;

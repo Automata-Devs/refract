@@ -8,6 +8,8 @@ import { audit } from "@/server/audit";
 import {
   chooseBotGuild,
   postTicketPanel,
+  registerServerCommands,
+  testBotChannels,
   resyncAutomod,
   retryBot,
   saveBotSection,
@@ -83,5 +85,26 @@ export async function reconnectBot(): Promise<ActionResult> {
   return guarded(async () => {
     await retryBot();
     return { ok: true, message: "Reconnecting. Refresh in a few seconds." };
+  });
+}
+
+export async function reregisterCommands(): Promise<ActionResult> {
+  return guarded(async () => {
+    const error = await registerServerCommands();
+    return error
+      ? { ok: false, error }
+      : { ok: true, message: "Registered. Restart Discord if they don't show within a minute." };
+  });
+}
+
+export async function testChannels(): Promise<ActionResult> {
+  return guarded(async () => {
+    const results = await testBotChannels();
+    if (!results.length)
+      return { ok: false, error: "No channels are set yet. Pick some below and save." };
+    const failed = results.filter((r) => !r.ok);
+    return failed.length
+      ? { ok: false, error: failed.map((r) => `${r.name}: ${r.error}`).join(" ") }
+      : { ok: true, message: `Sent a test message to: ${results.map((r) => r.name).join(", ")}.` };
   });
 }

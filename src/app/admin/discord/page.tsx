@@ -5,9 +5,10 @@ import { Glass } from "@/components/ui/glass";
 import { SERVER_COMMANDS } from "@/lib/discord-bot/commands";
 import { BOT_PERMISSIONS, missingPerms, type PermName } from "@/lib/discord-bot/permissions";
 import { env } from "@/lib/env";
-import { botState } from "@/server/discord-bot";
+import { botDiagnostics, botState } from "@/server/discord-bot";
 import { requireAdmin } from "@/server/session";
 import { ago, num, PageHeader } from "../ui";
+import { Diagnostics } from "./diagnostics";
 import { BotSettings } from "./settings";
 import { ReconnectButton, ServerChooser } from "./status";
 
@@ -56,7 +57,10 @@ const COMMAND_GROUPS = [
 
 export default async function DiscordBotPage() {
   await requireAdmin();
-  const state = await botState().catch(() => null);
+  const [state, diagnostics] = await Promise.all([
+    botState().catch(() => null),
+    botDiagnostics().catch(() => null),
+  ]);
   const clientId = env().DISCORD_CLIENT_ID;
   const invite = clientId
     ? `https://discord.com/oauth2/authorize?client_id=${clientId}&scope=bot+applications.commands&permissions=${BOT_PERMISSIONS}`
@@ -178,7 +182,15 @@ export default async function DiscordBotPage() {
       {guild ? (
         <>
           <nav aria-label="Bot sections" className="flex flex-wrap gap-2 text-sm">
-            {["Moderation", "AutoMod", "Logs", "Tickets", "Leveling", "Commands"].map((s) => (
+            {[
+              "Diagnostics",
+              "Moderation",
+              "AutoMod",
+              "Logs",
+              "Tickets",
+              "Leveling",
+              "Commands",
+            ].map((s) => (
               <a
                 key={s}
                 href={`#${s.toLowerCase()}`}
@@ -188,6 +200,9 @@ export default async function DiscordBotPage() {
               </a>
             ))}
           </nav>
+          {diagnostics ? (
+            <Diagnostics data={diagnostics} expected={SERVER_COMMANDS.length} />
+          ) : null}
           <BotSettings config={config} guild={guild} />
           <Glass
             as="section"
