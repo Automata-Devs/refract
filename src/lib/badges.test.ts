@@ -93,19 +93,12 @@ describe("badges", () => {
 
 describe("the badge next to a name", async () => {
   const { nameBadge } = await import("./badges");
-  it("picks the highest one that qualifies", () => {
-    expect(nameBadge({ team: ["staff", "moderator"], granted: ["verified", "tester"] })).toBe(
-      "moderator",
-    );
+  it("shows Verified or Verified organization, the organization first", () => {
     expect(nameBadge({ team: [], granted: ["tester", "verified"] })).toBe("verified");
-    expect(nameBadge({ team: ["founder", "staff"], granted: [] })).toBe("founder");
+    expect(nameBadge({ team: [], granted: ["verified", "verifiedorg"] })).toBe("verifiedorg");
   });
-  it("skips badges that never show by names, and ones they took off", () => {
-    expect(nameBadge({ team: [], granted: ["legend", "supporter", "winner"] })).toBeNull();
-    expect(nameBadge({ team: [], granted: ["verified", "tester"], hidden: ["verified"] })).toBe(
-      "tester",
-    );
-    // The general staff badge alone never shows: their role badge does.
-    expect(nameBadge({ team: ["staff"], granted: [] })).toBeNull();
+  it("shows nothing for other badges, or when they took it off", () => {
+    expect(nameBadge({ team: ["founder", "staff"], granted: ["tester", "partner"] })).toBeNull();
+    expect(nameBadge({ team: [], granted: ["verified"], hidden: ["verified"] })).toBeNull();
   });
 });

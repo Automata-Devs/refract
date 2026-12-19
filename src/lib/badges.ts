@@ -83,25 +83,8 @@ export function shownBadges(input: BadgeSource): Badge[] {
   return ownedBadges(input).filter((b) => !off.has(b));
 }
 
-/**
- * Badges that can show next to someone's name in messages, highest first. Team and trust badges
- * before community ones; everything else only shows on their page.
- */
-export const NAME_BADGES: Badge[] = [
-  "founder",
-  "admin",
-  "moderator",
-  "support",
-  "verifiedorg",
-  "verified",
-  "partner",
-  "developer",
-  "helper",
-  "translator",
-  "bughunter",
-  "ambassador",
-  "tester",
-];
+/** Badges that can show next to someone's name in messages, highest first. Others only show on their page. */
+export const NAME_BADGES: Badge[] = ["verifiedorg", "verified"];
 
 /** The one badge next to their name: their highest that qualifies and that they haven't taken off. */
 export function nameBadge(input: {
