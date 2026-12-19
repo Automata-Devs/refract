@@ -24,12 +24,18 @@
     "bindings": [
       { "name": "CHAT_HUB", "class_name": "ChatHub" },
       { "name": "MAIL_QUEUE", "class_name": "MailQueue" },
+      { "name": "DISCORD_GATEWAY", "class_name": "DiscordGateway" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["ChatHub"] },
     { "tag": "v2", "new_sqlite_classes": ["MailQueue"] },
+    { "tag": "v3", "new_sqlite_classes": ["DiscordGateway"] },
   ],
+  // One DiscordGateway keeps the Discord app online (see worker/discord-gateway.ts). Its outgoing
+  // connection can't hibernate, so it's in memory around the clock: about 11,000 of the Free
+  // plan's 13,000 Durable Object GB-seconds a day. The cron makes sure it's running.
+  "triggers": { "crons": ["*/5 * * * *"] },
   // Workers AI for auto-moderation (Llama Guard for text, a vision model for uploads). Billed per
   // use beyond the free daily allowance; nothing is kept by Cloudflare.
   "ai": { "binding": "AI" },

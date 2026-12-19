@@ -1,4 +1,5 @@
 import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { account, profile, user } from "@/db/schema";
@@ -191,6 +192,31 @@ export async function finishDeferred(i: Interaction, message: object) {
       body: JSON.stringify(message),
     },
   );
+}
+
+type GatewayStatus = {
+  configured: boolean;
+  connected: boolean;
+  tag: string | null;
+  since: number | null;
+  stopped: string | null;
+  lastError: string | null;
+};
+type Gateway = { getByName(name: string): { ensure(): Promise<GatewayStatus> } };
+
+/**
+ * The always-on connection (worker/discord-gateway.ts) that shows the app as online. Null where
+ * there's no Worker binding, such as local development.
+ */
+export async function gatewayStatus(): Promise<GatewayStatus | null> {
+  try {
+    const { env: bindings } = await getCloudflareContext({ async: true });
+    const ns = (bindings as { DISCORD_GATEWAY?: Gateway }).DISCORD_GATEWAY;
+    // ensure(): looking at the status also brings it back if it stopped.
+    return ns ? await ns.getByName("main").ensure() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whether the app has what it needs: the public key for requests, the id and secret for commands. */

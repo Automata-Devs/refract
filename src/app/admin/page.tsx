@@ -7,7 +7,7 @@ import { ago, num, PageHeader, Pill, Stat } from "./ui";
 import { redirect } from "next/navigation";
 import { isAdmin, isModerator } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
-import { discordAppStatus } from "@/server/discord";
+import { discordAppStatus, gatewayStatus } from "@/server/discord";
 import { ConfirmAction } from "./forms";
 import { registerDiscordCommands } from "./actions";
 
@@ -166,13 +166,13 @@ export default async function AdminOverview() {
           </Glass>
         ) : null}
       </div>
-      {admin ? <DiscordAppCard /> : null}
+      {admin ? <DiscordAppCard gateway={await gatewayStatus()} /> : null}
     </>
   );
 }
 
 /** The Refract Discord app: what's set up, and a button to (re)register its slash commands. */
-function DiscordAppCard() {
+function DiscordAppCard({ gateway }: { gateway: Awaited<ReturnType<typeof gatewayStatus>> }) {
   const s = discordAppStatus();
   const row = (ok: boolean, text: string) => (
     <li className="flex gap-2">
@@ -188,6 +188,14 @@ function DiscordAppCard() {
       <ul className="grid gap-1 text-sm text-ink-300">
         {row(s.interactions, "Public key set (DISCORD_PUBLIC_KEY)")}
         {row(s.commands, "Client id and secret set (linking and commands)")}
+        {gateway
+          ? row(
+              gateway.connected,
+              gateway.connected
+                ? `Online as ${gateway.tag ?? "the bot"}${gateway.since ? ` since ${ago(new Date(gateway.since))}` : ""}`
+                : (gateway.stopped ?? gateway.lastError ?? "Connecting to Discord…"),
+            )
+          : row(false, "Online status: only on the deployed site")}
       </ul>
       <dl className="grid gap-2 text-sm">
         <div>
