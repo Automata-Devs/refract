@@ -182,7 +182,7 @@ export async function recordFlags(subject: Subject, flags: Hit[]) {
     );
     const [open] = await db().select({ id: report.id }).from(report).where(sameSubject).limit(1);
     if (open) continue;
-    await db()
+    const [created] = await db()
       .insert(report)
       .values({
         source: "auto",
@@ -196,7 +196,9 @@ export async function recordFlags(subject: Subject, flags: Hit[]) {
         mediaKey: subject.mediaKey ?? null,
         subjectUserId: subject.userId,
         priority: f.priority ?? 0,
-      });
+      })
+      .returning({ id: report.id });
+    if (created) void import("./ai-judge").then((m) => m.judgeLater("report", created.id));
   }
 }
 

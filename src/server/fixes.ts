@@ -208,3 +208,39 @@ export async function undoFix(userId: string, c: ModContent) {
     set.theme = { ...p.theme, background: JSON.parse(fix.before) as Theme["background"] };
   if (Object.keys(set).length) await db().update(profile).set(set).where(eq(profile.id, p.id));
 }
+
+/**
+ * Puts a fix back after it was undone (a reopened appeal). Only when the field still holds the old
+ * value, so nothing the person changed since is overwritten.
+ */
+export async function redoFix(userId: string, c: ModContent) {
+  const fix = c.fix;
+  if (!fix) return;
+  if (fix.action === "reset_username") {
+    const [u] = await db()
+      .select({ username: user.username })
+      .from(user)
+      .where(eq(user.id, userId));
+    if (!u || u.username !== fix.before || !fix.after) return;
+    if (await isSlugTaken(fix.after)) return;
+    await setUsername(userId, fix.before, fix.after);
+    return;
+  }
+  if (!c.profileId) return;
+  const [p] = await db().select().from(profile).where(eq(profile.id, c.profileId));
+  if (!p) return;
+  const set: Partial<typeof profile.$inferInsert> = {};
+  if (fix.action === "reset_display_name" && p.displayName === fix.before && fix.after)
+    set.displayName = fix.after;
+  if (fix.action === "blank_bio" && p.bio === fix.before) set.bio = "";
+  if (fix.action === "remove_avatar" && p.avatarKey === fix.before) set.avatarKey = null;
+  if (fix.action === "remove_banner" && p.bannerKey === fix.before) set.bannerKey = null;
+  if (
+    fix.action === "remove_background" &&
+    fix.before &&
+    JSON.stringify(p.theme.background) === fix.before &&
+    fix.after
+  )
+    set.theme = { ...p.theme, background: JSON.parse(fix.after) as Theme["background"] };
+  if (Object.keys(set).length) await db().update(profile).set(set).where(eq(profile.id, p.id));
+}

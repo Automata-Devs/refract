@@ -1,5 +1,6 @@
 "use server";
 
+import { judgeLater } from "@/server/ai-judge";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
@@ -126,6 +127,7 @@ export async function setBlocked(input: unknown) {
 export async function reportChatMessage(input: unknown): Promise<ActionResult> {
   const res = await run(reportMessageSchema, input, (me, d) => chat.reportMessage(me, d));
   if (!res.ok) return res;
+  judgeLater("report", res.data);
   revalidatePath("/dashboard/messages", "layout");
   return { ok: true, message: res.data.slice(0, 8).toUpperCase() };
 }

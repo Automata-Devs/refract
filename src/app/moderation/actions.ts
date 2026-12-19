@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
+import { judgeLater } from "@/server/ai-judge";
 import { submitAppeal } from "@/server/appeals";
 import { acknowledge as ack, EnforcementError, pendingNotice } from "@/server/enforcement";
 import { getSession } from "@/server/session";
@@ -59,7 +60,7 @@ export async function appeal(input: unknown): Promise<ActionResult> {
   const parsed = appealSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   try {
-    await submitAppeal(u.id, parsed.data.id, parsed.data.body);
+    judgeLater("appeal", await submitAppeal(u.id, parsed.data.id, parsed.data.body));
   } catch (e) {
     if (e instanceof EnforcementError) return { ok: false, error: e.message };
     throw e;

@@ -14,6 +14,7 @@ import {
   type ReportReason,
 } from "@/lib/validation/report";
 import { ACCOUNT_ACTION_KEYS, FIX_KEYS } from "@/lib/moderation";
+import * as ai from "@/server/ai-judge";
 import * as appeals from "@/server/appeals";
 import * as moderation from "@/server/moderation";
 import { usernameSchema } from "@/lib/validation/username";
@@ -368,5 +369,51 @@ export async function decideApplication(input: unknown) {
     const res = await applications.decideApplication(me, d);
     if (!res.ok) return res;
     revalidatePath("/dashboard/apply");
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// The AI moderator
+
+/** Asks the AI to decide one open report now (for reports filed before it was switched on). */
+export async function aiDecideReport(input: unknown) {
+  return staff(z.object({ reportId: z.uuid() }), input, async (_me, d) => {
+    const res = await ai.judgeReport(d.reportId);
+    if (res === "left")
+      return {
+        ok: false,
+        error:
+          "The AI left this one for staff. Its note on the report says why, if it got that far.",
+      };
+    return {
+      ok: true,
+      message: res === "dismissed" ? "Dismissed by the AI." : "Actioned by the AI.",
+    };
+  });
+}
+
+/** The oldest open, unclaimed reports, up to ten at a time. */
+export async function aiDecideOpenReports(input: unknown) {
+  return adminOnly(z.object({}), input ?? {}, async () => {
+    const results = await ai.judgeOpenReports(10);
+    const n = (k: string) => results.filter((r) => r === k).length;
+    return {
+      ok: true,
+      message: `${n("dismissed")} dismissed, ${n("actioned")} actioned, ${n("left")} left for staff.`,
+    };
+  });
+}
+
+export async function reopenAiReport(input: unknown) {
+  return staff(z.object({ reportId: z.uuid(), reason }), input, async (me, d) => {
+    const res = await ai.reopenReport(me, d.reportId, d.reason);
+    if (!res.ok) return res;
+  });
+}
+
+export async function reopenAiAppeal(input: unknown) {
+  return staff(z.object({ id: z.uuid(), reason }), input, async (me, d) => {
+    const res = await ai.reopenAppeal(me, d.id, d.reason);
+    if (!res.ok) return res;
   });
 }

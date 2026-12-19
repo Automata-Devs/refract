@@ -102,6 +102,8 @@ export type AppealOutcome = "upheld" | "reduced" | "overturned";
 export async function decideAppeal(
   actor: Actor,
   input: { id: string; outcome: AppealOutcome; reduceTo?: AccountAction; decision: string },
+  /** `ai`: Refract's AI moderator, which also decides appeals on its own decisions. */
+  opts: { ai?: boolean } = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!isModerator(actor.role))
     return { ok: false, error: "Only moderators and admins decide appeals." };
@@ -118,7 +120,7 @@ export async function decideAppeal(
   if (a.appeal.userId === actor.id)
     return { ok: false, error: "You can't decide your own appeal." };
   // Someone else looks at an appeal, except the owner, who can decide anything.
-  if (a.action.createdBy === actor.id && !isOwner(actor.role))
+  if (a.action.createdBy === actor.id && !isOwner(actor.role) && !opts.ai)
     return {
       ok: false,
       error: "You made the original decision. Someone else has to look at the appeal.",
@@ -177,7 +179,7 @@ export async function decideAppeal(
         : input.outcome === "reduced"
           ? "We made the decision lighter."
           : "We looked again and the decision stays."
-    }\n\nFrom the team: ${input.decision.trim()}`,
+    }\n\n${opts.ai ? "From Refract's AI moderator" : "From the team"}: ${input.decision.trim()}`,
   );
   return { ok: true };
 }

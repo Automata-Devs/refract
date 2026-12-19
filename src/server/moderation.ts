@@ -199,8 +199,9 @@ export async function decide(
     rule?: ReportReason;
   },
   /** `owner`: the owner decides anything, including reports about their own content. */
-  opts: { supportOnly?: boolean; owner?: boolean } = {},
+  opts: { supportOnly?: boolean; owner?: boolean; source?: "staff" | "auto" } = {},
 ): Promise<DecideResult> {
+  const source = opts.source ?? "staff";
   const account = input.account ?? "none";
   const [r] = await db()
     .select({
@@ -272,7 +273,7 @@ export async function decide(
         action: fixing,
         rule: input.rule,
         reason: input.decision,
-        source: "staff",
+        source,
         createdBy: adminId,
         reportId: r.id,
         profileId: r.profileId,
@@ -346,7 +347,7 @@ export async function decide(
         pageSuspended: input.action === "suspend_page" || undefined,
         linkDisabled: input.action === "disable_link" || undefined,
       },
-      source: "staff",
+      source,
       createdBy: adminId,
       reportId: r.id,
     });

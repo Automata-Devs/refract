@@ -7,7 +7,16 @@ import { isAdmin, isModerator } from "@/lib/roles";
 import { REPORT_REASONS, type ModerationAction } from "@/lib/validation/report";
 import { suggestion } from "@/server/enforcement";
 import { listReports, queueCounts, type QueueView } from "@/server/moderation";
-import { ClaimButton, DecisionForm, EscalateForm, NoteForm, RestoreForm } from "../forms";
+import { AI_USER } from "@/lib/ai-judge";
+import { aiDecideOpenReports, aiDecideReport, reopenAiReport } from "../actions";
+import {
+  ClaimButton,
+  ConfirmAction,
+  DecisionForm,
+  EscalateForm,
+  NoteForm,
+  RestoreForm,
+} from "../forms";
 import { Empty, PageHeader } from "../ui";
 import { requireStaff } from "@/server/session";
 
@@ -142,6 +151,17 @@ function ReportCard({ r, ctx }: { r: Report; ctx: Ctx }) {
           ))}
         </ol>
       ) : null}
+      {r.status === "open" && !ctx.support && ownerOf(r) ? (
+        <div>
+          <ConfirmAction
+            label="Let the AI decide"
+            title="Let the AI decide this report?"
+            description="It reads the report and the reported content, then dismisses it or takes the content down, like a member of staff would. You can reopen what it decides."
+            action={aiDecideReport}
+            payload={{ reportId: r.id }}
+          />
+        </div>
+      ) : null}
       {r.status === "open" && !ctx.support ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-ink-300">Notes and escalation</summary>
@@ -165,11 +185,27 @@ function ReportCard({ r, ctx }: { r: Report; ctx: Ctx }) {
             <span className="font-medium text-ink-100">
               {r.status === "dismissed" ? "Dismissed" : "Actioned"}
             </span>
-            {r.handledBy ? ` by @${r.handledBy}` : ""}
+            {r.handledBy === AI_USER.username
+              ? " by the AI moderator"
+              : r.handledBy
+                ? ` by @${r.handledBy}`
+                : ""}
             {r.handledAt ? ` · ${date.format(r.handledAt)} UTC` : ""}
           </p>
           <p className="whitespace-pre-line text-ink-200">{r.decision}</p>
           {r.suspended && r.profileId ? <RestoreForm profileId={r.profileId} /> : null}
+          {r.handledBy === AI_USER.username && !ctx.support ? (
+            <div>
+              <ConfirmAction
+                label="Reopen"
+                title="Reopen the AI's decision?"
+                description="Anything it did is undone (the page, link, fix or ban is lifted) and the report goes back to the open queue for staff to decide."
+                action={reopenAiReport}
+                payload={{ reportId: r.id }}
+                reason={{ label: "Why is it reopened?", required: true }}
+              />
+            </div>
+          ) : null}
         </div>
       )}
     </Glass>
@@ -233,6 +269,17 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
           ))}
         </nav>
       </PageHeader>
+      {admin && view === "open" && reports.length ? (
+        <div>
+          <ConfirmAction
+            label="Let the AI decide open reports"
+            title="Let the AI decide the oldest open reports?"
+            description="Up to ten unclaimed reports, oldest first. Reports about staff, contact messages and anything it isn't sure about stay open for you."
+            action={aiDecideOpenReports}
+            payload={{}}
+          />
+        </div>
+      ) : null}
       {!support && counts.urgent ? (
         <p role="status" className="text-sm text-danger">
           {counts.urgent} urgent {counts.urgent === 1 ? "report needs" : "reports need"} looking at

@@ -165,7 +165,8 @@ export default function PrivacyPage() {
             </td>
             <td>
               Keeping Refract safe: refusing slurs, scams, malware and sexual content, and finding
-              accounts that keep trying. A person decides every ban
+              accounts that keep trying. Our AI moderator decides reports and appeals and staff
+              check its decisions; a person decides every permanent ban
             </td>
             <td>Legitimate interest; legal obligation (Digital Services Act)</td>
             <td>Refusal records 12 months; review items as for reports</td>
@@ -175,7 +176,11 @@ export default function PrivacyPage() {
               Warnings, bans and appeals: the rule, the reasons, the evidence we saw, and what you
               write in an appeal
             </td>
-            <td>Telling you what we decided and why, counting strikes, and handling appeals</td>
+            <td>
+              Telling you what we decided and why, counting strikes, and handling appeals. Reports
+              and appeals, with the content they&apos;re about, are read by an AI model run by
+              Cloudflare that doesn&apos;t keep what it sees
+            </td>
             <td>Legitimate interest; legal obligation (Digital Services Act)</td>
             <td>
               For the life of the account. Strikes stop counting after 12 months. Deleted with your

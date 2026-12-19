@@ -6,7 +6,9 @@ import { lighterThan } from "@/lib/moderation";
 import { isAdmin, isOwner } from "@/lib/roles";
 import { listAppeals } from "@/server/appeals";
 import { requireModerator } from "@/server/session";
-import { AppealDecisionForm } from "../forms";
+import { AI_USER } from "@/lib/ai-judge";
+import { reopenAiAppeal } from "../actions";
+import { AppealDecisionForm, ConfirmAction } from "../forms";
 import { ActionSummary } from "../moderation-ui";
 import { dateTime, Empty, PageHeader } from "../ui";
 
@@ -36,7 +38,7 @@ export default async function AppealsPage({ searchParams }: PageProps<"/admin/ap
     <>
       <PageHeader
         title="Appeals"
-        description="People asking us to look again. Someone other than the original decider has to answer, and permanent bans need an admin."
+        description="People asking us to look again. The AI moderator answers most appeals as they arrive; you can reopen any of its decisions. Appeals against permanent bans wait for an admin."
       >
         <nav aria-label="Appeals" className="flex gap-1">
           {tab("pending", "Waiting")}
@@ -85,11 +87,31 @@ export default async function AppealsPage({ searchParams }: PageProps<"/admin/ap
                   <p>
                     <Badge>{OUTCOME[a.status]}</Badge>{" "}
                     <span className="text-ink-400">
-                      {a.decider ? `by @${a.decider}` : ""}
+                      {a.decider === AI_USER.username
+                        ? "by the AI moderator"
+                        : a.decider
+                          ? `by @${a.decider}`
+                          : ""}
                       {a.decidedAt ? ` · ${dateTime.format(a.decidedAt)} UTC` : ""}
                     </span>
                   </p>
                   <p className="whitespace-pre-line text-ink-200">{a.decision}</p>
+                  {a.decider === AI_USER.username ? (
+                    <div className="mt-2">
+                      <ConfirmAction
+                        label="Reopen"
+                        title="Reopen the AI's decision on this appeal?"
+                        description={
+                          a.status === "overturned"
+                            ? "The AI accepted this appeal. Reopening puts the original decision back in force until staff decide the appeal again."
+                            : "The appeal goes back to the waiting list for staff to decide."
+                        }
+                        action={reopenAiAppeal}
+                        payload={{ id: a.id }}
+                        reason={{ label: "Why is it reopened?", required: true }}
+                      />
+                    </div>
+                  ) : null}
                 </div>
               )}
             </Glass>

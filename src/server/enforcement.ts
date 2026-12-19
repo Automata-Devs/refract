@@ -313,6 +313,36 @@ export async function reverse(actorId: string, actionId: string, note: string) {
     });
 }
 
+/**
+ * Undoes a reversal (a reopened appeal the AI had accepted): the action counts again, its content
+ * is taken down again and any ban is back in force until staff decide.
+ */
+export async function reinstate(actorId: string, actionId: string, note: string) {
+  const [r] = await db().select().from(modAction).where(eq(modAction.id, actionId));
+  if (!r) throw new EnforcementError("Action not found.");
+  if (!r.reversedAt) return;
+  await db().update(modAction).set({ reversedAt: null }).where(eq(modAction.id, actionId));
+  const c = r.content;
+  if (c.fix) await (await import("./fixes")).redoFix(r.userId, c);
+  if (c.pageSuspended && c.profileId)
+    await db().update(profile).set({ suspendedAt: new Date() }).where(eq(profile.id, c.profileId));
+  if (c.linkDisabled && c.blockId)
+    await db()
+      .update(block)
+      .set({ safety: "flagged", safetyCheckedAt: new Date() })
+      .where(eq(block.id, c.blockId));
+  await syncBan(r.userId);
+  await db()
+    .insert(auditLog)
+    .values({
+      actorId,
+      action: "enforcement.reinstate",
+      targetType: "mod_action",
+      targetId: actionId,
+      metadata: { userId: r.userId, note },
+    });
+}
+
 /** Lowers an action to a lighter one (appeals): a ban becomes a shorter ban or a warning. */
 export async function reduce(actorId: string, actionId: string, to: AccountAction) {
   const def = ACCOUNT_ACTIONS[to];

@@ -82,7 +82,9 @@ export default function TermsPage() {
         links and sexual images, are refused before they&apos;re posted, and we tell you why.
         Content that might break the rules is saved and queued for a person to review. Repeated
         attempts to post refused content can lead to an automatic warning, which a member of staff
-        then reviews. Bans are only ever decided by a person.
+        then reviews. Reports and appeals are decided by our AI moderator, which can give warnings
+        and bans of up to 30 days; our staff check its decisions and can change them. Permanent bans
+        are only ever decided by a person.
       </p>
       <p>If something breaks these terms or the law, we may:</p>
       <ul>
@@ -102,8 +104,8 @@ export default function TermsPage() {
         We&apos;ll tell you what we did and why: the content, the facts, the rule or law it breaks
         and how to contest it. You&apos;ll see this when you next sign in and under{" "}
         <Link href="/moderation">Account status</Link>. You can appeal each decision once, within 30
-        days. A different member of staff decides the appeal, and permanent bans are reviewed by an
-        admin. You can also go to court.
+        days. Our AI moderator answers most appeals, and our staff can reopen its answer; appeals
+        against permanent bans are decided by an admin. You can also go to court.
       </p>
       <p>
         We may stop handling reports from someone who keeps sending clearly unfounded ones, and

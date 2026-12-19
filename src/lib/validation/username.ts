@@ -6,6 +6,10 @@ export const USERNAME_MAX = 24;
 
 /** Top-level routes and words that would let someone pose as the platform. */
 const RESERVED = new Set([
+  // the AI moderator's account (server/ai-judge.ts)
+  "refract_ai",
+  "refractai",
+  "refract_bot",
   // routes
   "about",
   "account",

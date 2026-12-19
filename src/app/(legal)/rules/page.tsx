@@ -59,6 +59,15 @@ export default function RulesPage() {
         <Link href="/privacy#moderation">privacy policy</Link>.
       </p>
 
+      <h2 id="ai-moderator">Our AI moderator</h2>
+      <p>
+        Reports and appeals are decided by Refract&apos;s AI moderator as soon as they arrive. It
+        reads the report or appeal and the content it&apos;s about, and applies these rules and the
+        strike ladder below, up to a 30-day ban. Every decision it makes says so. Our staff check
+        its decisions and can change any of them. It never bans anyone permanently, and it
+        doesn&apos;t decide appeals against permanent bans: an admin does.
+      </p>
+
       <h2 id="strikes">Strikes</h2>
       <p>
         Breaking a rule gives your account a strike. Each strike in the last {STRIKE_WINDOW_DAYS}{" "}
@@ -92,9 +101,9 @@ export default function RulesPage() {
       <h2 id="appeals">Appeals</h2>
       <p>
         Think we got it wrong? You can appeal each decision once, within {APPEAL_DAYS} days, from
-        the notice or your account status page. Appeals are decided by a different staff member than
-        the one who made the decision, and permanent bans are looked at by an admin. We can uphold,
-        shorten or overturn the decision, and we&apos;ll email you the outcome.
+        the notice or your account status page. Most appeals are answered by our AI moderator, and
+        our staff can reopen its answer; appeals against permanent bans are decided by an admin. We
+        can uphold, shorten or overturn the decision, and we&apos;ll email you the outcome.
       </p>
       <p>
         Appeals are separate from reports. To report a page, link or message, use the{" "}
