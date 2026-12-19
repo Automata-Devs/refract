@@ -113,7 +113,15 @@ function createAuth() {
         },
       },
     },
-    account: { accountLinking: { enabled: true, trustedProviders: ["google", "discord"] } },
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google", "discord"],
+        // Linking from Settings is done by someone already signed in, and their Discord email is
+        // rarely the one they use here. Sign-in still only joins accounts with the same email.
+        allowDifferentEmails: true,
+      },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,

@@ -10,6 +10,9 @@ import { PageHeader } from "../page-header";
 import { ChangePasswordForm, DeleteAccount, SignOutOthers } from "./forms";
 import { MessageSettings } from "./messages";
 import { TwoFactorSettings } from "./two-factor";
+import { DiscordConnection } from "./discord";
+import { discordConnection } from "@/server/discord";
+import { enabledProviders } from "@/server/oauth";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -41,12 +44,15 @@ function Section({
   );
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/dashboard/settings">) {
   const user = await requireUser();
-  const [withPassword, chatSettings, blocked] = await Promise.all([
+  const discordOn = enabledProviders().includes("discord");
+  const [withPassword, chatSettings, blocked, discord, params] = await Promise.all([
     hasPassword(user.id),
     getChatSettings(user.id),
     listBlocked(user.id),
+    discordOn ? discordConnection(user.id) : null,
+    searchParams,
   ]);
   return (
     <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
@@ -67,6 +73,18 @@ export default async function SettingsPage() {
           </div>
         </dl>
       </Section>
+      {discord ? (
+        <Section
+          title="Connections"
+          description="Link Discord to use the Refract app there, and show it on your pages."
+        >
+          <DiscordConnection
+            accountId={discord.accountId}
+            shown={discord.shown}
+            result={typeof params.discord === "string" ? params.discord : undefined}
+          />
+        </Section>
+      ) : null}
       {withPassword ? (
         <Section title="Password" description="Changing it signs you out everywhere else.">
           <ChangePasswordForm />

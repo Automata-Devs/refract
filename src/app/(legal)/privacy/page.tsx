@@ -84,7 +84,10 @@ export default function PrivacyPage() {
               Accounts you link (Google or Discord, when offered): provider account ID and the
               tokens they issue
             </td>
-            <td>Signing you in with that provider</td>
+            <td>
+              Signing you in with that provider. For Discord, also answering the Refract app&apos;s
+              commands in Discord, and showing your Discord on your pages if you turn that on
+            </td>
             <td>Contract</td>
             <td>Until you unlink it or delete your account</td>
           </tr>
@@ -224,7 +227,9 @@ export default function PrivacyPage() {
           you delete your account.
         </li>
         <li>
-          <strong>Google and Discord</strong>, only if you choose to sign in with them.
+          <strong>Google and Discord</strong>, only if you choose to sign in with them or link them.
+          When you use the Refract app in Discord, Discord sends us your Discord user ID and the
+          command, and we answer with public page details only.
         </li>
         <li>
           <strong>Google Safe Browsing</strong> receives the web addresses you add to your page or

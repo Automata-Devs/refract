@@ -93,7 +93,9 @@ export async function saveProfileDetails(pageId: unknown, input: unknown): Promi
 
 export async function saveExtras(pageId: unknown, input: unknown): Promise<ActionResult> {
   const { user, page, slug } = await ownerOf(pageId);
-  const parsed = profileExtrasSchema.omit({ hiddenBadges: true }).safeParse(input);
+  const parsed = profileExtrasSchema
+    .omit({ hiddenBadges: true, showDiscord: true })
+    .safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const blocked = await screen(user, parsed.data, { profileId: page.profileId });
   if (blocked) return blocked;

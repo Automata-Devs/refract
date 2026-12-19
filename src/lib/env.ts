@@ -13,6 +13,8 @@ const schema = z.object({
   NEXT_PUBLIC_APP_URL: z.url(),
   DISCORD_CLIENT_ID: optional,
   DISCORD_CLIENT_SECRET: optional,
+  /** The Discord app's public key, for checking slash-command requests (see lib/discord.ts). */
+  DISCORD_PUBLIC_KEY: optional,
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   RESEND_API_KEY: optional,

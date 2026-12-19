@@ -7,6 +7,9 @@ import { ago, num, PageHeader, Pill, Stat } from "./ui";
 import { redirect } from "next/navigation";
 import { isAdmin, isModerator } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
+import { discordAppStatus } from "@/server/discord";
+import { ConfirmAction } from "./forms";
+import { registerDiscordCommands } from "./actions";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -163,6 +166,50 @@ export default async function AdminOverview() {
           </Glass>
         ) : null}
       </div>
+      {admin ? <DiscordAppCard /> : null}
     </>
+  );
+}
+
+/** The Refract Discord app: what's set up, and a button to (re)register its slash commands. */
+function DiscordAppCard() {
+  const s = discordAppStatus();
+  const row = (ok: boolean, text: string) => (
+    <li className="flex gap-2">
+      <span className={ok ? "text-emerald-300" : "text-ink-400"}>{ok ? "✓" : "○"}</span>
+      {text}
+    </li>
+  );
+  return (
+    <Glass as="section" aria-labelledby="discord-app" className="grid gap-3 p-5">
+      <h2 id="discord-app" className="font-medium">
+        Discord app
+      </h2>
+      <ul className="grid gap-1 text-sm text-ink-300">
+        {row(s.interactions, "Public key set (DISCORD_PUBLIC_KEY)")}
+        {row(s.commands, "Client id and secret set (linking and commands)")}
+      </ul>
+      <dl className="grid gap-2 text-sm">
+        <div>
+          <dt className="text-ink-400">Interactions endpoint URL</dt>
+          <dd className="font-mono text-xs break-all text-ink-100">{s.endpoint}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-400">OAuth2 redirect</dt>
+          <dd className="font-mono text-xs break-all text-ink-100">{s.redirect}</dd>
+        </div>
+      </dl>
+      {s.commands ? (
+        <div>
+          <ConfirmAction
+            label="Register slash commands"
+            title="Register /profile and /link with Discord?"
+            description="Replaces the app's commands. Run it again after a change to the commands."
+            action={registerDiscordCommands}
+            payload={{}}
+          />
+        </div>
+      ) : null}
+    </Glass>
   );
 }

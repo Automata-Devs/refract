@@ -11,7 +11,7 @@ import {
   type GrantedBadge,
   type ProfileExtras,
 } from "@/lib/validation/details";
-import { block, chatSettings, profile, user } from "@/db/schema";
+import { account, block, chatSettings, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import type { LinkIcon } from "@/lib/link-icons";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
@@ -207,10 +207,12 @@ export async function getPublicProfile(slug: string) {
         username: user.username,
         chatAllow: chatSettings.allow,
         chatButton: chatSettings.showButton,
+        discordId: account.accountId,
       })
       .from(profile)
       .innerJoin(user, eq(user.id, profile.userId))
       .leftJoin(chatSettings, eq(chatSettings.userId, user.id))
+      .leftJoin(account, and(eq(account.userId, user.id), eq(account.providerId, "discord")))
       .where(and(bySlug, eq(profile.published, true), isNull(profile.suspendedAt)))
       .limit(1),
     db()
@@ -252,6 +254,8 @@ export async function getPublicProfile(slug: string) {
     team: roleBadges(row.role).filter((b) => !extras.hiddenBadges.includes(b)),
     viewCount: p.viewCount,
     joinedAt: row.joinedAt.toISOString(),
+    /** The owner's linked Discord user id, only when they chose to show it on the page. */
+    discord: extras.showDiscord ? row.discordId : null,
     /** The owner's username for the Message button, unless they've turned it or messages off. */
     messageTo:
       row.username && (row.chatAllow ?? "everyone") !== "nobody" && (row.chatButton ?? true)

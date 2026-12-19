@@ -1,5 +1,6 @@
 import { ArrowUpRight, Eye, Globe, Link2, Lock, Mail, MapPin, Phone } from "lucide-react";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { siDiscord } from "simple-icons";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { shownBadges } from "@/lib/badges";
 import { cn } from "@/lib/cn";
@@ -43,6 +44,8 @@ export type ProfileViewData = {
   viewCount?: number;
   /** When the owner joined, for the Early supporter and anniversary badges. */
   joinedAt?: string;
+  /** The owner's linked Discord user id, when they chose to show it. */
+  discord?: string | null;
 };
 
 const visibleBadges = (data: ProfileViewData) =>
@@ -205,6 +208,19 @@ function metaItems(data: ProfileViewData, part: "who" | "where" | "all") {
   if (part !== "where") {
     if (data.theme.style.showUsername) items.push(<span className="font-mono">@{data.slug}</span>);
     if (x?.pronouns) items.push(<span>{x.pronouns}</span>);
+    if (data.discord)
+      items.push(
+        <a
+          href={`https://discord.com/users/${data.discord}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+          title="Discord account, linked on Refract"
+        >
+          <BrandIcon icon={siDiscord} className="size-3" />
+          Discord
+        </a>,
+      );
   }
   if (part !== "who") {
     if (x?.location)

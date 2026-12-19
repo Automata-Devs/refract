@@ -244,6 +244,11 @@ const groups: Group[] = [
       { title: "Email and username", find: "Account", keywords: ["email", "handle"] },
       { title: "Change password", find: "Password", keywords: ["reset"] },
       {
+        title: "Link Discord",
+        find: "Connections",
+        keywords: ["discord", "connections", "bot", "app", "link account", "/profile"],
+      },
+      {
         title: "Two-step login",
         find: "Two-step login",
         keywords: ["2fa", "two-factor", "authenticator", "totp", "backup codes", "security"],

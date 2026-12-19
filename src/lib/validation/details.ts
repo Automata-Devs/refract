@@ -254,6 +254,8 @@ export const profileExtrasSchema = z.object({
   location: text(40),
   status: z.object({ emoji, text: text(80) }).prefault({}),
   showViews: z.boolean().catch(false).default(false),
+  /** Show the Discord account linked in Settings on the page (and let /profile find it). */
+  showDiscord: z.boolean().catch(false).default(false),
   /** Badges the owner has but took off, so they don't show. Everything else they have is on. */
   hiddenBadges: z
     .array(z.string())

@@ -404,6 +404,25 @@ export async function aiDecideOpenReports(input: unknown) {
   });
 }
 
+/** Sends the Discord app's slash commands to Discord, replacing what's registered. */
+export async function registerDiscordCommands(input: unknown) {
+  return adminOnly(z.object({}), input ?? {}, async (me) => {
+    const { registerCommands } = await import("@/server/discord");
+    try {
+      const names = await registerCommands();
+      await audit(
+        me.id,
+        "admin.discord_commands",
+        { type: "app", id: "discord" },
+        { commands: names },
+      );
+      return { ok: true, message: `Registered ${names.map((n) => `/${n}`).join(" and ")}.` };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Discord refused." };
+    }
+  });
+}
+
 export async function reopenAiReport(input: unknown) {
   return staff(z.object({ reportId: z.uuid(), reason }), input, async (me, d) => {
     const res = await ai.reopenReport(me, d.reportId, d.reason);
