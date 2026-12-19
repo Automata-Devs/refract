@@ -19,7 +19,18 @@ import {
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/db";
-import { account, auditLog, block, modAction, profile, report, session, user } from "@/db/schema";
+import {
+  account,
+  auditLog,
+  block,
+  modAction,
+  profile,
+  report,
+  session,
+  twoFactor,
+  user,
+} from "@/db/schema";
+import { generateRandomString, hashPassword } from "better-auth/crypto";
 import { asRole, isAdmin, isOwner, isStaff, type Role } from "@/lib/roles";
 import { readBadges } from "@/lib/validation/details";
 import { deleteMedia, mediaKeysOf } from "./media";
@@ -397,6 +408,87 @@ export async function revokeSessions(actor: Actor, userId: string): Promise<Guar
   await run([
     db().delete(session).where(eq(session.userId, userId)),
     log(actor.id, "admin.revoke_sessions", "user", userId),
+  ]);
+  return { ok: true };
+}
+
+/** Accounts that sign in with a password. Accounts made only through a social login have none. */
+async function passwordAccount(userId: string) {
+  const [row] = await db()
+    .select({ id: account.id, email: user.email })
+    .from(account)
+    .innerJoin(user, eq(user.id, account.userId))
+    .where(and(eq(account.userId, userId), eq(account.providerId, "credential")));
+  return row ?? null;
+}
+
+/** Sends the normal "reset your password" email. It's valid for an hour. */
+async function mailResetLink(email: string) {
+  const { auth } = await import("./auth");
+  await auth().api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
+}
+
+/**
+ * Emails the user a link to choose a new password. Their current password keeps working until
+ * they use it, so this is the gentle option for "I forgot my password" tickets.
+ */
+export async function sendPasswordReset(
+  actor: Actor,
+  userId: string,
+  note: string,
+): Promise<Guard> {
+  const guard = await guardTarget(actor.id, userId);
+  if (!guard.ok) return guard;
+  const acct = await passwordAccount(userId);
+  if (!acct) return { ok: false, error: "This account has no password to reset." };
+  await mailResetLink(acct.email);
+  await log(actor.id, "admin.password_reset_link", "user", userId, { note });
+  return { ok: true };
+}
+
+/**
+ * For an account that looks taken over: the old password stops working, every device is signed
+ * out, and a reset link goes to the account's email. Only the owner of that inbox gets back in.
+ */
+export async function forcePasswordReset(
+  actor: Actor,
+  userId: string,
+  note: string,
+): Promise<Guard> {
+  if (!isAdmin(actor.role)) return { ok: false, error: "Only an admin can do this." };
+  const guard = await guardTarget(actor.id, userId);
+  if (!guard.ok) return guard;
+  const acct = await passwordAccount(userId);
+  if (!acct) return { ok: false, error: "This account has no password to reset." };
+  // A hash of a random secret nobody is told: a valid hash, so sign-in fails normally.
+  const unusable = await hashPassword(generateRandomString(48));
+  await run([
+    db()
+      .update(account)
+      .set({ password: unusable, updatedAt: new Date() })
+      .where(eq(account.id, acct.id)),
+    db().delete(session).where(eq(session.userId, userId)),
+    log(actor.id, "admin.password_force_reset", "user", userId, { note }),
+  ]);
+  await mailResetLink(acct.email);
+  return { ok: true };
+}
+
+/** For someone who lost their authenticator and backup codes, once they've proved who they are. */
+export async function disableTwoFactor(actor: Actor, userId: string, note: string): Promise<Guard> {
+  if (!isAdmin(actor.role)) return { ok: false, error: "Only an admin can do this." };
+  const guard = await guardTarget(actor.id, userId);
+  if (!guard.ok) return guard;
+  const [u] = await db()
+    .select({ on: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!u?.on) return { ok: false, error: "Two-step login is already off." };
+  await run([
+    db().delete(twoFactor).where(eq(twoFactor.userId, userId)),
+    db().update(user).set({ twoFactorEnabled: false }).where(eq(user.id, userId)),
+    db().delete(session).where(eq(session.userId, userId)),
+    log(actor.id, "admin.two_factor_disable", "user", userId, { note }),
   ]);
   return { ok: true };
 }

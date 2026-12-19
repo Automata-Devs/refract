@@ -216,6 +216,29 @@ export async function revokeSessions(input: unknown) {
   });
 }
 
+const ticketNote = z.string().trim().min(10, "Say why, in at least 10 characters.").max(500);
+
+export async function sendPasswordReset(input: unknown) {
+  return staff(z.object({ userId, reason: ticketNote }), input, async (me, d) => {
+    const res = await admin.sendPasswordReset(me, d.userId, d.reason);
+    if (!res.ok) return res;
+  });
+}
+
+export async function forcePasswordReset(input: unknown) {
+  return adminOnly(z.object({ userId, reason: ticketNote }), input, async (me, d) => {
+    const res = await admin.forcePasswordReset(me, d.userId, d.reason);
+    if (!res.ok) return res;
+  });
+}
+
+export async function disableTwoFactor(input: unknown) {
+  return adminOnly(z.object({ userId, reason: ticketNote }), input, async (me, d) => {
+    const res = await admin.disableTwoFactor(me, d.userId, d.reason);
+    if (!res.ok) return res;
+  });
+}
+
 export async function verifyEmail(input: unknown) {
   return adminOnly(z.object({ userId }), input, async (me, d) => {
     await admin.verifyEmail(me.id, d.userId);

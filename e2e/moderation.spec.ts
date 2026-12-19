@@ -155,6 +155,14 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
     await mod2.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
     await expect(mod2.getByRole("definition").filter({ hasText: "I make music." })).toBeVisible();
 
+    // A moderator can email a reset link for a "forgot my password" ticket.
+    await mod2.getByRole("button", { name: "Send password reset" }).click();
+    await mod2.getByLabel("Why (ticket or note)").fill("Ticket: can't remember password.");
+    await mod2.getByRole("dialog").getByRole("button", { name: "Send password reset" }).click();
+    expect(await latestEmailLink(`${name}@example.test`, /Reset your .* password/)).toContain(
+      "/reset-password",
+    );
+
     await me.goto("/rules");
     await expect(me.getByRole("heading", { name: "Community rules", level: 1 })).toBeVisible();
     await expectAccessible(me, "/rules");

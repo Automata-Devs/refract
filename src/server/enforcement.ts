@@ -50,7 +50,7 @@ export async function strikeCount(userId: string) {
     .where(
       and(
         eq(modAction.userId, userId),
-        inArray(modAction.kind, ["warning", "ban"]),
+        inArray(modAction.kind, ["warning", "mute", "ban"]),
         isNull(modAction.reversedAt),
         gt(modAction.createdAt, new Date(Date.now() - STRIKE_WINDOW_DAYS * 86_400_000)),
       ),
@@ -70,6 +70,24 @@ const inForce = (now = new Date()) =>
     isNull(modAction.reversedAt),
     or(isNull(modAction.endsAt), gt(modAction.endsAt, now)),
   );
+
+/** When a mute on sending messages ends, or null if they aren't muted. */
+export async function mutedUntil(userId: string): Promise<Date | null> {
+  const [row] = await db()
+    .select({ endsAt: modAction.endsAt })
+    .from(modAction)
+    .where(
+      and(
+        eq(modAction.userId, userId),
+        eq(modAction.kind, "mute"),
+        isNull(modAction.reversedAt),
+        gt(modAction.endsAt, new Date()),
+      ),
+    )
+    .orderBy(desc(modAction.endsAt))
+    .limit(1);
+  return row?.endsAt ?? null;
+}
 
 /** Makes `user.banned` match the bans in force: the longest one wins, permanent beats all. */
 export async function syncBan(userId: string) {
@@ -123,7 +141,7 @@ export async function issueAction(input: IssueInput): Promise<string | null> {
       reason: input.reason,
       evidence: input.evidence ?? [],
       content: input.content ?? {},
-      endsAt: def.kind === "ban" ? banEnd(input.action, now) : null,
+      endsAt: def.kind === "ban" || def.kind === "mute" ? banEnd(input.action, now) : null,
       source: input.source,
       createdBy: input.createdBy ?? null,
       reportId: input.reportId ?? null,
@@ -306,6 +324,7 @@ export async function reduce(actorId: string, actionId: string, to: AccountActio
   const heavier =
     r.kind === "warning" ||
     r.kind === "note" ||
+    (r.kind === "mute" && def.kind === "ban") ||
     (def.kind === "ban" && (!endsAt || (r.endsAt && endsAt > r.endsAt)));
   if (heavier) throw new EnforcementError("A reduction has to be lighter than the original.");
   await db().update(modAction).set({ kind: def.kind, endsAt }).where(eq(modAction.id, actionId));
@@ -326,15 +345,18 @@ export async function reduce(actorId: string, actionId: string, to: AccountActio
 
 async function notify(email: string, r: Row) {
   const title = actionTitle(r);
-  const what = r.content.fix
-    ? FIXES[r.content.fix.action].text
-    : r.kind === "note"
-      ? "We removed some of your content because it breaks our rules. This isn't a strike on your account."
-      : r.kind === "warning"
-        ? "Your account received a warning."
-        : r.endsAt
-          ? `Your account is banned until ${r.endsAt.toUTCString()}.`
-          : "Your account is permanently banned.";
+  const what =
+    r.kind === "mute"
+      ? `You can't send messages until ${r.endsAt!.toUTCString()}. Your page and account work as normal.`
+      : r.content.fix
+        ? FIXES[r.content.fix.action].text
+        : r.kind === "note"
+          ? "We removed some of your content because it breaks our rules. This isn't a strike on your account."
+          : r.kind === "warning"
+            ? "Your account received a warning."
+            : r.endsAt
+              ? `Your account is banned until ${r.endsAt.toUTCString()}.`
+              : "Your account is permanently banned.";
   await sendEmail({
     to: email,
     subject: `${site.name}: ${title}`,

@@ -9,6 +9,9 @@ export const ACCOUNT_ACTIONS = {
   none: { label: "No account action", days: null, kind: null },
   note: { label: "Remove the content only (no strike)", days: null, kind: "note" },
   warning: { label: "Warning", days: null, kind: "warning" },
+  mute_1d: { label: "Mute messages for 1 day", days: 1, kind: "mute" },
+  mute_7d: { label: "Mute messages for 7 days", days: 7, kind: "mute" },
+  mute_30d: { label: "Mute messages for 30 days", days: 30, kind: "mute" },
   ban_1d: { label: "Ban for 1 day", days: 1, kind: "ban" },
   ban_3d: { label: "Ban for 3 days", days: 3, kind: "ban" },
   ban_7d: { label: "Ban for 7 days", days: 7, kind: "ban" },
@@ -107,6 +110,10 @@ export function actionTitle(a: {
   if (a.content?.fix) return FIXES[a.content.fix.action].title;
   if (a.kind === "note") return "Content removed";
   if (a.kind === "warning") return "Warning";
+  if (a.kind === "mute") {
+    const days = Math.round(((a.endsAt?.getTime() ?? 0) - a.createdAt.getTime()) / 86_400_000);
+    return `Messages muted for ${days} ${days === 1 ? "day" : "days"}`;
+  }
   if (!a.endsAt) return "Account banned";
   const days = Math.round((a.endsAt.getTime() - a.createdAt.getTime()) / 86_400_000);
   return `Banned for ${days} ${days === 1 ? "day" : "days"}`;

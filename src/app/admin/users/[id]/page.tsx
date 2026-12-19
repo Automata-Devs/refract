@@ -15,7 +15,10 @@ import {
   addNote,
   removeAction,
   deleteUser,
+  disableTwoFactor,
+  forcePasswordReset,
   revokeSessions,
+  sendPasswordReset,
   setRole,
   suspendPage,
   unbanUser,
@@ -57,6 +60,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   const iAmOwner = isOwner(me.role);
   const otherStaff = isStaff(u.role) && !self;
   const protectedTarget = self || owner || (otherStaff && !iAmOwner);
+  const hasPassword = d.accounts.some((a) => a.provider === "credential");
   const roleChange = (
     to: "admin" | "moderator" | "support" | "user",
     label: string,
@@ -327,6 +331,38 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   title="Sign this user out on every device?"
                   action={revokeSessions}
                   payload={{ userId: u.id }}
+                />
+              ) : null}
+              {!protectedTarget && hasPassword ? (
+                <ConfirmAction
+                  label="Send password reset"
+                  title="Email a password reset link?"
+                  description={`A link to choose a new password goes to ${u.email}. It works for an hour, and their current password keeps working until they use it.`}
+                  action={sendPasswordReset}
+                  payload={{ userId: u.id }}
+                  reason={{ label: "Why (ticket or note)", required: true }}
+                />
+              ) : null}
+              {!protectedTarget && iAmAdmin && hasPassword ? (
+                <ConfirmAction
+                  label="Force password reset"
+                  title="Lock the password and send a reset link?"
+                  description={`Their current password stops working right away and every device is signed out. They get back in only through the reset link sent to ${u.email}. Use this when an account looks taken over.`}
+                  action={forcePasswordReset}
+                  payload={{ userId: u.id }}
+                  reason={{ label: "Why (ticket or note)", required: true }}
+                  danger
+                />
+              ) : null}
+              {!protectedTarget && iAmAdmin && u.twoFactorEnabled ? (
+                <ConfirmAction
+                  label="Turn off two-step login"
+                  title="Turn off two-step login?"
+                  description="Their authenticator and backup codes are removed and every device is signed out. Only do this once they've proved they own the account."
+                  action={disableTwoFactor}
+                  payload={{ userId: u.id }}
+                  reason={{ label: "How they proved it's theirs", required: true }}
+                  danger
                 />
               ) : null}
               {roleActions}

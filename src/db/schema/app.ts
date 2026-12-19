@@ -213,7 +213,7 @@ export const report = pgTable(
   ],
 );
 
-export type ModActionKind = "note" | "warning" | "ban";
+export type ModActionKind = "note" | "warning" | "mute" | "ban";
 export type ModEvidence = { label: string; text?: string; url?: string };
 /** What a decision hid, so overturning it can put things back. */
 export type ModContent = {

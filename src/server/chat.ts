@@ -7,6 +7,7 @@ import type { ChatEvent, ChatMessage, ChatSettings } from "@/lib/validation/chat
 import type { ReportReason } from "@/lib/validation/report";
 import type { Hit } from "@/lib/automod/text";
 import * as automod from "./automod";
+import { mutedUntil } from "./enforcement";
 import { publish } from "./realtime";
 
 /** New chat requests a person can send per day, and messages per minute. */
@@ -186,10 +187,19 @@ export async function sendMessage(
   me: string,
   input: { conversationId?: string; toUserId?: string; body: string },
 ): Promise<{ conversationId: string; message: ChatMessage }> {
-  const [{ n: lastMinute }] = await db()
-    .select({ n: count() })
-    .from(message)
-    .where(and(eq(message.senderId, me), gte(message.createdAt, sql`now() - interval '1 minute'`)));
+  const [muted, [{ n: lastMinute }]] = await Promise.all([
+    mutedUntil(me),
+    db()
+      .select({ n: count() })
+      .from(message)
+      .where(
+        and(eq(message.senderId, me), gte(message.createdAt, sql`now() - interval '1 minute'`)),
+      ),
+  ]);
+  if (muted)
+    throw new ChatError(
+      `You can't send messages until ${muted.toUTCString().replace(" GMT", " UTC")}. See Account status for why.`,
+    );
   if (lastMinute >= MESSAGES_PER_MINUTE)
     throw new ChatError("You're sending messages very fast. Wait a moment and try again.");
 

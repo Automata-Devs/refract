@@ -110,6 +110,13 @@ function Notice({ a, strikes }: { a: ActionView; strikes: number }) {
         </div>
       ) : null}
 
+      {a.kind === "mute" && a.endsAt && !a.reversedAt && a.endsAt > new Date() ? (
+        <div className="rounded-2xl border border-[#ffc24d]/40 bg-[#ffc24d]/10 px-4 py-3 text-sm text-ink-100">
+          You can&apos;t send messages until <strong>{when.format(a.endsAt)} UTC</strong>, in{" "}
+          {remaining(a.endsAt)}. Your pages stay up and you can still edit them.
+        </div>
+      ) : null}
+
       <dl className="grid gap-4 text-sm">
         <div className="grid gap-1">
           <dt className="text-ink-400">Rule</dt>
