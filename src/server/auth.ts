@@ -48,6 +48,22 @@ function createAuth() {
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 60 * 60,
+      // Sign-up with a taken email looks like it worked (so nobody can probe for accounts), and
+      // the owner of the address hears about it instead: the confirmation email again if they
+      // never confirmed, otherwise a nudge to log in. Firebase can only send its own templates,
+      // so there the nudge is a password-reset link.
+      onExistingUserSignUp: async ({ user }) => {
+        const email = user.email;
+        if (!user.emailVerified)
+          await auth().api.sendVerificationEmail({ body: { email, callbackURL: "/dashboard" } });
+        else if (viaFirebase())
+          await auth().api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
+        else
+          await sendEmail({
+            to: email,
+            ...authEmails.existing(new URL("/login", e.NEXT_PUBLIC_APP_URL).toString()),
+          });
+      },
       sendResetPassword: async ({ user, url }) =>
         viaFirebase()
           ? sendResetViaFirebase(user.email, url)

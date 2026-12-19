@@ -59,6 +59,18 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   await expect(page.getByRole("region", { name: "Setup" })).toContainText("0/6");
 
+  // Signing up again with the same email looks the same to the visitor; the owner of the
+  // address is emailed instead.
+  const again = await browser.newPage();
+  await again.goto(signupUrl(`${username}x`));
+  await again.getByLabel("Email").fill(email);
+  await again.getByLabel("Password").fill("another long password");
+  await again.getByRole("checkbox").check();
+  await again.getByRole("button", { name: "Create account" }).click();
+  await expect(again.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  expect(await latestEmailLink(email, /already have/i)).toMatch(/\/login$/);
+  await again.close();
+
   await go(page, "Profile");
   await page.getByLabel("Display name").fill("E2E Tester");
   await page.getByLabel("Bio").fill("Testing <b>everything</b>");
