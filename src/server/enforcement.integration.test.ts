@@ -25,7 +25,9 @@ describe.skipIf(!hasDb)("auto-mod and enforcement", { timeout: 20_000 }, async (
   const mod1 = mk("mod1", "moderator");
   const mod2 = mk("mod2", "moderator");
   const boss = mk("admin", "admin");
-  const all = [member, spammer, mod1, mod2, boss];
+  const founder = mk("owner", "owner");
+  const target = mk("target");
+  const all = [member, spammer, mod1, mod2, boss, founder, target];
   const friends = [1, 2, 3, 4].map((n) => mk(`f${n}`));
   const everyone = [...all, ...friends];
   let pageId = "";
@@ -262,6 +264,50 @@ describe.skipIf(!hasDb)("auto-mod and enforcement", { timeout: 20_000 }, async (
     const team = await appeals.teamStats(30);
     expect(team.find((t) => t.id === mod2.id)).toMatchObject({ appeals: 1 });
     expect(team.find((t) => t.id === mod1.id)).toMatchObject({ decisions: 1, reviews: 1 });
+  });
+
+  it("lets the owner do everything: answer appeals and review their own calls, act on staff", async () => {
+    const ban = (await enforcement.issueAction({
+      userId: target.id,
+      action: "ban_1d",
+      rule: "harassment",
+      reason: "Insults aimed at another member.",
+      source: "staff",
+      createdBy: founder.id,
+    }))!;
+    // Anyone else who made the call has to hand the review on; the owner doesn't.
+    expect(
+      await appeals.reviewDecision(founder, { id: ban, verdict: "confirmed", note: "" }),
+    ).toEqual({ ok: true });
+    await appeals.submitAppeal(
+      target.id,
+      ban,
+      "I fell over onto the keyboard, honestly. ".repeat(2),
+    );
+    const [a] = await db().select().from(appeal).where(eq(appeal.actionId, ban));
+    expect(
+      await appeals.decideAppeal(founder, {
+        id: a!.id,
+        outcome: "overturned",
+        decision: "Fair enough, it was an accident. The ban is removed.",
+      }),
+    ).toEqual({ ok: true });
+    const [u] = await db().select().from(user).where(eq(user.id, target.id));
+    expect(u).toMatchObject({ banned: false });
+
+    // Admins remove a staff role before acting on the account; the owner acts directly.
+    const warn = {
+      action: "warning" as const,
+      rule: "spam" as const,
+      reason: "Spamming the queue.",
+    };
+    expect(await admin.banUser(boss.id, mod1.id, warn)).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/staff role/),
+    });
+    expect(await admin.banUser(founder.id, mod1.id, warn)).toEqual({ ok: true });
+    // Nobody actions the owner's account, the owner included.
+    expect(await admin.banUser(boss.id, founder.id, warn)).toMatchObject({ ok: false });
   });
 
   it("still deletes an account that has a page and auto-mod reports about it", async () => {

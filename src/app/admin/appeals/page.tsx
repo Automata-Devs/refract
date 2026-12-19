@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Glass } from "@/components/ui/glass";
 import { lighterThan } from "@/lib/moderation";
-import { isAdmin } from "@/lib/roles";
+import { isAdmin, isOwner } from "@/lib/roles";
 import { listAppeals } from "@/server/appeals";
 import { requireModerator } from "@/server/session";
 import { AppealDecisionForm } from "../forms";
@@ -47,7 +47,8 @@ export default async function AppealsPage({ searchParams }: PageProps<"/admin/ap
         <Empty>{view === "pending" ? "No appeals waiting." : "No appeals decided yet."}</Empty>
       ) : (
         appeals.map((a) => {
-          const own = a.action.createdBy === me.id || a.userId === me.id;
+          // The owner can answer appeals on their own decisions; everyone else hands them on.
+          const own = a.userId === me.id || (a.action.createdBy === me.id && !isOwner(me.role));
           return (
             <Glass
               key={a.id}

@@ -50,12 +50,12 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   const self = u.id === me.id;
   const owner = isOwner(u.role);
   const role = roleLabel(u.role);
-  const otherStaff = isStaff(u.role) && !self;
-  const protectedTarget = self || otherStaff;
   // Moderators handle reports and regular accounts; roles, badges and deletion are for admins,
-  // and only the owner gives or takes away the admin role.
+  // and only the owner gives or takes away the admin role. The owner can act on staff directly.
   const iAmAdmin = isAdmin(me.role);
   const iAmOwner = isOwner(me.role);
+  const otherStaff = isStaff(u.role) && !self;
+  const protectedTarget = self || owner || (otherStaff && !iAmOwner);
   const roleChange = (
     to: "admin" | "moderator" | "support" | "user",
     label: string,

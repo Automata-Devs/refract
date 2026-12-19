@@ -11,7 +11,6 @@ import type { ReportReason } from "@/lib/validation/report";
 import { after } from "next/server";
 import { kv } from "./kv";
 
-/** Runs after the response when there is one (requests), straight away otherwise (tests). */
 /** Runs after the response is sent where Next allows it, otherwise straight away. */
 export function later(task: () => Promise<void>) {
   try {
@@ -344,13 +343,28 @@ unsafe: nudity, sexual acts, gore or graphic injury, or any sexualised image of 
 unsure: suggestive but not explicit, or you can't tell.
 safe: everything else, including art, memes, games and normal photos of people.`;
 
-/** Reads the vision model's JSON answer. Anything else counts as no answer. */
-export function readImageVerdict(output: unknown): ImageVerdict | null {
-  const text = String((output as { response?: unknown })?.response ?? "");
-  const m = text.match(/\{[\s\S]*\}/);
+/** The model's answer as an object: Workers AI parses JSON replies itself, but not always. */
+function answerOf(output: unknown): { verdict?: string; category?: string } | null {
+  const out = output as {
+    response?: unknown;
+    choices?: { message?: { content?: unknown } }[];
+  } | null;
+  const r = out?.response ?? out?.choices?.[0]?.message?.content;
+  if (r && typeof r === "object") return r as { verdict?: string; category?: string };
+  const m = String(r ?? "").match(/\{[\s\S]*\}/);
   if (!m) return null;
   try {
-    const o = JSON.parse(m[0]) as { verdict?: string; category?: string };
+    return JSON.parse(m[0]) as { verdict?: string; category?: string };
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the vision model's JSON answer. Anything else counts as no answer. */
+export function readImageVerdict(output: unknown): ImageVerdict | null {
+  try {
+    const o = answerOf(output);
+    if (!o) return null;
     if (o.verdict !== "safe" && o.verdict !== "unsafe" && o.verdict !== "unsure") return null;
     const category = (["sexual", "violence", "child_safety"] as const).find(
       (c) => c === o.category,

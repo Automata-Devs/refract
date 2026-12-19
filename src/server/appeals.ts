@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { appeal, auditLog, modAction, user } from "@/db/schema";
 import { APPEAL_DAYS, actionTitle, type AccountAction } from "@/lib/moderation";
-import { isAdmin, isModerator } from "@/lib/roles";
+import { isAdmin, isModerator, isOwner } from "@/lib/roles";
 import { EnforcementError, notifyOutcome, reduce, reverse } from "./enforcement";
 
 /*
@@ -117,7 +117,8 @@ export async function decideAppeal(
     return { ok: false, error: "This appeal was already decided." };
   if (a.appeal.userId === actor.id)
     return { ok: false, error: "You can't decide your own appeal." };
-  if (a.action.createdBy === actor.id)
+  // Someone else looks at an appeal, except the owner, who can decide anything.
+  if (a.action.createdBy === actor.id && !isOwner(actor.role))
     return {
       ok: false,
       error: "You made the original decision. Someone else has to look at the appeal.",
@@ -245,7 +246,7 @@ export async function reviewDecision(
   if (!r) return { ok: false, error: "Decision not found." };
   if (r.reviewStatus !== "unreviewed")
     return { ok: false, error: "This decision was already reviewed." };
-  if (r.createdBy === actor.id)
+  if (r.createdBy === actor.id && !isOwner(actor.role))
     return { ok: false, error: "Someone else has to review your own decision." };
   if (r.userId === actor.id) return { ok: false, error: "This decision is about you." };
   if (input.verdict === "overturned" && input.note.trim().length < 20)

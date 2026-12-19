@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Glass } from "@/components/ui/glass";
-import { isAdmin } from "@/lib/roles";
+import { isAdmin, isOwner } from "@/lib/roles";
 import { listDecisions, type ReviewFilter } from "@/server/appeals";
 import { requireModerator } from "@/server/session";
 import { ReviewForm } from "../forms";
@@ -46,7 +46,7 @@ export default async function DecisionsPage({ searchParams }: PageProps<"/admin/
         <Empty>Nothing to review here.</Empty>
       ) : (
         rows.map(({ action: a, username, by, reviewer, appealStatus }) => {
-          const ownCall = a.createdBy === me.id || a.userId === me.id;
+          const ownCall = a.userId === me.id || (a.createdBy === me.id && !isOwner(me.role));
           return (
             <Glass
               key={a.id}

@@ -197,7 +197,8 @@ export async function decide(
     account?: AccountAction;
     rule?: ReportReason;
   },
-  opts: { supportOnly?: boolean } = {},
+  /** `owner`: the owner decides anything, including reports about their own content. */
+  opts: { supportOnly?: boolean; owner?: boolean } = {},
 ): Promise<DecideResult> {
   const account = input.account ?? "none";
   const [r] = await db()
@@ -251,10 +252,13 @@ export async function decide(
     return { ok: false, error: "This report isn't about a page" };
   if (input.action === "remove_message" && !r.messageId)
     return { ok: false, error: "This report isn't about a message" };
-  if (acting && ownerId === adminId)
+  if (acting && ownerId === adminId && !opts.owner)
     return { ok: false, error: "This is about you. Another member of staff has to decide." };
-  if (acting && ownerRole === "owner")
+  if (acting && ownerRole === "owner" && !opts.owner)
     return { ok: false, error: "This is about the owner. It can only be dismissed here." };
+  // The owner's account is never actioned; content on it can still be taken down.
+  if (ownerRole === "owner" && account !== "none")
+    return { ok: false, error: "The owner's account can't be actioned. Choose no account action." };
   if (input.action === "disable_link" && !r.blockId)
     return { ok: false, error: "This report doesn't name a link" };
 

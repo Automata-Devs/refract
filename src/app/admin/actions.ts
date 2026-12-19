@@ -27,7 +27,7 @@ import * as invites from "@/server/invites";
 import { env } from "@/lib/env";
 import { decide, restorePage } from "@/server/moderation";
 import { setBadges } from "@/server/profiles";
-import { isAdmin, isModerator } from "@/lib/roles";
+import { isAdmin, isModerator, isOwner } from "@/lib/roles";
 import { requireAdmin, requireModerator, requireStaff } from "@/server/session";
 
 type Me = { id: string; role?: string | null };
@@ -75,7 +75,7 @@ export async function decideReport(input: unknown) {
   return run(requireStaff, decisionSchema, input, async (me, data) => {
     if (data.account === "ban_perm" && !isAdmin(me.role))
       return { ok: false, error: "Only an admin can ban someone permanently. Escalate it." };
-    return decide(me.id, data, { supportOnly: !isModerator(me.role) });
+    return decide(me.id, data, { supportOnly: !isModerator(me.role), owner: isOwner(me.role) });
   });
 }
 

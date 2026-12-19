@@ -249,13 +249,17 @@ const roleOf = async (userId: string) =>
 /** Who is acting, for checks that depend on their role. */
 export type Actor = { id: string; role?: string | null };
 
-/** Staff can't suspend or delete themselves or other staff: remove the staff role first. */
+/**
+ * Staff can't suspend or delete themselves or other staff: remove the staff role first.
+ * The owner can act on staff directly.
+ */
 async function guardTarget(adminId: string, targetId: string): Promise<Guard> {
   if (adminId === targetId) return { ok: false, error: "You can't do this to your own account." };
   const [t] = await db().select({ role: user.role }).from(user).where(eq(user.id, targetId));
   if (!t) return { ok: false, error: "User not found." };
   if (isOwner(t.role)) return { ok: false, error: "This is the owner's account." };
-  if (isStaff(t.role)) return { ok: false, error: "Remove their staff role first." };
+  if (isStaff(t.role) && !isOwner(await roleOf(adminId)))
+    return { ok: false, error: "Remove their staff role first." };
   return { ok: true };
 }
 
