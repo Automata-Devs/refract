@@ -1,0 +1,16 @@
+{
+  "name": "refract-discord-bot",
+  "private": true,
+  "description": "Keeps the Refract Discord app online and its slash commands registered.",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}

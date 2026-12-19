@@ -58,3 +58,6 @@ next-env.d.ts
 
 # Local review screenshots
 /shots/
+
+# Discord bot (bot/) dependencies
+/bot/node_modules
