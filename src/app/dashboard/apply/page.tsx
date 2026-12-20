@@ -58,7 +58,7 @@ const CARDS: {
   },
   {
     kind: "staff",
-    badge: "staff",
+    badge: "moderator",
     title: "Join the team",
     pitch: "Help keep Refract safe and friendly.",
     also: [

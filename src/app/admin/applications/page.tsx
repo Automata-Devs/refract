@@ -155,7 +155,7 @@ function Card({ a }: { a: App }) {
       aria-label={`${APPLICATION_LABELS[a.kind]} application from @${a.username}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-        <BadgeArt badge={a.kind === "staff" ? "staff" : a.kind} className="size-6" />
+        <BadgeArt badge={a.kind === "staff" ? "moderator" : a.kind} className="size-6" />
         <span className="font-medium text-ink-100">
           {a.kind === "staff"
             ? `${STAFF_POSITIONS[a.position ?? "support"].label} application`

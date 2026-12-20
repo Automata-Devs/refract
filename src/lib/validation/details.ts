@@ -45,12 +45,6 @@ export const BADGES = {
     about: "Started Refract.",
     unlock: "Belongs to the person who founded Refract.",
   },
-  staff: {
-    kind: "team",
-    label: "Refract staff",
-    about: "Part of the team that runs Refract.",
-    unlock: "Comes automatically with a founder, admin, moderator or support role.",
-  },
   admin: {
     kind: "team",
     label: "Admin",

@@ -350,13 +350,10 @@ describe.skipIf(!hasDb)("profile extras", async () => {
     try {
       const page = (await profiles.firstPage(owner.id))!;
       await profiles.updateExtras(page, { hiddenBadges: [] });
-      expect((await profiles.getPublicProfile(owner.username))?.team).toEqual([
-        "staff",
-        "moderator",
-      ]);
+      expect((await profiles.getPublicProfile(owner.username))?.team).toEqual(["moderator"]);
       await profiles.updateExtras(page, { hiddenBadges: ["moderator"] });
-      expect((await profiles.getPublicProfile(owner.username))?.team).toEqual(["staff"]);
-      expect((await profiles.badgeFacts(owner.id)).team).toEqual(["staff", "moderator"]);
+      expect((await profiles.getPublicProfile(owner.username))?.team).toEqual([]);
+      expect((await profiles.badgeFacts(owner.id)).team).toEqual(["moderator"]);
     } finally {
       await db().update(user).set({ role: null }).where(eq(user.id, owner.id));
     }

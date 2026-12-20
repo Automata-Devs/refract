@@ -44,13 +44,13 @@ export const isOwner = (role: string | null | undefined): boolean => role === "o
 export function roleBadges(role: string | null | undefined): TeamBadge[] {
   switch (asRole(role)) {
     case "owner":
-      return ["founder", "staff"];
+      return ["founder"];
     case "admin":
-      return ["staff", "admin"];
+      return ["admin"];
     case "moderator":
-      return ["staff", "moderator"];
+      return ["moderator"];
     case "support":
-      return ["staff", "support"];
+      return ["support"];
     default:
       return [];
   }

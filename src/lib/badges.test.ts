@@ -41,9 +41,9 @@ describe("badges", () => {
   });
 
   it("gives team badges by role", () => {
-    expect(roleBadges("owner")).toEqual(["founder", "staff"]);
-    expect(roleBadges("admin")).toEqual(["staff", "admin"]);
-    expect(roleBadges("moderator")).toEqual(["staff", "moderator"]);
+    expect(roleBadges("owner")).toEqual(["founder"]);
+    expect(roleBadges("admin")).toEqual(["admin"]);
+    expect(roleBadges("moderator")).toEqual(["moderator"]);
     expect(roleBadges("user")).toEqual([]);
     expect(roleBadges(null)).toEqual([]);
   });
@@ -58,7 +58,6 @@ describe("badges", () => {
       now,
     };
     expect(ownedBadges(input)).toEqual([
-      "staff",
       "moderator",
       "developer",
       "verified",
@@ -66,19 +65,19 @@ describe("badges", () => {
       "views10k",
       "year1",
     ]);
-    expect(shownBadges(input)).toEqual(["staff", "moderator", "developer", "verified", "year1"]);
+    expect(shownBadges(input)).toEqual(["moderator", "developer", "verified", "year1"]);
   });
 
   it("keeps only known ids in the hidden list", () => {
-    const x = profileExtrasSchema.parse({ hiddenBadges: ["year1", "staff", "x", "cat"] });
-    expect(x.hiddenBadges).toEqual(["staff", "year1"]);
+    const x = profileExtrasSchema.parse({ hiddenBadges: ["year1", "moderator", "staff", "x"] });
+    expect(x.hiddenBadges).toEqual(["moderator", "year1"]);
     expect(readExtras({ hiddenBadges: "staff" }).hiddenBadges).toEqual([]);
   });
 
   it("lets staff give only the badges that aren't automatic", () => {
     expect(GRANTED_BADGE_IDS).toContain("developer");
     expect(GRANTED_BADGE_IDS).toContain("tester");
-    for (const b of ["founder", "staff", "admin", "moderator", "early", "views1k", "year1"]) {
+    for (const b of ["founder", "admin", "moderator", "early", "views1k", "year1"]) {
       expect(GRANTED_BADGE_IDS).not.toContain(b);
     }
   });
@@ -98,7 +97,7 @@ describe("the badge next to a name", async () => {
     expect(nameBadge({ team: [], granted: ["verified", "verifiedorg"] })).toBe("verifiedorg");
   });
   it("shows nothing for other badges, or when they took it off", () => {
-    expect(nameBadge({ team: ["founder", "staff"], granted: ["tester", "partner"] })).toBeNull();
+    expect(nameBadge({ team: ["founder", "admin"], granted: ["tester", "partner"] })).toBeNull();
     expect(nameBadge({ team: [], granted: ["verified"], hidden: ["verified"] })).toBeNull();
   });
 });
