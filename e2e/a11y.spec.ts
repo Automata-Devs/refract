@@ -4,6 +4,7 @@ import {
   cspViolations,
   expectAccessible,
   latestEmailLink,
+  verifyByCode,
   saveChanges,
   signupUrl,
   toastOf,
@@ -53,7 +54,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await expectAccessible(page, "check your inbox");
-  await page.goto(await latestEmailLink(email, /verify/i));
+  await verifyByCode(page, email);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
 
   await page.goto("/dashboard/links");

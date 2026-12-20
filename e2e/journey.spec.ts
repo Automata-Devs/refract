@@ -5,6 +5,7 @@ import {
   cspViolations,
   expectAccessible,
   latestEmailLink,
+  verifyByCode,
   signupUrl,
   saveChanges,
   toastOf,
@@ -71,9 +72,16 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByLabel("Email or username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /verify your email/i })).toBeVisible();
-
-  await page.goto(await latestEmailLink(email, /verify/i));
+  // …they're sent to enter the code instead (logged in by username, so they type their email).
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await neon(process.env.DATABASE_URL!).query(
+    `delete from rate_limit where key like '%/email-otp/%'`,
+  );
+  await page.getByLabel("Verification code").fill("000000");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /code isn't right/i })).toBeVisible();
+  await verifyByCode(page, email);
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   await expect(page.getByRole("region", { name: "Setup" })).toContainText("0/6");
@@ -519,7 +527,7 @@ test("password reset and two-step login", async ({ page }, info) => {
   );
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
-  await page.goto(await latestEmailLink(email, /verify/i));
+  await verifyByCode(page, email);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/$/);

@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
+import { neon } from "@neondatabase/serverless";
 import { expect, type Page } from "@playwright/test";
 
 /** Sign-up needs an invite in the closed beta: /invite remembers the run's code, then opens /signup. */
@@ -25,6 +26,50 @@ export async function latestEmailLink(to: string, subject: RegExp): Promise<stri
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`No email matching ${subject} for ${to}`);
+}
+
+/** Newest 6-digit verification code emailed to `to` (.outbox/, EMAIL_OUTBOX=1). */
+export async function latestEmailCode(to: string, after = 0): Promise<string> {
+  for (let i = 0; i < 40; i++) {
+    const files = (await readdir(".outbox").catch(() => []))
+      .filter((f) => f.includes(to.replace(/[^a-z0-9@.]/gi, "_")))
+      .filter((f) => Number(f.split("-")[0]) >= after)
+      .sort();
+    for (const f of files.reverse()) {
+      const mail = JSON.parse(await readFile(`.outbox/${f}`, "utf8"));
+      const code = /verification code/i.test(mail.text) && mail.text.match(/\b\d{6}\b/);
+      if (code) return code[0];
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`No verification code for ${to}`);
+}
+
+/** On the "Check your inbox" page: types the emailed code (and the email, if asked) and verifies. */
+export async function verifyByCode(page: Page, email: string, after = 0) {
+  const code = await latestEmailCode(email, after);
+  const field = page.getByLabel("Email", { exact: true });
+  if (await field.isVisible()) await field.fill(email);
+  // Every test browser shares one IP, so the per-IP limit on code checks would trip.
+  await neon(process.env.DATABASE_URL!).query(
+    `delete from rate_limit where key like '%/email-otp/%'`,
+  );
+  await page.getByLabel("Verification code").fill(code);
+  await page.getByRole("button", { name: "Verify email" }).click();
+  // Fail with the page's own message if the code was refused.
+  await Promise.race([
+    page.waitForURL(/\/dashboard/),
+    page
+      .locator("form [role=alert]")
+      .first()
+      .waitFor()
+      .then(async () => {
+        if (/verify-email/.test(page.url()))
+          throw new Error(
+            `code refused: ${await page.locator("form [role=alert]").first().innerText()}`,
+          );
+      }),
+  ]);
 }
 
 /** Fails on any WCAG 2.2 A/AA violation axe can detect on the current page. */

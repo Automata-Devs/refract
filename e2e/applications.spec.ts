@@ -1,6 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink, signupUrl } from "./helpers";
+import {
+  cspViolations,
+  expectAccessible,
+  latestEmailLink,
+  verifyByCode,
+  signupUrl,
+} from "./helpers";
 
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 // Two sign-ups per run, so this runs once, on desktop.
@@ -20,7 +26,7 @@ async function signUp(browser: Browser, username: string): Promise<Page> {
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
-  await page.goto(await latestEmailLink(email, /verify/i));
+  await verifyByCode(page, email);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   return page;
 }
