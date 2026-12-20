@@ -3,12 +3,15 @@ import Link from "next/link";
 import { BetaTag } from "@/components/beta-tag";
 import { Logo } from "@/components/logo";
 import { buttonClass } from "@/components/ui/button";
+import { billing } from "@/config/billing";
 import { site } from "@/config/site";
 
 const SECTIONS = [
   ["Features", "/#features"],
   ["Layouts", "/#layouts"],
-  ["Privacy", "/#privacy"],
+  ...(billing.onSale
+    ? ([["Pricing", "/pricing"]] as const)
+    : ([["Privacy", "/#privacy"]] as const)),
   ["FAQ", "/#faq"],
 ] as const;
 

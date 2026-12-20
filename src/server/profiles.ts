@@ -14,7 +14,10 @@ import {
 import { account, block, chatSettings, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import type { LinkIcon } from "@/lib/link-icons";
-import { defaultTheme, type Theme } from "@/lib/validation/theme";
+import { defaultTheme, readTheme, type Theme } from "@/lib/validation/theme";
+import { can } from "@/config/plans";
+import { withoutPlus } from "@/lib/plus";
+import { planOf } from "./billing";
 
 /*
  * All profile data access lives here. Every mutation takes the acting user's id and scopes its
@@ -203,6 +206,7 @@ export async function getPublicProfile(slug: string) {
         banned: user.banned,
         banExpires: user.banExpires,
         role: user.role,
+        plan: user.plan,
         joinedAt: user.createdAt,
         username: user.username,
         chatAllow: chatSettings.allow,
@@ -239,14 +243,18 @@ export async function getPublicProfile(slug: string) {
   ]);
   if (!row || bannedNow(row)) return null;
   const p = row.profile;
-  const extras = readExtras(p.details);
+  // Refract+ lapsed (or never bought): show the page with the free look and the badge.
+  const plan = planOf(row);
+  const plus = can(plan, "plusLook");
+  const saved = readExtras(p.details);
+  const extras = { ...saved, hideBranding: can(plan, "removeBranding") && saved.hideBranding };
   // Never expose owner ids or moderation state on public pages.
   return {
     id: p.id,
     slug: p.slug,
     displayName: p.displayName,
     bio: p.bio,
-    theme: p.theme,
+    theme: plus ? p.theme : withoutPlus(readTheme(p.theme)),
     avatarKey: p.avatarKey,
     verifiedDomain: p.verifiedDomain,
     extras,

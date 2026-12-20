@@ -1,4 +1,8 @@
+import { billing } from "@/config/billing";
+import { can } from "@/config/plans";
+import { PLUS_MEDIA_KINDS } from "@/lib/plus";
 import { bannedNow } from "@/server/bans";
+import { planOf } from "@/server/billing";
 import { NextResponse } from "next/server";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
 import { gifSize, MEDIA_KINDS, type MediaKind, sniff, stripId3 } from "@/lib/media";
@@ -30,6 +34,12 @@ export async function POST(req: Request) {
   const kind = form?.get("kind");
   const file = form?.get("file");
   if (!KINDS.includes(kind as (typeof KINDS)[number])) return fail("Unknown upload type");
+  if (
+    (PLUS_MEDIA_KINDS as readonly string[]).includes(kind as string) &&
+    !can(planOf(session.user), "plusLook")
+  ) {
+    return fail(`Backgrounds, banners and music are part of ${billing.name}.`, 403);
+  }
   if (!(file instanceof File) || file.size === 0) return fail("Choose a file");
   const spec = MEDIA_KINDS[kind as (typeof KINDS)[number]];
   if (file.size > spec.maxBytes) {

@@ -500,6 +500,16 @@ export async function verifyEmail(adminId: string, userId: string) {
   ]);
 }
 
+/** Gives Refract+ without a subscription (or takes the gift back). Subscriptions are untouched. */
+export async function setPlusGift(adminId: string, userId: string, gift: boolean, why: string) {
+  const { setGift } = await import("./billing");
+  const plan = await setGift(userId, gift);
+  await log(adminId, gift ? "admin.plus_gift" : "admin.plus_ungift", "user", userId, {
+    reason: why,
+    plan,
+  });
+}
+
 /** Roles the console can give. The owner role is only ever set in the database. */
 export const ASSIGNABLE_ROLES = ["admin", "moderator", "support", "user"] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
@@ -543,6 +553,8 @@ export async function deleteUser(adminId: string, userId: string, reason: string
     .select({ email: user.email, username: user.username })
     .from(user)
     .where(eq(user.id, userId));
+  const { revokeAll } = await import("./billing");
+  await revokeAll(userId);
   const keys = await mediaKeysOf(userId);
   await Promise.all(keys.map(deleteMedia));
   const { deleteApplicationFiles } = await import("./applications");

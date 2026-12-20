@@ -14,6 +14,7 @@ import { shareImageHash } from "@/lib/share-image";
 import { getCurrentProfile } from "@/server/current-page";
 import { listOwnPages } from "@/server/profiles";
 import { unreadSummary } from "@/server/chat";
+import { billingActive } from "@/server/billing";
 import { requireUser } from "@/server/session";
 import { SocialLinks } from "@/components/site/social-links";
 import { ChatLiveProvider } from "./messages/live";
@@ -115,6 +116,15 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             </span>
           ),
         },
+        ...(billingActive()
+          ? [
+              {
+                href: "/dashboard/billing",
+                label: "Billing",
+                icon: <GlassIcon icon={SYMBOL_ICONS.coins} />,
+              },
+            ]
+          : []),
         {
           href: "/dashboard/settings",
           label: "Settings",

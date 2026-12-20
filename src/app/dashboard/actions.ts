@@ -3,7 +3,9 @@
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { limit, type Plan } from "@/config/plans";
+import { can, limit } from "@/config/plans";
+import { withoutPlus } from "@/lib/plus";
+import { planOf } from "@/server/billing";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
 import {
   embedInputSchema,
@@ -58,7 +60,7 @@ async function doneFor(userId: string): Promise<ActionResult> {
 /** The signed-in user, for block-level edits (a block id already names its page). */
 async function owner() {
   const user = await requireUser();
-  return { user, plan: (user.plan ?? "free") as Plan };
+  return { user, plan: planOf(user) };
 }
 
 /**
@@ -77,7 +79,7 @@ async function ownerOf(pageId: unknown) {
     page: { userId: user.id, profileId: page.id },
     profile: page,
     slug: page.slug,
-    plan: (user.plan ?? "free") as Plan,
+    plan: planOf(user),
   };
 }
 
@@ -99,7 +101,8 @@ export async function saveExtras(pageId: unknown, input: unknown): Promise<Actio
   if (!parsed.success) return fromZodError(parsed.error);
   const blocked = await screen(user, parsed.data, { profileId: page.profileId });
   if (blocked) return blocked;
-  await profiles.updateExtras(page, parsed.data);
+  const hideBranding = parsed.data.hideBranding && can(planOf(user), "removeBranding");
+  await profiles.updateExtras(page, { ...parsed.data, hideBranding });
   return done(slug);
 }
 
@@ -254,12 +257,14 @@ export async function saveTheme(pageId: unknown, input: unknown): Promise<Action
   const parsed = themeSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "That theme isn't valid. Refresh and try again." };
-  const blocked = await screen(user, parsed.data, { profileId: page.profileId });
+  // A free account keeps the free parts; Refract+ ones are left off (the editor says so first).
+  const theme = can(planOf(user), "plusLook") ? parsed.data : withoutPlus(parsed.data);
+  const blocked = await screen(user, theme, { profileId: page.profileId });
   if (blocked) return blocked;
-  if (!(await ownsMedia(user.id, keysIn(parsed.data)))) {
+  if (!(await ownsMedia(user.id, keysIn(theme)))) {
     return { ok: false, error: "One of the files isn't available. Upload it again." };
   }
-  await profiles.saveTheme(page, parsed.data);
+  await profiles.saveTheme(page, theme);
   after(() => collectUnusedMedia(user.id));
   return done(slug);
 }

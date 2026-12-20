@@ -246,6 +246,16 @@ export async function verifyEmail(input: unknown) {
   });
 }
 
+export async function setPlusGift(input: unknown) {
+  return adminOnly(
+    z.object({ userId, gift: z.boolean(), reason: ticketNote }),
+    input,
+    async (me, d) => {
+      await admin.setPlusGift(me.id, d.userId, d.gift, d.reason);
+    },
+  );
+}
+
 export async function setRole(input: unknown) {
   return adminOnly(
     z.object({ userId, role: z.enum(admin.ASSIGNABLE_ROLES) }),

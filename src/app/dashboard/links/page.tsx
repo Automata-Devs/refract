@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Links" };
 
 export default async function LinksPage() {
   const user = await requireUser();
-  const { props } = await loadEditor(user.id);
+  const { props } = await loadEditor(user);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader

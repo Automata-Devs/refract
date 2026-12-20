@@ -75,13 +75,15 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
             <SharePage title={`${p.displayName} on ${site.name}`} />
             {p.messageTo ? <MessageButton username={p.messageTo} /> : null}
           </div>
-          <Link
-            href="/"
-            className="rounded-full border border-(--p-border) bg-(--p-surface) px-3 py-1.5 opacity-75 backdrop-blur-md transition-opacity hover:opacity-100"
-            aria-label={`Made with ${site.name}`}
-          >
-            <Logo className="text-(--p-text) [&_span]:text-sm [&_svg]:size-5" />
-          </Link>
+          {p.extras.hideBranding ? null : (
+            <Link
+              href="/"
+              className="rounded-full border border-(--p-border) bg-(--p-surface) px-3 py-1.5 opacity-75 backdrop-blur-md transition-opacity hover:opacity-100"
+              aria-label={`Made with ${site.name}`}
+            >
+              <Logo className="text-(--p-text) [&_span]:text-sm [&_svg]:size-5" />
+            </Link>
+          )}
           <nav
             aria-label="About this page"
             className="flex gap-4 text-xs text-(--p-faint) [&_a]:underline-offset-2 [&_a:hover]:text-(--p-text) [&_a:hover]:underline"
@@ -93,10 +95,12 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
             <Link href="/terms">Terms</Link>
             <CookieSettingsButton className="underline-offset-2 hover:text-(--p-text) hover:underline" />
           </nav>
-          <SocialLinks
-            size="sm"
-            itemClassName="border-(--p-border) bg-(--p-surface) text-(--p-faint) backdrop-blur-md hover:text-(--p-text)"
-          />
+          {p.extras.hideBranding ? null : (
+            <SocialLinks
+              size="sm"
+              itemClassName="border-(--p-border) bg-(--p-surface) text-(--p-faint) backdrop-blur-md hover:text-(--p-text)"
+            />
+          )}
         </footer>
       </main>
     </div>

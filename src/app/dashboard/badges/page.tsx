@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Badges" };
 
 export default async function BadgesPage() {
   const user = await requireUser();
-  const { props } = await loadEditor(user.id);
+  const { props } = await loadEditor(user);
   const owned = ownedBadges({
     team: props.team,
     granted: props.badges,

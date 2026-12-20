@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLine, LegalPage } from "@/components/legal-page";
+import { billing } from "@/config/billing";
 import { legal } from "@/config/legal";
 
 export const metadata: Metadata = {
@@ -250,6 +251,15 @@ export default function PrivacyPage() {
           moderate and run it. If the AI check is on, the text of messages there is also checked by
           Cloudflare Workers AI.
         </li>
+        {billing.onSale ? (
+          <li>
+            <strong>Polar</strong> (polar.sh) sells {billing.name} as our merchant of record. If you
+            subscribe, Polar receives your email address and account ID from us, collects your
+            payment details itself, and keeps invoices as tax law requires. We receive the state of
+            your subscription (plan, status and renewal date), never your card details, and delete
+            it with your account.
+          </li>
+        ) : null}
         <li>
           <strong>Google Safe Browsing</strong> receives the web addresses you add to your page or
           send in messages, to check them against lists of phishing and malware sites. It

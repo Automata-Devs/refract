@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { billing } from "@/config/billing";
+import { listFeatures, plusFeaturesIn, withoutPlus } from "@/lib/plus";
 import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { saveExtras, saveProfileDetails, saveTheme } from "./actions";
 import { usePageId } from "./page-context";
@@ -66,6 +68,7 @@ export function Editor(props: Props) {
 
   function save() {
     startSaving(async () => {
+      let note: string | null = null;
       const jobs =
         props.screen === "profile"
           ? [
@@ -77,15 +80,28 @@ export function Editor(props: Props) {
                 }),
               extrasDirty &&
                 (async () => {
-                  const res = await saveExtras(pageId, extras);
-                  if (res.ok) setSaved((s) => ({ ...s, extras }));
+                  const next = props.plus ? extras : { ...extras, hideBranding: false };
+                  const res = await saveExtras(pageId, next);
+                  if (res.ok) {
+                    setSaved((s) => ({ ...s, extras: next }));
+                    setExtras(next);
+                  }
                   return res;
                 }),
             ]
           : [
               async () => {
-                const res = await saveTheme(pageId, theme);
-                if (res.ok) setSaved((s) => ({ ...s, theme }));
+                // Free accounts can try Refract+ looks in the preview, but they're left out on save.
+                const locked = props.plus ? [] : plusFeaturesIn(theme);
+                const next = locked.length ? withoutPlus(theme) : theme;
+                const res = await saveTheme(pageId, next);
+                if (res.ok) {
+                  setSaved((s) => ({ ...s, theme: next }));
+                  if (locked.length) {
+                    setTheme(next);
+                    note = `Saved without the ${listFeatures(locked)}: they need ${billing.name}.`;
+                  }
+                }
                 return res;
               },
             ];
@@ -99,7 +115,10 @@ export function Editor(props: Props) {
         toast.error(res.fields ? "Check the highlighted fields." : res.error);
       }
       setErrors(fields);
-      if (!failed) toast.success("Changes saved.");
+      if (!failed) {
+        if (note) toast.info(note);
+        else toast.success("Changes saved.");
+      }
       router.refresh();
     });
   }
@@ -140,6 +159,7 @@ export function Editor(props: Props) {
               errors={errors}
               lastfmAvailable={props.lastfmAvailable}
               published={props.published}
+              plus={props.plus}
             />
           </>
         ) : null}
@@ -162,7 +182,12 @@ export function Editor(props: Props) {
 
         {props.screen === "appearance" ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-20">
-            <AppearanceEditor theme={theme} saved={props.savedThemes} onChange={setTheme} />
+            <AppearanceEditor
+              theme={theme}
+              saved={props.savedThemes}
+              onChange={setTheme}
+              plus={props.plus}
+            />
           </div>
         ) : null}
         <UnsavedBar dirty={dirty} saving={saving} onReset={reset} onSave={save} />

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Glass } from "@/components/ui/glass";
-import { limit, type Plan } from "@/config/plans";
+import { limit } from "@/config/plans";
+import { planOf } from "@/server/billing";
 import { RANGES, type Range } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { getStats, type Stats } from "@/server/analytics";
@@ -114,7 +115,7 @@ function referrerLabel(host: string | null) {
 export default async function AnalyticsPage({ searchParams }: PageProps<"/dashboard/analytics">) {
   const user = await requireUser();
   const profile = (await getCurrentProfile(user.id))!;
-  const maxDays = limit((user.plan ?? "free") as Plan, "analyticsDays");
+  const maxDays = limit(planOf(user), "analyticsDays");
   const requested = Number((await searchParams).range);
   const range: Range =
     RANGES.includes(requested as Range) && requested <= maxDays

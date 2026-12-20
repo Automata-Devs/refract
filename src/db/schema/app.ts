@@ -469,3 +469,30 @@ export const application = pgTable(
       .where(sql`${t.status} = 'pending'`),
   ],
 );
+
+/**
+ * Refract+ subscriptions, mirrored from Polar's webhooks (Polar is the source of truth). `id` is
+ * Polar's subscription id. Rows stay after a subscription ends so the history is clear.
+ */
+export const subscription = pgTable(
+  "subscription",
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Polar's customer id, for opening the billing portal. */
+    customerId: text().notNull(),
+    productId: text().notNull(),
+    /** Polar's status: active, trialing, past_due, canceled, unpaid, incomplete, … */
+    status: text().notNull(),
+    interval: text().$type<"month" | "year">(),
+    currentPeriodEnd: timestamp({ withTimezone: true }),
+    /** Cancelled, but paid up until currentPeriodEnd. */
+    cancelAtPeriodEnd: boolean().notNull().default(false),
+    endedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("subscription_user_idx").on(t.userId)],
+);

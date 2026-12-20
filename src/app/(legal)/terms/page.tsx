@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLine, LegalPage } from "@/components/legal-page";
+import { billing, formatPrice } from "@/config/billing";
 import { inClosedBeta, inEarlyAccess } from "@/config/early-access";
 import { legal } from "@/config/legal";
 
@@ -119,11 +120,36 @@ export default function TermsPage() {
       </p>
 
       <h2>7. Price</h2>
-      <p>
-        Refract is free today. We may offer paid plans with extra features later. If we do,
-        we&apos;ll explain the price and terms before you can buy anything, and nothing you use for
-        free now will be charged without your agreement.
-      </p>
+      {billing.onSale ? (
+        <>
+          <p>
+            Refract is free to use. {billing.name} is an optional subscription with extra features,
+            listed on the <Link href="/pricing">pricing page</Link>, for{" "}
+            {formatPrice(billing.monthly)} a month or {formatPrice(billing.yearly)} a year.
+          </p>
+          <p>
+            {billing.name} is sold by Polar (polar.sh), our merchant of record. You buy it from
+            Polar under its terms, Polar charges your card and handles tax and invoices, and we
+            never see your card details. The subscription renews automatically until you cancel. You
+            can cancel any time from Billing in your dashboard; you keep {billing.name} until the
+            end of the period you paid for. Your legal rights, including any right to withdraw, are
+            explained at checkout.
+          </p>
+          <p>
+            If {billing.name} ends, your account moves to the free plan: your pages stay up with the
+            free look, extra pages stay but you can&apos;t add new ones, and your settings come back
+            if you subscribe again. If we close your account for breaking these terms, any unused
+            time isn&apos;t refunded unless the law requires it. We&apos;ll tell you at least 30
+            days before a price change, and you can cancel before it applies.
+          </p>
+        </>
+      ) : (
+        <p>
+          Refract is free today. We may offer paid plans with extra features later. If we do,
+          we&apos;ll explain the price and terms before you can buy anything, and nothing you use
+          for free now will be charged without your agreement.
+        </p>
+      )}
 
       <h2>8. The service</h2>
       <p>
@@ -157,10 +183,11 @@ export default function TermsPage() {
 
       <h2>10. Liability</h2>
       <p>
-        Refract is provided free of charge. As far as the law allows, we&apos;re not liable for
-        indirect damage or lost profits, and our total liability is limited to €100. This
-        doesn&apos;t limit liability for intent or gross negligence, or any rights you have that the
-        law doesn&apos;t allow us to limit.
+        {billing.onSale
+          ? "As far as the law allows, we're not liable for indirect damage or lost profits, and our total liability is limited to €100 or what you paid us in the last 12 months, whichever is more."
+          : "Refract is provided free of charge. As far as the law allows, we're not liable for indirect damage or lost profits, and our total liability is limited to €100."}{" "}
+        This doesn&apos;t limit liability for intent or gross negligence, or any rights you have
+        that the law doesn&apos;t allow us to limit.
       </p>
 
       <h2>11. Changes to these terms</h2>

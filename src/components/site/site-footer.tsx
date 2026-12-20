@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/cookie-consent";
 import { Logo } from "@/components/logo";
+import { billing } from "@/config/billing";
 import { legal } from "@/config/legal";
 import { SocialLinks } from "./social-links";
 
@@ -12,6 +13,7 @@ const COLUMNS = [
       ["Features", "/#features"],
       ["Layouts", "/#layouts"],
       ["Questions", "/#faq"],
+      ...(billing.onSale ? ([["Pricing", "/pricing"]] as const) : []),
       ["Badges", "/badges"],
       ["Get verified", "/dashboard/apply"],
       ["Join the team", "/dashboard/apply/staff"],

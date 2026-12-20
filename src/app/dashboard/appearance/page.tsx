@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Appearance" };
 
 export default async function AppearancePage() {
   const user = await requireUser();
-  const { props } = await loadEditor(user.id, { themes: true });
+  const { props } = await loadEditor(user, { themes: true });
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader

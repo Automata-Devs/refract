@@ -22,6 +22,7 @@ const PUBLIC_PAGES = [
   "/privacy",
   "/cookies",
   "/badges",
+  "/pricing",
   "/contact",
   "/contact?profile=someone",
   "/this-page-does-not-exist",
@@ -317,6 +318,11 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await sql.query(`update "user" set role = null where username = $1`, [username]);
   await sql.query(`delete from waitlist where id = $1`, [`wl-${username}`]);
   expect(csp).toEqual([]);
+
+  // Billing: Refract+ isn't on sale in tests, so this is the "everything is free" version.
+  await page.goto("/dashboard/billing");
+  await expect(page.getByText("isn’t on sale yet")).toBeVisible();
+  await expectAccessible(page, "billing");
 
   // Clean up through the UI, like a real user.
   await page.goto("/dashboard/settings");

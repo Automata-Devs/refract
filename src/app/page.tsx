@@ -22,13 +22,16 @@ import { SiteHeader } from "@/components/site/site-header";
 import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { SHOWCASE } from "@/config/showcase";
+import { billing, formatPrice, freePages } from "@/config/billing";
 import { limit } from "@/config/plans";
+import { site } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { PLATFORM_COUNT } from "@/lib/platforms";
 import { TEMPLATES } from "@/lib/themes";
 import { FONTS, LAYOUTS } from "@/lib/validation/theme";
 
-const FREE_PAGES = limit("free", "profiles");
+const FREE_PAGES = freePages();
+const PLUS_PAGES = limit("plus", "profiles");
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   {
@@ -59,7 +62,9 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   {
     icon: <Layers />,
     title: "More than one page",
-    text: `Up to ${FREE_PAGES} pages per account: one for you, one for the band, one for the shop.`,
+    text: billing.onSale
+      ? `Up to ${PLUS_PAGES} pages with ${billing.name}: one for you, one for the band, one for the shop.`
+      : `Up to ${FREE_PAGES} pages per account: one for you, one for the band, one for the shop.`,
   },
   {
     icon: <QrCode />,
@@ -125,7 +130,19 @@ const FAQ: { q: string; a: ReactNode }[] = [
     : []),
   {
     q: "Is Refract free?",
-    a: `Yes. Everything on this page is free right now, including up to ${FREE_PAGES} pages per account. No card needed to start.`,
+    a: billing.onSale ? (
+      <>
+        Yes. Your page, every block, analytics and messages are free, with no card needed.{" "}
+        {billing.name} ({formatPrice(billing.monthly)} a month) adds premium effects, every font,
+        your own background, banner and music, up to {PLUS_PAGES} pages and no {site.name} badge.{" "}
+        <Link href="/pricing" className="underline underline-offset-2 hover:text-ink-100">
+          See pricing
+        </Link>
+        .
+      </>
+    ) : (
+      `Yes. Everything on this page is free right now, including up to ${FREE_PAGES} pages per account. No card needed to start.`
+    ),
   },
   {
     q: "Who is it for?",
@@ -294,7 +311,11 @@ export default function Home() {
           <SectionHead
             eyebrow="Features"
             title="Everything a bio link should do"
-            text="And a few things most don't. All of it is in the free plan."
+            text={
+              billing.onSale
+                ? `And a few things most don't. Nearly all of it is free; ${billing.name} adds the extras.`
+                : "And a few things most don't. All of it is in the free plan."
+            }
           />
           <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f) => (

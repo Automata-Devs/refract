@@ -24,6 +24,10 @@ import {
 } from "@/lib/validation/theme";
 import { ColorField, SectionTitle, Segmented, Select, Slider, Switch } from "./controls";
 import { MediaUpload } from "./media-upload";
+import Link from "next/link";
+import { PlusTag } from "@/components/plus-tag";
+import { billing } from "@/config/billing";
+import { isPlusEffect, isPlusFont, listFeatures, plusFeaturesIn } from "@/lib/plus";
 import { ThemeLibrary, type SavedThemeView } from "./theme-library";
 import { LAYOUT_INFO, LayoutSketch } from "@/components/profile/layout-sketch";
 
@@ -142,10 +146,13 @@ export function AppearanceEditor({
   theme,
   saved,
   onChange,
+  plus,
 }: {
   theme: Theme;
   saved: SavedThemeView[];
   onChange: (t: Theme) => void;
+  /** Whether the account has Refract+ (always true while billing is off). */
+  plus: boolean;
 }) {
   // Any manual tweak turns the theme into a custom one.
   const set = (patch: Partial<Theme>) => onChange({ ...theme, ...patch, preset: "custom" });
@@ -159,6 +166,15 @@ export function AppearanceEditor({
   const [uploadingBg, setUploadingBg] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("themes");
   const bg = theme.background;
+  const locked = plus ? [] : plusFeaturesIn(theme);
+  // Premium options stay pickable on the free plan so people can preview them.
+  const opt = <K extends "name" | "particles" | "cursor" | "trail">(
+    key: K,
+    v: Theme["effects"][K],
+  ) => ({
+    value: v,
+    label: !plus && isPlusEffect(key, v) ? `${LABELS[v]} · ${billing.name}` : LABELS[v],
+  });
   const panel = (id: (typeof TABS)[number]["id"]) => ({
     id: `appearance-${id}`,
     role: "tabpanel",
@@ -193,6 +209,24 @@ export function AppearanceEditor({
         ))}
       </div>
 
+      {locked.length ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--accent)/30 bg-(--accent)/[0.07] px-4 py-3 text-sm"
+        >
+          <p className="text-ink-200">
+            <PlusTag className="mr-2 align-[0.1em]" />
+            You&rsquo;re previewing the {listFeatures(locked)}. Free pages are saved without{" "}
+            {locked.length === 1 ? "it" : "them"}.
+          </p>
+          <Link
+            href="/dashboard/billing"
+            className="shrink-0 font-medium text-(--accent) underline-offset-4 hover:underline"
+          >
+            Get {billing.name}
+          </Link>
+        </div>
+      ) : null}
       <div {...panel("themes")}>
         <ThemeLibrary theme={theme} saved={saved} onChange={onChange} />
       </div>
@@ -251,7 +285,10 @@ export function AppearanceEditor({
                 <span className="block text-lg leading-tight" style={{ fontFamily: FONT_VARS[f] }}>
                   Aa
                 </span>
-                <span className="block text-xs text-ink-400">{FONT_LABELS[f]}</span>
+                <span className="flex items-center justify-between gap-1 text-xs text-ink-400">
+                  {FONT_LABELS[f]}
+                  {!plus && isPlusFont(f) ? <PlusTag /> : null}
+                </span>
               </button>
             ))}
           </div>
@@ -285,7 +322,9 @@ export function AppearanceEditor({
           />
           {uploadingBg || bg.type === "media" ? (
             <div className="grid gap-4">
+              {plus ? null : <PlusUpload what="Uploaded backgrounds" />}
               <MediaUpload
+                locked={!plus}
                 kind="bg"
                 label="Background file"
                 hint="An image, GIF or short muted video (MP4 or WebM)."
@@ -490,7 +529,9 @@ export function AppearanceEditor({
               Music never plays by itself: visitors get a play button.
             </p>
           </div>
+          {plus ? null : <PlusUpload what="Banners and music" />}
           <MediaUpload
+            locked={!plus}
             kind="bn"
             label="Banner"
             hint="A wide image or GIF across the top of your page."
@@ -498,6 +539,7 @@ export function AppearanceEditor({
             onChange={(key) => set({ banner: key ? { key } : null })}
           />
           <MediaUpload
+            locked={!plus}
             kind="au"
             label="Music"
             hint="MP3, OGG or M4A. Only upload music you have the rights to share."
@@ -579,7 +621,7 @@ export function AppearanceEditor({
             <Select
               label="Name effect"
               value={effects.name}
-              options={NAME_EFFECTS.map((v) => ({ value: v, label: LABELS[v] }))}
+              options={NAME_EFFECTS.map((v) => opt("name", v))}
               onChange={(name) => setFx({ name })}
             />
           </Field>
@@ -587,7 +629,7 @@ export function AppearanceEditor({
             <Select
               label="Particles"
               value={effects.particles}
-              options={PARTICLES.map((v) => ({ value: v, label: LABELS[v] }))}
+              options={PARTICLES.map((v) => opt("particles", v))}
               onChange={(particles) => setFx({ particles })}
             />
           </Field>
@@ -611,7 +653,7 @@ export function AppearanceEditor({
             <Select
               label="Cursor"
               value={effects.cursor}
-              options={CURSORS.map((v) => ({ value: v, label: LABELS[v] }))}
+              options={CURSORS.map((v) => opt("cursor", v))}
               onChange={(cursor) => setFx({ cursor })}
             />
           </Field>
@@ -619,7 +661,7 @@ export function AppearanceEditor({
             <Select
               label="Cursor trail"
               value={effects.trail}
-              options={TRAILS.map((v) => ({ value: v, label: LABELS[v] }))}
+              options={TRAILS.map((v) => opt("trail", v))}
               onChange={(trail) => setFx({ trail })}
             />
           </Field>
@@ -627,12 +669,14 @@ export function AppearanceEditor({
         <div className="grid gap-4 sm:grid-cols-2">
           <Switch
             label="3D tilt"
+            badge={plus ? null : <PlusTag />}
             description="The card leans toward the cursor."
             checked={effects.tilt}
             onChange={(tilt) => setFx({ tilt })}
           />
           <Switch
             label="Spotlight"
+            badge={plus ? null : <PlusTag />}
             description="A soft light follows the cursor across the card."
             checked={effects.spotlight}
             onChange={(spotlight) => setFx({ spotlight })}
@@ -646,5 +690,20 @@ export function AppearanceEditor({
         />
       </Glass>
     </div>
+  );
+}
+
+function PlusUpload({ what }: { what: string }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm text-ink-400">
+      <PlusTag />
+      {what} are part of {billing.name}.
+      <Link
+        href="/dashboard/billing"
+        className="text-ink-200 underline decoration-white/30 underline-offset-4 hover:decoration-current"
+      >
+        Get {billing.name}
+      </Link>
+    </p>
   );
 }

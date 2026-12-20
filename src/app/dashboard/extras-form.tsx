@@ -1,6 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { PlusTag } from "@/components/plus-tag";
 import { Glass } from "@/components/ui/glass";
+import { billing } from "@/config/billing";
+import { site } from "@/config/site";
 import { Field } from "@/components/ui/input";
 import type { ProfileExtras } from "@/lib/validation/details";
 import { Switch } from "./controls";
@@ -17,12 +21,15 @@ export function ExtrasForm({
   errors,
   lastfmAvailable,
   published,
+  plus,
 }: {
   values: ProfileExtras;
   onChange: (v: ProfileExtras) => void;
   errors: Record<string, string>;
   lastfmAvailable: boolean;
   published: boolean;
+  /** Whether the account has Refract+ (or billing is off). */
+  plus: boolean;
 }) {
   const edit = (patch: Partial<ProfileExtras>) => onChange({ ...values, ...patch });
 
@@ -98,6 +105,28 @@ export function ExtrasForm({
           description="Visitors see a warning and confirm they're 18 or older before your page shows."
           checked={values.sensitive}
           onChange={(sensitive) => edit({ sensitive })}
+        />
+        <Switch
+          label={`Hide the ${site.name} badge`}
+          badge={plus ? null : <PlusTag />}
+          description={
+            plus ? (
+              `Removes the ${site.name} logo and social links from the bottom of your page.`
+            ) : (
+              <>
+                Removes the {site.name} logo from the bottom of your page.{" "}
+                <Link
+                  href="/dashboard/billing"
+                  className="text-ink-200 underline decoration-white/30 underline-offset-4 hover:decoration-current"
+                >
+                  Get {billing.name}
+                </Link>
+              </>
+            )
+          }
+          checked={plus && values.hideBranding}
+          disabled={!plus}
+          onChange={(hideBranding) => edit({ hideBranding })}
         />
 
         <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">

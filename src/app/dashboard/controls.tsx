@@ -95,28 +95,39 @@ export function Switch({
   description,
   checked,
   onChange,
+  badge,
+  disabled,
 }: {
   label: string;
-  description?: string;
+  description?: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
+  /** Shown after the label, like the Refract+ tag. */
+  badge?: ReactNode;
+  disabled?: boolean;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4">
+    <label
+      className={`flex items-center justify-between gap-4 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+    >
       <span>
-        <span className="block text-sm font-medium text-ink-200">{label}</span>
+        <span className="flex items-center gap-2 text-sm font-medium text-ink-200">
+          {label}
+          {badge}
+        </span>
         {description ? <span className="block text-sm text-ink-400">{description}</span> : null}
       </span>
       <input
         type="checkbox"
         role="switch"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         className="peer sr-only"
       />
       <span
         aria-hidden
-        className="relative h-6 w-10 shrink-0 rounded-full bg-white/10 transition-colors peer-checked:bg-(--accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--accent)/30 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-ink-100 after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-ink-950"
+        className="relative h-6 w-10 shrink-0 rounded-full bg-white/10 transition-colors peer-checked:bg-(--accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--accent)/30 peer-disabled:opacity-40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-ink-100 after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-ink-950"
       />
     </label>
   );

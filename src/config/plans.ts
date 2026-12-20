@@ -1,37 +1,28 @@
 /**
- * Plan entitlements live in one place so billing can be added later without touching features.
- * Features ask `can(plan, "customDomain")` / `limit(plan, "profiles")` and never compare plan names.
+ * Plan entitlements live in one place so features never compare plan names.
+ * Features ask `can(plan, "plusLook")` / `limit(plan, "profiles")`.
+ *
+ * Free keeps everything Refract is about: the page, links, themes, layouts and analytics.
+ * Refract+ adds the premium look (effects, extra fonts, uploaded background, banner and music),
+ * more pages and hiding the Refract badge. See lib/plus.ts for exactly which theme options.
  */
-export const PLANS = ["free", "pro", "business"] as const;
+export const PLANS = ["free", "plus"] as const;
 export type Plan = (typeof PLANS)[number];
 
 const entitlements = {
   free: {
-    profiles: 3,
+    profiles: 1,
     blocks: 50,
     analyticsDays: 30,
-    customDomain: false,
     removeBranding: false,
-    customFonts: false,
-    videoBackground: false,
+    plusLook: false,
   },
-  pro: {
+  plus: {
     profiles: 5,
-    blocks: 200,
-    analyticsDays: 365,
-    customDomain: true,
+    blocks: 50,
+    analyticsDays: 30,
     removeBranding: true,
-    customFonts: true,
-    videoBackground: true,
-  },
-  business: {
-    profiles: 10,
-    blocks: 500,
-    analyticsDays: 730,
-    customDomain: true,
-    removeBranding: true,
-    customFonts: true,
-    videoBackground: true,
+    plusLook: true,
   },
 } as const satisfies Record<Plan, Record<string, number | boolean>>;
 
@@ -43,3 +34,6 @@ type Limit = Exclude<keyof Entitlements, Flag>;
 
 export const can = (plan: Plan, flag: Flag): boolean => entitlements[plan][flag];
 export const limit = (plan: Plan, key: Limit): number => entitlements[plan][key];
+
+/** A stored plan value; anything unknown (older "pro" rows included) reads as free. */
+export const readPlan = (value: unknown): Plan => (value === "plus" ? "plus" : "free");

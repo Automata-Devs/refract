@@ -78,7 +78,7 @@ function Action({
 
 export default async function OverviewPage() {
   const user = await requireUser();
-  const { profile, props } = await loadEditor(user.id);
+  const { profile, props } = await loadEditor(user);
   const stats = await getStats(profile.id, 30);
 
   const content = props.blocks.filter((b) => b.type !== "social");

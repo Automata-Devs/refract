@@ -1,4 +1,6 @@
 import "server-only";
+import { can } from "@/config/plans";
+import { planOf } from "@/server/billing";
 import { withoutSecrets } from "@/lib/validation/link-access";
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
 import { readBadges, readExtras } from "@/lib/validation/details";
@@ -9,7 +11,11 @@ import { listSavedThemes } from "@/server/themes";
 import type { EditorBlock } from "./blocks-editor";
 
 /** Everything the page editor screens need about the page being edited. */
-export async function loadEditor(userId: string, { themes = false } = {}) {
+export async function loadEditor(
+  user: { id: string; plan?: string | null },
+  { themes = false } = {},
+) {
+  const userId = user.id;
   const [profile, savedThemes, facts] = await Promise.all([
     getCurrentProfile(userId).then((p) => p!),
     themes ? listSavedThemes(userId) : Promise.resolve([]),
@@ -48,6 +54,8 @@ export async function loadEditor(userId: string, { themes = false } = {}) {
         .map((b) => `${b.id}:${b.updatedAt.getTime()}:${b.position}`)
         .join("|"),
       limits: { displayName: DISPLAY_NAME_MAX, bio: BIO_MAX },
+      /** Has the Refract+ look and branding options (always, while billing is off). */
+      plus: can(planOf(user), "plusLook"),
     },
   };
 }

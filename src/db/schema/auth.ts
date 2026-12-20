@@ -19,7 +19,10 @@ export const user = pgTable("user", {
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  /** "free" or "plus". Derived: kept in step by server/billing.ts from subscriptions and gifts. */
   plan: text("plan").default("free"),
+  /** Refract+ given by staff, without a subscription. */
+  planGift: boolean("plan_gift").default(false).notNull(),
 });
 
 export const session = pgTable(

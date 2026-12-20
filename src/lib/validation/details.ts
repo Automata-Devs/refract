@@ -265,6 +265,8 @@ export const profileExtrasSchema = z.object({
     .default("")
     .transform((s) => s.trim())
     .refine((s) => s === "" || DISCORD_ID.test(s), "A Discord user ID is 17 to 20 digits"),
+  /** Leave the Refract badge and links off the page's footer (Refract+). */
+  hideBranding: z.boolean().catch(false).default(false),
   /** "Now playing" from Last.fm. */
   lastfm: z
     .string()

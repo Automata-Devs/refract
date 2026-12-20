@@ -132,6 +132,9 @@ function createAuth() {
         enabled: true,
         // Media lives outside Postgres, so the cascade can't reach it.
         beforeDelete: async (user) => {
+          // Stop billing first: Polar would keep charging a card for an account that's gone.
+          const { revokeAll } = await import("./billing");
+          await revokeAll(user.id);
           await Promise.all((await mediaKeysOf(user.id)).map(deleteMedia));
           await deleteApplicationFiles(user.id);
           await deleteShareImages(user.id).catch(() => undefined);

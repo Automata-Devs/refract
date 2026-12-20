@@ -49,12 +49,15 @@ export function MediaUpload({
   value,
   onChange,
   hint,
+  locked,
 }: {
   kind: MediaKind;
   label: string;
   value: string | null;
   onChange: (key: string | null) => void;
   hint?: string;
+  /** Uploading is off (a Refract+ upload on the free plan); removing still works. */
+  locked?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -85,9 +88,9 @@ export function MediaUpload({
         <button
           type="button"
           aria-describedby={id}
-          disabled={busy}
+          disabled={busy || locked}
           onClick={() => input.current?.click()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-(--radius-control) border border-white/10 px-3.5 text-sm text-ink-200 transition-colors hover:border-white/20 disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-(--radius-control) border border-white/10 px-3.5 text-sm text-ink-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />

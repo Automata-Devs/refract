@@ -7,7 +7,9 @@ import { BadgeArt } from "@/components/profile/badges";
 import { BADGES } from "@/lib/validation/details";
 import { isAdmin, isOwner, isStaff, roleLabel } from "@/lib/roles";
 import { actionTitle } from "@/lib/moderation";
+import { billing } from "@/config/billing";
 import { getUserDetail } from "@/server/admin";
+import { billingActive } from "@/server/billing";
 import { actionsFor } from "@/server/appeals";
 import { strikeCount } from "@/server/enforcement";
 import { requireModerator } from "@/server/session";
@@ -19,6 +21,7 @@ import {
   forcePasswordReset,
   revokeSessions,
   sendPasswordReset,
+  setPlusGift,
   setRole,
   suspendPage,
   unbanUser,
@@ -155,7 +158,11 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               <Row label="Sessions">
                 {d.sessions?.count ?? 0} active · last seen {ago(d.sessions?.lastActive)}
               </Row>
-              <Row label="Plan">{u.plan ?? "free"}</Row>
+              <Row label="Plan">
+                {u.plan === "plus" ? billing.name : "Free"}{" "}
+                {u.planGift ? <Pill tone="accent">Gift</Pill> : null}
+                {billingActive() ? null : <Pill>Not on sale</Pill>}
+              </Row>
               {u.banned ? <Row label="Ban">{u.banReason ?? "No reason recorded"}</Row> : null}
             </dl>
           </Glass>
@@ -363,6 +370,24 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   payload={{ userId: u.id }}
                   reason={{ label: "How they proved it's theirs", required: true }}
                   danger
+                />
+              ) : null}
+              {iAmAdmin ? (
+                <ConfirmAction
+                  label={u.planGift ? `Take back ${billing.name}` : `Give ${billing.name}`}
+                  title={
+                    u.planGift
+                      ? `Take back the ${billing.name} gift?`
+                      : `Give @${u.username} ${billing.name} for free?`
+                  }
+                  description={
+                    u.planGift
+                      ? "They go back to the free plan, unless they also pay for it."
+                      : "It lasts until you take it back. It doesn't touch a subscription they pay for."
+                  }
+                  action={setPlusGift}
+                  payload={{ userId: u.id, gift: !u.planGift }}
+                  reason={{ label: "Why (kept in the audit log)", required: true }}
                 />
               ) : null}
               {roleActions}

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { limit, type Plan } from "@/config/plans";
+import { limit } from "@/config/plans";
+import { planOf } from "@/server/billing";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
 import { idSchema, profileDetailsSchema } from "@/lib/validation/profile";
 import { usernameSchema } from "@/lib/validation/username";
@@ -27,7 +28,7 @@ export async function createPage(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fromZodError(parsed.error);
   const blocked = await screen(user, parsed.data, {}, "new page");
   if (blocked) return blocked;
-  const max = limit((user.plan ?? "free") as Plan, "profiles");
+  const max = limit(planOf(user), "profiles");
   const res = await profiles.createPage(user.id, parsed.data, max);
   if (!res.ok)
     return { ok: false, error: res.error, fields: res.field ? { slug: res.error } : undefined };

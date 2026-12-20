@@ -25,6 +25,13 @@ const schema = z.object({
   SAFE_BROWSING_API_KEY: optional,
   /** Enables Last.fm "now playing" on profiles (free key from last.fm/api). */
   LASTFM_API_KEY: optional,
+  /** Refract+ through Polar (see server/billing.ts). Billing stays off until all four are set. */
+  POLAR_ACCESS_TOKEN: optional,
+  POLAR_WEBHOOK_SECRET: optional,
+  POLAR_PRODUCT_MONTHLY: optional,
+  POLAR_PRODUCT_YEARLY: optional,
+  /** "sandbox" to test with Polar's sandbox (sandbox.polar.sh); production otherwise. */
+  POLAR_SERVER: z.enum(["production", "sandbox"]).default("production"),
 });
 
 export type Env = z.infer<typeof schema>;

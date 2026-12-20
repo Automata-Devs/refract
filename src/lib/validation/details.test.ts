@@ -10,6 +10,7 @@ describe("profile extras", () => {
       showViews: false,
       showDiscord: false,
       sensitive: false,
+      hideBranding: false,
       discordId: "",
       lastfm: "",
       hiddenBadges: [],
