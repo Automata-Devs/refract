@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { DISPLAY_NAME_MAX } from "@/lib/validation/profile";
 import { USERNAME_MAX } from "@/lib/validation/username-length";
 import { createPage, deletePage, switchPage } from "./actions";
+import { siteHost } from "@/config/site";
 
 type Page = {
   id: string;
@@ -62,7 +63,7 @@ export function PageCard({
             <Status page={page} />
           </p>
           <p className="mt-0.5 truncate font-mono text-xs text-ink-400">
-            refract.to/{page.slug}
+            {siteHost}/{page.slug}
             {primary ? " · your username" : ""}
             {current ? " · editing now" : ""}
           </p>
@@ -182,7 +183,7 @@ export function NewPageForm() {
         spellCheck={false}
         maxLength={USERNAME_MAX}
         required
-        hint="refract.to/your-address: letters, numbers, dots and underscores."
+        hint={`${siteHost}/your-address: letters, numbers, dots and underscores.`}
         error={errors.slug}
       />
       <Field

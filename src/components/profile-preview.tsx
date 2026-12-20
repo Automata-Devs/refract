@@ -1,6 +1,7 @@
 import { ArrowUpRight, BadgeCheck, Code2, Gamepad2, Music2, Palette, Radio } from "lucide-react";
 import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
+import { siteHost } from "@/config/site";
 
 const links = [
   { icon: Code2, title: "Open-source shader toolkit", meta: "github.com" },
@@ -24,7 +25,7 @@ export function ProfilePreview({ className }: { className?: string }) {
         <p className="mt-4 flex items-center gap-1.5 text-lg font-semibold tracking-tight">
           Nova Lin <BadgeCheck className="size-4.5 text-(--accent)" aria-label="Verified" />
         </p>
-        <p className="font-mono text-xs text-ink-400">refract.to/nova</p>
+        <p className="font-mono text-xs text-ink-400">{siteHost}/nova</p>
         <p className="mt-3 max-w-[17rem] text-sm leading-relaxed text-ink-300">
           Shader artist &amp; indie dev. Building weird little worlds in WebGPU.
         </p>

@@ -24,7 +24,7 @@ import { Glass } from "@/components/ui/glass";
 import { SHOWCASE } from "@/config/showcase";
 import { billing, formatPrice, freePages } from "@/config/billing";
 import { limit } from "@/config/plans";
-import { site } from "@/config/site";
+import { site, siteHost } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { PLATFORM_COUNT } from "@/lib/platforms";
 import { TEMPLATES } from "@/lib/themes";
@@ -175,27 +175,30 @@ const FAQ: { q: string; a: ReactNode }[] = [
 function ClaimForm({ id, hero = false }: { id: string; hero?: boolean }) {
   return (
     <form action="/signup" method="get" className="w-full max-w-md">
-      <Glass className="flex items-center gap-1 rounded-2xl p-1.5">
-        {hero ? (
-          <label htmlFor={id} className="pl-3 font-mono text-sm text-ink-300">
-            refract.to/
-          </label>
-        ) : (
-          <span aria-hidden className="pl-3 font-mono text-sm text-ink-300">
-            refract.to/
-          </span>
-        )}
-        <input
-          id={id}
-          name="username"
-          placeholder="yourname"
-          aria-label={hero ? undefined : "Your username"}
-          autoComplete="username"
-          spellCheck={false}
-          maxLength={USERNAME_MAX}
-          className="h-11 min-w-0 flex-1 bg-transparent font-mono text-sm text-ink-100 outline-none placeholder:text-ink-400"
-        />
-        <button type="submit" className={buttonClass({ size: "md" })}>
+      <Glass className="flex flex-wrap items-center gap-1 rounded-2xl p-1.5">
+        {/* The address and name share a row; the button drops below them on narrow screens. */}
+        <div className="flex min-w-[min(100%,15rem)] flex-1 items-center">
+          {hero ? (
+            <label htmlFor={id} className="pl-3 font-mono text-sm text-ink-300">
+              {siteHost}/
+            </label>
+          ) : (
+            <span aria-hidden className="pl-3 font-mono text-sm text-ink-300">
+              {siteHost}/
+            </span>
+          )}
+          <input
+            id={id}
+            name="username"
+            placeholder="yourname"
+            aria-label={hero ? undefined : "Your username"}
+            autoComplete="username"
+            spellCheck={false}
+            maxLength={USERNAME_MAX}
+            className="h-11 min-w-0 flex-1 bg-transparent font-mono text-sm text-ink-100 outline-none placeholder:text-ink-400"
+          />
+        </div>
+        <button type="submit" className={buttonClass({ size: "md" }, "grow sm:grow-0")}>
           {inClosedBeta() ? "Join the waitlist" : hero ? "Get your link" : "Start free"}
         </button>
       </Glass>

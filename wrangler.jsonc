@@ -40,7 +40,7 @@
   // use beyond the free daily allowance; nothing is kept by Cloudflare.
   "ai": { "binding": "AI" },
   "vars": {
-    "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev",
+    "NEXT_PUBLIC_APP_URL": "https://refractbio.cc",
     "POLAR_SERVER": "production",
   },
 }

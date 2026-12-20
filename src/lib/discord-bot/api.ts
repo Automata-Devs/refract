@@ -69,7 +69,7 @@ export function discordClient(token: string, fetcher: typeof fetch = fetch): Dis
   ): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const headers: Record<string, string> = {
-        "user-agent": "DiscordBot (https://refract.owengjaltema2.workers.dev, 1.0)",
+        "user-agent": "DiscordBot (https://refractbio.cc, 1.0)",
       };
       if (!opts.noAuth) headers.authorization = `Bot ${token}`;
       if (opts.reason)

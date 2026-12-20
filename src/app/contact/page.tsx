@@ -5,6 +5,7 @@ import { legal } from "@/config/legal";
 import { REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { usernameSchema } from "@/lib/validation/username";
 import { ContactForm } from "./contact-form";
+import { siteHost } from "@/config/site";
 
 export const metadata: Metadata = {
   title: "Contact and report",
@@ -26,7 +27,10 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
       intro={
         profile ? (
           <p>
-            You&apos;re reporting <strong className="text-ink-100">refract.to/{profile}</strong>
+            You&apos;re reporting{" "}
+            <strong className="text-ink-100">
+              {siteHost}/{profile}
+            </strong>
             {one(params.link) ? " and the link you clicked from" : ""}. Reports are reviewed by a
             person.
           </p>

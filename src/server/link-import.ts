@@ -1,7 +1,7 @@
 import "server-only";
 import { extractLinks, parseImportUrl, type ImportedLink } from "@/lib/link-import";
 
-const UA = "Refract/1.0 (+https://refract.owengjaltema2.workers.dev; link import)";
+const UA = "Refract/1.0 (+https://refractbio.cc; link import)";
 const MAX_BYTES = 2_000_000;
 const MAX_HOPS = 3;
 

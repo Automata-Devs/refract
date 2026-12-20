@@ -12,7 +12,7 @@ import {
 } from "@/lib/cards";
 
 const STALE_MS = 6 * 3_600_000;
-const UA = "Refract/1.0 (+https://refract.owengjaltema2.workers.dev; profile cards)";
+const UA = "Refract/1.0 (+https://refractbio.cc; profile cards)";
 
 /** `null` when the thing doesn't exist (404); `undefined` when the service couldn't be reached. */
 export async function fetchCardInfo(t: CardTarget): Promise<CardInfo | null | undefined> {

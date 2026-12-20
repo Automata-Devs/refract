@@ -4,12 +4,12 @@ test("landing page renders the hero and claim form", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/Refract/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("refracted");
-  await expect(page.getByLabel("refract.to/")).toBeVisible();
+  await expect(page.getByLabel("localhost:3100/")).toBeVisible();
 });
 
 test("the address form carries the username to sign-up", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("refract.to/").fill("nova");
+  await page.getByLabel("localhost:3100/").fill("nova");
   await page.getByRole("button", { name: "Join the waitlist" }).first().click();
   await expect(page).toHaveURL(/\/signup\?username=nova$/);
 });

@@ -25,6 +25,7 @@ import { Preview } from "./preview";
 import { PublishToggle } from "./publish-toggle";
 import { BetaTag } from "@/components/beta-tag";
 import { feedbackHref, inEarlyAccess } from "@/config/early-access";
+import { siteHost } from "@/config/site";
 
 const fmt = (n: number) => n.toLocaleString("en");
 
@@ -186,7 +187,7 @@ export default async function OverviewPage() {
             {live ? "Public" : suspended ? "Suspended" : "Draft"}
           </h2>
           <p className="font-display text-3xl leading-[1.05] tracking-tight break-all sm:text-5xl">
-            <span className="text-ink-400">refract.to/</span>
+            <span className="text-ink-400">{siteHost}/</span>
             {props.slug}
           </p>
           <p className="max-w-md text-sm text-ink-300">

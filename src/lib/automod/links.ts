@@ -40,7 +40,7 @@ const BRANDS: Record<string, string[]> = {
   google: ["google.com", "google.nl", "google.de", "google.co.uk"],
   microsoft: ["microsoft.com"],
   apple: ["apple.com"],
-  refract: ["refract.owengjaltema2.workers.dev"],
+  refract: ["refractbio.cc", "www.refractbio.cc", "refract.owengjaltema2.workers.dev"],
 };
 
 const OFFICIAL = new Set(Object.values(BRANDS).flat());

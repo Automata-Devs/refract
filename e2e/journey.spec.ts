@@ -49,7 +49,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page).toHaveURL(new RegExp(`/signup\\?username=${username}$`));
   await expect(page.getByText("You're invited to the closed beta")).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue(username);
-  await expect(page.getByText(`refract.to/${username} is available`)).toBeVisible();
+  await expect(page.getByText(`localhost:3100/${username} is available`)).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("checkbox").check();
@@ -193,7 +193,7 @@ test("register → verify → build page → publish → visit → click → del
   // Draft pages are not public.
   await go(page, "Overview");
   expect((await request.get(`/${username}`)).status()).toBe(404);
-  await page.getByRole("button", { name: `Publish refract.to/${username}` }).click();
+  await page.getByRole("button", { name: `Publish localhost:3100/${username}` }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
 
   // A second page: its own address, content and draft state; the first page is untouched.
@@ -215,7 +215,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByText("First link", { exact: true })).toHaveCount(0);
   await addLink(page, "B link", "example.org");
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("B link");
-  await page.getByRole("button", { name: `Publish refract.to/${second}` }).click();
+  await page.getByRole("button", { name: `Publish localhost:3100/${second}` }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   const sideB = await request.get(`/${second}`);
   expect(sideB.status()).toBe(200);

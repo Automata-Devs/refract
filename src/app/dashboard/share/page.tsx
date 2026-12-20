@@ -12,6 +12,7 @@ import { CopyLink } from "../copy-link";
 import { PageHeader } from "../page-header";
 import { ShareImageSync } from "../share-image-sync";
 import { QrPanel } from "./qr-panel";
+import { siteHost } from "@/config/site";
 
 export const metadata: Metadata = { title: "Share" };
 
@@ -61,7 +62,7 @@ export default async function SharePage() {
           )}
         </div>
         <p className="font-display text-4xl leading-tight tracking-tight break-all sm:text-6xl">
-          <span className="text-ink-400">refract.to/</span>
+          <span className="text-ink-400">{siteHost}/</span>
           {profile.slug}
         </p>
         <div className="flex flex-wrap gap-2">

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { setPublished } from "./actions";
 import { usePageId } from "./page-context";
+import { siteHost } from "@/config/site";
 
 export function PublishToggle({ published, slug }: { published: boolean; slug: string }) {
   const pageId = usePageId();
@@ -35,7 +36,12 @@ export function PublishToggle({ published, slug }: { published: boolean; slug: s
         }
       >
         {published ? "Unpublish" : "Publish"}
-        {published ? null : <span className="sr-only"> refract.to/{slug}</span>}
+        {published ? null : (
+          <span className="sr-only">
+            {" "}
+            {siteHost}/{slug}
+          </span>
+        )}
       </Button>
     </div>
   );

@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { USERNAME_MAX } from "@/lib/validation/username-length";
+import { siteHost } from "@/config/site";
 
 export function SignupForm({ initialUsername }: { initialUsername: string }) {
   const router = useRouter();
@@ -76,7 +77,9 @@ export function SignupForm({ initialUsername }: { initialUsername: string }) {
         onChange={(e) => setUsername(e.target.value.trim())}
         hint={
           availability?.ok ? (
-            <span className="text-success">refract.to/{username.toLowerCase()} is available</span>
+            <span className="text-success">
+              {siteHost}/{username.toLowerCase()} is available
+            </span>
           ) : (
             "Letters, numbers, dots and underscores."
           )
