@@ -69,7 +69,8 @@ export function hostOf(url: string | null) {
 }
 
 const buttonStyles: Record<Theme["button"], string> = {
-  glass: "border border-(--p-border) bg-(--p-item) hover:bg-(--p-item-hover) backdrop-blur-md",
+  glass:
+    "border border-(--p-border) bg-(--p-item) shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] hover:bg-(--p-item-hover) backdrop-blur-md",
   solid:
     "border border-[color-mix(in_oklab,var(--accent)_35%,transparent)] bg-[color-mix(in_oklab,var(--accent)_16%,transparent)] hover:bg-[color-mix(in_oklab,var(--accent)_24%,transparent)]",
   outline:

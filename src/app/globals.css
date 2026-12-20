@@ -91,65 +91,120 @@
   }
 
   /*
-   * Glass pane: translucent fill, inner top highlight, faint spectral edge and a specular glow
-   * that follows the pointer (--mx/--my are set by <PointerLight />). Text on glass always sits
-   * on at least 55% effective darkness so contrast holds over any background.
+   * Glass pane, built in layers like the real thing:
+   * - the body: a translucent fill over a blurred, saturated backdrop, with a soft light that
+   *   follows the pointer (--mx/--my are set by <PointerLight />);
+   * - the edge (::before): a 1px rim that catches light, brightest at the top left and where the
+   *   pointer is, fading along the sides, as a bevelled edge would;
+   * - the surface (::after): a faint sheen across the top and a fine frosted grain;
+   * - depth: a soft inner shade at the bottom and a layered drop shadow.
+   * Text on glass always sits on at least 55% effective darkness so contrast holds over any
+   * background. Profile themes override --p-surface, --p-border, --glass-tint and --glass-blur.
    */
   .glass {
     --glass-tint: 255 255 255;
     position: relative;
     isolation: isolate;
     background:
+      var(--glass-prism, linear-gradient(transparent, transparent)),
       radial-gradient(
-        28rem circle at var(--mx, 50%) var(--my, -20%),
-        rgb(var(--glass-tint) / 0.09),
-        transparent 45%
+        32rem circle at var(--mx, 50%) var(--my, -20%),
+        rgb(var(--glass-tint) / 0.08),
+        transparent 50%
       ),
-      linear-gradient(180deg, rgb(var(--glass-tint) / 0.085), rgb(var(--glass-tint) / 0.03)),
+      linear-gradient(
+        180deg,
+        rgb(var(--glass-tint) / 0.085),
+        rgb(var(--glass-tint) / 0.03) 40%,
+        rgb(var(--glass-tint) / 0.015)
+      ),
       var(--p-surface, rgb(12 14 17 / 0.55));
-    border: 1px solid var(--p-border, rgb(var(--glass-tint) / 0.09));
+    border: 1px solid var(--p-border, rgb(var(--glass-tint) / 0.06));
     box-shadow:
-      inset 0 1px 0 rgb(var(--glass-tint) / 0.16),
-      inset 0 -1px 0 rgb(var(--glass-tint) / 0.03),
-      0 1px 2px rgb(0 0 0 / 0.4),
-      0 24px 48px -24px rgb(0 0 0 / 0.7);
-    backdrop-filter: blur(var(--glass-blur, 22px)) saturate(150%);
-    -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(150%);
+      inset 0 1px 0 rgb(var(--glass-tint) / 0.1),
+      inset 0 1px 24px -10px rgb(var(--glass-tint) / 0.07),
+      inset 0 12px 20px -16px rgb(var(--glass-tint) / 0.12),
+      inset 0 -18px 36px -28px rgb(0 0 0 / 0.45),
+      0 1px 1px rgb(0 0 0 / 0.3),
+      0 10px 24px -14px rgb(0 0 0 / 0.5),
+      0 36px 72px -36px rgb(0 0 0 / 0.7);
+    backdrop-filter: blur(var(--glass-blur, 24px)) saturate(170%);
+    -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(170%);
   }
 
-  /* Hairline prism: a barely-there spectrum along the top edge, the brand's signature detail. */
-  .glass-prism::before {
+  .glass::before,
+  .glass::after {
     content: "";
     position: absolute;
-    top: -1px;
-    left: 12%;
-    right: 12%;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgb(255 120 120 / 0.7) 20%,
-      rgb(255 230 120 / 0.7) 35%,
-      rgb(140 255 170 / 0.7) 50%,
-      rgb(120 200 255 / 0.7) 65%,
-      rgb(190 140 255 / 0.7) 80%,
-      transparent
-    );
-    filter: blur(0.3px);
     pointer-events: none;
-  }
-
-  /* Soft glow under the hairline so it reads as light, not a stroke. */
-  .glass-prism::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 20%;
-    right: 20%;
-    height: 2.5rem;
-    background: radial-gradient(ellipse at top, rgb(255 255 255 / 0.07), transparent 70%);
-    pointer-events: none;
+    border-radius: inherit;
     z-index: -1;
+  }
+
+  /* The rim: a gradient drawn only in the 1px border ring. */
+  .glass::before {
+    inset: -1px;
+    padding: 1px;
+    background:
+      var(--glass-prism-edge, linear-gradient(transparent, transparent)),
+      radial-gradient(
+        16rem circle at var(--mx, 50%) var(--my, -20%),
+        rgb(var(--glass-tint) / 0.32),
+        transparent 70%
+      ),
+      linear-gradient(
+        155deg,
+        rgb(var(--glass-tint) / 0.4),
+        rgb(var(--glass-tint) / 0.12) 22%,
+        rgb(var(--glass-tint) / 0.025) 50%,
+        rgb(var(--glass-tint) / 0.05) 78%,
+        rgb(var(--glass-tint) / 0.2)
+      );
+    /* Longhands only: the minifier reorders shorthands, which would reset the composite. */
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    -webkit-mask-clip: content-box, border-box;
+    -webkit-mask-composite: xor;
+  }
+
+  /* The surface: a sheen over the top third and a fine grain, so it reads as frosted. */
+  .glass::after {
+    inset: 0;
+    background:
+      radial-gradient(130% 90% at 0% 0%, rgb(var(--glass-tint) / 0.05), transparent 45%),
+      linear-gradient(
+        172deg,
+        rgb(var(--glass-tint) / 0.045),
+        rgb(var(--glass-tint) / 0.012) 30%,
+        transparent 46%
+      ),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .03 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size:
+      auto,
+      auto,
+      160px 160px;
+  }
+
+  /*
+   * Hairline prism: a barely-there spectrum along the top edge, the brand's signature detail,
+   * with a soft glow under it so it reads as light, not a stroke. The hairline is drawn in the
+   * rim (above the border); the glow in the body.
+   */
+  .glass-prism {
+    --glass-prism-edge: linear-gradient(
+        90deg,
+        transparent,
+        rgb(255 120 120 / 0.75) 20%,
+        rgb(255 230 120 / 0.75) 35%,
+        rgb(140 255 170 / 0.75) 50%,
+        rgb(120 200 255 / 0.75) 65%,
+        rgb(190 140 255 / 0.75) 80%,
+        transparent
+      )
+      50% 0 / 76% 1px no-repeat;
+    --glass-prism: radial-gradient(30% 3rem at 50% 0, rgb(255 255 255 / 0.09), transparent);
   }
 
   @supports not (backdrop-filter: blur(1px)) {
@@ -175,6 +230,9 @@
     background: rgb(22 26 31 / 0.97);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+  .glass::after {
+    display: none;
   }
 }
 
