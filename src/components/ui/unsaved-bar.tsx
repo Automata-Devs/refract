@@ -71,23 +71,12 @@ export function UnsavedBar({
             data-specular=""
             className={cn(
               // Darker than a normal pane: it floats over whatever is behind it.
-              "glass glass-prism pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-x-4 gap-y-3 rounded-(--radius-pane) py-3 pr-3 pl-4 [--glass-blur:28px] [--p-surface:rgb(12_14_17/0.82)] sm:flex-nowrap",
+              "glass glass-prism pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-x-4 gap-y-3 rounded-(--radius-pane) py-3 pr-3 pl-5 [--glass-blur:28px] [--p-surface:rgb(12_14_17/0.82)] sm:flex-nowrap",
               shake
                 ? "unsaved-shake [--p-border:color-mix(in_oklab,var(--color-danger)_45%,transparent)]"
                 : "unsaved-in",
             )}
           >
-            <span aria-hidden className="relative grid size-2.5 shrink-0 place-items-center">
-              <span
-                className={cn(
-                  "absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden",
-                  shake ? "bg-danger" : "bg-(--accent)",
-                )}
-              />
-              <span
-                className={cn("size-2.5 rounded-full", shake ? "bg-danger" : "bg-(--accent)")}
-              />
-            </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink-100">
                 {shake ? "Save or discard first" : "Unsaved changes"}
