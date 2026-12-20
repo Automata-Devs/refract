@@ -96,6 +96,7 @@ export async function profileCard(slug: string): Promise<ProfileCard | null> {
     links: page.blocks.filter((b) => b.type === "link").length,
     views: x.showViews ? page.viewCount : null,
     joinedAt: new Date(page.joinedAt),
+    uid: x.showUid ? page.uid : null,
     discordId: page.discord,
   };
 }

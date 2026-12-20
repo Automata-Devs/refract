@@ -102,10 +102,14 @@ export async function getOwnProfile(userId: string, profileId?: string | null) {
 /** When the account was made and its role, for automatic badges. */
 export async function badgeFacts(userId: string) {
   const [row] = await db()
-    .select({ createdAt: user.createdAt, role: user.role })
+    .select({ createdAt: user.createdAt, role: user.role, uid: user.uid })
     .from(user)
     .where(eq(user.id, userId));
-  return { joinedAt: row?.createdAt.toISOString(), team: roleBadges(row?.role) };
+  return {
+    joinedAt: row?.createdAt.toISOString(),
+    team: roleBadges(row?.role),
+    uid: row?.uid,
+  };
 }
 
 /** The user's first page (their username page), as a reference for page-level writes. */
@@ -208,6 +212,7 @@ export async function getPublicProfile(slug: string) {
         role: user.role,
         plan: user.plan,
         joinedAt: user.createdAt,
+        uid: user.uid,
         username: user.username,
         chatAllow: chatSettings.allow,
         chatButton: chatSettings.showButton,
@@ -262,6 +267,7 @@ export async function getPublicProfile(slug: string) {
     team: roleBadges(row.role).filter((b) => !extras.hiddenBadges.includes(b)),
     viewCount: p.viewCount,
     joinedAt: row.joinedAt.toISOString(),
+    uid: row.uid,
     /** The owner's linked Discord user id, only when they chose to show it on the page. */
     discord: extras.showDiscord ? row.discordId : null,
     /** The owner's username for the Message button, unless they've turned it or messages off. */

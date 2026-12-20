@@ -241,7 +241,11 @@ const groups: Group[] = [
     href: "/dashboard/settings",
     items: [
       { title: "Settings", keywords: ["account", "preferences"] },
-      { title: "Email and username", find: "Account", keywords: ["email", "handle"] },
+      {
+        title: "Change username",
+        find: "Account",
+        keywords: ["email", "handle", "rename", "address", "uid"],
+      },
       { title: "Change password", find: "Password", keywords: ["reset"] },
       {
         title: "Link Discord",

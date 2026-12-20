@@ -22,12 +22,15 @@ export function ExtrasForm({
   lastfmAvailable,
   published,
   plus,
+  uid,
 }: {
   values: ProfileExtras;
   onChange: (v: ProfileExtras) => void;
   errors: Record<string, string>;
   lastfmAvailable: boolean;
   published: boolean;
+  /** The account number, for the "Show your UID" hint. */
+  uid?: number;
   /** Whether the account has Refract+ (or billing is off). */
   plus: boolean;
 }) {
@@ -99,6 +102,16 @@ export function ExtrasForm({
           description="Displays how many people have visited your page."
           checked={values.showViews}
           onChange={(showViews) => edit({ showViews })}
+        />
+        <Switch
+          label="Show your UID"
+          description={
+            uid !== undefined
+              ? `Displays your account number, UID #${uid}, under your name.`
+              : "Displays your account number under your name."
+          }
+          checked={values.showUid}
+          onChange={(showUid) => edit({ showUid })}
         />
         <Switch
           label="Sensitive content"

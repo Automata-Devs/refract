@@ -42,6 +42,7 @@ export async function loadEditor(
       badges: readBadges(profile.badges),
       viewCount: profile.viewCount,
       joinedAt: facts.joinedAt,
+      uid: facts.uid,
       team: facts.team,
       published: profile.published,
       lastfmAvailable: !!process.env.LASTFM_API_KEY,

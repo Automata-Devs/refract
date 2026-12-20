@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { limit } from "@/config/plans";
 import { planOf } from "@/server/billing";
+import { lengthProblem } from "@/server/usernames";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
 import { idSchema, profileDetailsSchema } from "@/lib/validation/profile";
 import { usernameSchema } from "@/lib/validation/username";
@@ -26,6 +27,8 @@ export async function createPage(input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = newPageSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const tooLong = lengthProblem(parsed.data.slug, user);
+  if (tooLong) return { ok: false, error: tooLong, fields: { slug: tooLong } };
   const blocked = await screen(user, parsed.data, {}, "new page");
   if (blocked) return blocked;
   const max = limit(planOf(user), "profiles");

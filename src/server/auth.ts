@@ -71,6 +71,12 @@ function createAuth() {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/sign-up/email") return;
+        // Usernames: the plan's length (a new account is on the free plan). Checked here, not in
+        // the username plugin, which also runs on sign-in and would lock out longer older names.
+        const { lengthProblem } = await import("./usernames");
+        const tooLong = lengthProblem(String((ctx.body as { username?: unknown })?.username ?? ""));
+        if (tooLong)
+          throw new APIError("BAD_REQUEST", { code: "USERNAME_TOO_LONG", message: tooLong });
         const email = String((ctx.body as { email?: unknown })?.email ?? "").toLowerCase();
         if (!email) return;
         const [taken] = await db()

@@ -51,7 +51,7 @@ async function placeholderName() {
 }
 
 /** Sets a username and moves their username page to it. */
-async function setUsername(userId: string, from: string | null, to: string) {
+export async function setUsername(userId: string, from: string | null, to: string) {
   await db().batch([
     db().update(user).set({ username: to, displayUsername: to }).where(eq(user.id, userId)),
     db()

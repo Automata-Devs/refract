@@ -248,6 +248,8 @@ export const profileExtrasSchema = z.object({
   location: text(40),
   status: z.object({ emoji, text: text(80) }).prefault({}),
   showViews: z.boolean().catch(false).default(false),
+  /** Show the account number ("UID #12") under the name. */
+  showUid: z.boolean().catch(true).default(true),
   /** Show the Discord account linked in Settings on the page (and let /profile find it). */
   showDiscord: z.boolean().catch(false).default(false),
   /** Badges the owner has but took off, so they don't show. Everything else they have is on. */

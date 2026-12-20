@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { USERNAME_MAX } from "@/lib/validation/username-length";
 
 export function SignupForm({ initialUsername }: { initialUsername: string }) {
   const router = useRouter();
@@ -70,7 +71,7 @@ export function SignupForm({ initialUsername }: { initialUsername: string }) {
         autoCapitalize="none"
         spellCheck={false}
         required
-        maxLength={24}
+        maxLength={USERNAME_MAX}
         value={username}
         onChange={(e) => setUsername(e.target.value.trim())}
         hint={

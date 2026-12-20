@@ -131,9 +131,12 @@ export async function listUsers({
   filter: UserFilter;
   page: number;
 }) {
+  // "#12", "uid 12" or "12" also finds the account with that number.
+  const uidQuery = /^(?:uid\s*)?#?\s*(\d{1,9})$/i.exec(q.trim());
   const where = and(
     q
       ? or(
+          uidQuery ? eq(user.uid, Number(uidQuery[1])) : undefined,
           ilike(user.username, like(q)),
           ilike(user.email, like(q)),
           ilike(user.name, like(q)),
@@ -156,6 +159,7 @@ export async function listUsers({
         role: user.role,
         banned: user.banned,
         createdAt: user.createdAt,
+        uid: user.uid,
         slug: profile.slug,
         published: profile.published,
         suspended: isNotNull(profile.suspendedAt),

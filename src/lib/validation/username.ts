@@ -1,8 +1,9 @@
 import { checkText } from "@/lib/automod/text";
 import { z } from "zod";
 
-export const USERNAME_MIN = 3;
-export const USERNAME_MAX = 24;
+import { USERNAME_MAX, USERNAME_MIN } from "./username-length";
+
+export { USERNAME_MAX, USERNAME_MIN };
 
 /** Top-level routes and words that would let someone pose as the platform. */
 const RESERVED = new Set([
@@ -11,6 +12,18 @@ const RESERVED = new Set([
   "refractai",
   "refract_bot",
   // routes
+  "s",
+  "go",
+  "media",
+  "onboarding",
+  // files served at the top level (usernames may contain dots)
+  "og.jpg",
+  "favicon.ico",
+  "icon.svg",
+  "robots.txt",
+  "sitemap.xml",
+  "manifest.json",
+  "manifest.webmanifest",
   "about",
   "account",
   "admin",
@@ -114,7 +127,7 @@ export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .min(USERNAME_MIN, `Use at least ${USERNAME_MIN} characters`)
+  .min(USERNAME_MIN, "Choose a username")
   .max(USERNAME_MAX, `Use at most ${USERNAME_MAX} characters`)
   .regex(/^[a-z0-9._]+$/, "Use only letters, numbers, dots and underscores")
   .regex(/^[a-z0-9]/, "Start with a letter or number")

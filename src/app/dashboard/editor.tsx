@@ -133,6 +133,7 @@ export function Editor(props: Props) {
     badges: props.badges,
     viewCount: props.viewCount,
     joinedAt: props.joinedAt,
+    uid: props.uid,
     team: props.team,
   };
 
@@ -160,6 +161,7 @@ export function Editor(props: Props) {
               lastfmAvailable={props.lastfmAvailable}
               published={props.published}
               plus={props.plus}
+              uid={props.uid}
             />
           </>
         ) : null}

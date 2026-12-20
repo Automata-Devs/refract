@@ -122,6 +122,8 @@ export type ProfileCard = {
   links: number;
   views: number | null;
   joinedAt: Date;
+  /** Their account number, unless they hid it on the page. */
+  uid: number | null;
   /** Their Discord user id, when they chose to show their linked Discord on the page. */
   discordId: string | null;
 };
@@ -142,6 +144,7 @@ export function profileMessage(card: ProfileCard) {
       value: `<t:${Math.floor(card.joinedAt.getTime() / 1000)}:D>`,
       inline: true,
     },
+    ...(card.uid !== null ? [{ name: "UID", value: `#${nf.format(card.uid)}`, inline: true }] : []),
     ...(card.discordId ? [{ name: "Discord", value: `<@${card.discordId}>`, inline: true }] : []),
   ];
   return {

@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isReservedUsername, skeleton, usernameSchema } from "./username";
 
@@ -10,9 +11,26 @@ describe("usernameSchema", () => {
     expect(valid("x99")).toBe(true);
   });
 
+  it("allows 1 to 50 characters (plans pick the real limit)", () => {
+    expect(valid("q")).toBe(true);
+    expect(valid("ab")).toBe(true);
+    expect(valid("a".repeat(50))).toBe(true);
+    expect(valid("a".repeat(51))).toBe(false);
+    expect(valid("")).toBe(false);
+  });
+
+  it("can't take a site route or a top-level file, or that page could never be reached", () => {
+    const routes = ["src/app", "src/app/(auth)", "src/app/(legal)"].flatMap((d) =>
+      readdirSync(d, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && !/^[[(]/.test(e.name))
+        .map((e) => e.name),
+    );
+    const taken = [...routes, ...readdirSync("public")];
+    expect(taken.filter(valid)).toEqual([]);
+  });
+
   it.each([
-    ["ab", "too short"],
-    ["a".repeat(25), "too long"],
+    ["a".repeat(51), "too long"],
     ["has space", "spaces"],
     ["émile", "non-ascii look-alikes"],
     [".lead", "leading separator"],

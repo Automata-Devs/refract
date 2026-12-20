@@ -9,7 +9,7 @@ import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { DISPLAY_NAME_MAX } from "@/lib/validation/profile";
-import { USERNAME_MAX } from "@/lib/validation/username";
+import { USERNAME_MAX } from "@/lib/validation/username-length";
 import { createPage, deletePage, switchPage } from "./actions";
 
 type Page = {

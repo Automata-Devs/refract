@@ -120,6 +120,7 @@ export default async function OverviewPage() {
     badges: props.badges,
     viewCount: props.viewCount,
     joinedAt: props.joinedAt,
+    uid: props.uid,
     team: props.team,
   };
   const suspended = !!profile.suspendedAt;

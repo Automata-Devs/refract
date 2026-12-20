@@ -8,6 +8,7 @@ describe("profile extras", () => {
       location: "",
       status: { emoji: "", text: "" },
       showViews: false,
+      showUid: true,
       showDiscord: false,
       sensitive: false,
       hideBranding: false,

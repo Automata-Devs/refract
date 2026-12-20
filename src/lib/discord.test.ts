@@ -85,14 +85,22 @@ describe("interaction helpers", () => {
       links: 1200,
       views: null,
       joinedAt: new Date("2026-01-02T00:00:00Z"),
+      uid: 1234,
       discordId: "123456789012345678",
     });
     const embed = msg.embeds[0];
     expect(embed.url).toBe("https://refract.test/kai");
     expect(embed.description!.length).toBeLessThanOrEqual(400);
-    expect(embed.fields.map((f) => f.name)).toEqual(["Badges", "Links", "Joined", "Discord"]);
+    expect(embed.fields.map((f) => f.name)).toEqual([
+      "Badges",
+      "Links",
+      "Joined",
+      "UID",
+      "Discord",
+    ]);
     expect(embed.fields[1].value).toBe("1,200");
-    expect(embed.fields[3].value).toBe("<@123456789012345678>");
+    expect(embed.fields[3].value).toBe("#1,234");
+    expect(embed.fields[4].value).toBe("<@123456789012345678>");
     expect(msg.allowed_mentions.parse).toEqual([]);
     expect(msg.components[0].components[0]).toMatchObject({ style: 5, url: embed.url });
   });

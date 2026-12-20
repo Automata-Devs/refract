@@ -12,6 +12,8 @@ export type Plan = (typeof PLANS)[number];
 const entitlements = {
   free: {
     profiles: 1,
+    /** Longest username or page address you can pick. Existing longer ones are kept. */
+    usernameLength: 20,
     blocks: 50,
     analyticsDays: 30,
     removeBranding: false,
@@ -19,6 +21,7 @@ const entitlements = {
   },
   plus: {
     profiles: 5,
+    usernameLength: 50,
     blocks: 50,
     analyticsDays: 30,
     removeBranding: true,

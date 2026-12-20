@@ -145,6 +145,9 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                   <Pill tone="warn">Unverified</Pill>
                 )}
               </Row>
+              <Row label="UID">
+                <span className="font-mono text-xs tabular-nums">#{u.uid}</span>
+              </Row>
               <Row label="User ID">
                 <span className="font-mono text-xs">{u.id}</span>
               </Row>

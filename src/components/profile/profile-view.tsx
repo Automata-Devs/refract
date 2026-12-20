@@ -1,4 +1,4 @@
-import { ArrowUpRight, Eye, Globe, Link2, Lock, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, Eye, Globe, Hash, Link2, Lock, Mail, MapPin, Phone } from "lucide-react";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { siDiscord } from "simple-icons";
 import { BrandIcon } from "@/components/ui/brand-icon";
@@ -44,6 +44,8 @@ export type ProfileViewData = {
   viewCount?: number;
   /** When the owner joined, for the Early supporter and anniversary badges. */
   joinedAt?: string;
+  /** The owner's account number, shown as "UID #12" unless they turned it off. */
+  uid?: number;
   /** The owner's linked Discord user id, when they chose to show it. */
   discord?: string | null;
 };
@@ -203,7 +205,10 @@ function Name({
 
 const nf = new Intl.NumberFormat("en");
 
-/** The small facts under a name. `who` is @username and pronouns; `where` is location and views. */
+/**
+ * The small facts under a name. `who` is @username and pronouns; `where` is location, views and
+ * the UID.
+ */
 function metaItems(data: ProfileViewData, part: "who" | "where" | "all") {
   const x = data.extras;
   const items: ReactNode[] = [];
@@ -238,6 +243,15 @@ function metaItems(data: ProfileViewData, part: "who" | "where" | "all") {
         <span className="inline-flex items-center gap-1">
           <Eye className="size-3" aria-hidden />
           {nf.format(data.viewCount)} {data.viewCount === 1 ? "view" : "views"}
+        </span>,
+      );
+    if (data.uid !== undefined && (x?.showUid ?? true))
+      items.push(
+        <span className="inline-flex items-center gap-1 tabular-nums" title="Account number">
+          <Hash className="size-3" aria-hidden />
+          <span>
+            <span className="sr-only">Account number </span>UID #{nf.format(data.uid)}
+          </span>
         </span>,
       );
   }

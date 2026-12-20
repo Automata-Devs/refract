@@ -7,7 +7,12 @@ import { hasPassword } from "@/server/account";
 import { getChatSettings, listBlocked } from "@/server/chat";
 import { requireUser } from "@/server/session";
 import { PageHeader } from "../page-header";
-import { ChangePasswordForm, DeleteAccount, SignOutOthers } from "./forms";
+import { billing } from "@/config/billing";
+import { USERNAME_MAX } from "@/lib/validation/username-length";
+import { billingActive } from "@/server/billing";
+import { usernameMax } from "@/server/usernames";
+import { badgeFacts } from "@/server/profiles";
+import { ChangePasswordForm, ChangeUsernameForm, DeleteAccount, SignOutOthers } from "./forms";
 import { MessageSettings } from "./messages";
 import { TwoFactorSettings } from "./two-factor";
 import { DiscordConnection } from "./discord";
@@ -47,13 +52,15 @@ function Section({
 export default async function SettingsPage({ searchParams }: PageProps<"/dashboard/settings">) {
   const user = await requireUser();
   const discordOn = enabledProviders().includes("discord");
-  const [withPassword, chatSettings, blocked, discord, params] = await Promise.all([
+  const [withPassword, chatSettings, blocked, discord, params, facts] = await Promise.all([
     hasPassword(user.id),
     getChatSettings(user.id),
     listBlocked(user.id),
     discordOn ? discordConnection(user.id) : null,
     searchParams,
+    badgeFacts(user.id),
   ]);
+  const nameMax = usernameMax(user);
   return (
     <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
@@ -62,16 +69,33 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
         description="Your sign-in, sessions and data. These apply to every page on this account."
       />
       <Section title="Account">
-        <dl className="grid gap-3 text-sm">
-          <div>
-            <dt className="text-ink-400">Email</dt>
-            <dd className="mt-0.5 text-ink-100">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-400">Username</dt>
-            <dd className="mt-0.5 font-mono text-ink-100">@{user.username}</dd>
-          </div>
-        </dl>
+        <div className="grid gap-5">
+          <dl className="grid gap-3 text-sm">
+            <div>
+              <dt className="text-ink-400">Email</dt>
+              <dd className="mt-0.5 text-ink-100">{user.email}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-400">Username</dt>
+              <dd className="mt-0.5 font-mono text-ink-100">@{user.username}</dd>
+            </div>
+            {facts.uid !== undefined ? (
+              <div>
+                <dt className="text-ink-400">Account number</dt>
+                <dd className="mt-0.5 font-mono text-ink-100 tabular-nums">UID #{facts.uid}</dd>
+              </div>
+            ) : null}
+          </dl>
+          <ChangeUsernameForm
+            current={user.username ?? ""}
+            max={nameMax}
+            upgrade={
+              billingActive() && nameMax < USERNAME_MAX
+                ? `up to ${USERNAME_MAX} with ${billing.name}`
+                : undefined
+            }
+          />
+        </div>
       </Section>
       {discord ? (
         <Section

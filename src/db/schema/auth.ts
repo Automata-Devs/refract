@@ -1,5 +1,14 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, bigint, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  bigint,
+  timestamp,
+  boolean,
+  integer,
+  index,
+  serial,
+} from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -23,6 +32,8 @@ export const user = pgTable("user", {
   plan: text("plan").default("free"),
   /** Refract+ given by staff, without a subscription. */
   planGift: boolean("plan_gift").default(false).notNull(),
+  /** Public account number, "UID #1", "UID #2", ... in sign-up order. Never reused. */
+  uid: serial("uid").notNull().unique(),
 });
 
 export const session = pgTable(

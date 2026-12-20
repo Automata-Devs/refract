@@ -9,6 +9,7 @@ import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { joinWaitlistAction } from "./actions";
+import { USERNAME_MAX } from "@/lib/validation/username-length";
 
 const inviteErrors: Record<string, string> = {
   invalid: "That invite code doesn't work. It may be used up, expired or mistyped.",
@@ -75,7 +76,7 @@ export function ClosedBeta({
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
-            maxLength={24}
+            maxLength={USERNAME_MAX}
             defaultValue={initialUsername}
             hint="Optional. We can't hold it for you, but we'll try."
             error={fields.username}

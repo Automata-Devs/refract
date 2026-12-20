@@ -14,6 +14,7 @@ const extras = (patch: Partial<NonNullable<ProfileViewData["extras"]>>) => ({
   location: "",
   status: { emoji: "", text: "" },
   showViews: false,
+  showUid: false,
   showDiscord: false,
   sensitive: false,
   hideBranding: false,

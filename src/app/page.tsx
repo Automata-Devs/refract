@@ -29,6 +29,7 @@ import { cn } from "@/lib/cn";
 import { PLATFORM_COUNT } from "@/lib/platforms";
 import { TEMPLATES } from "@/lib/themes";
 import { FONTS, LAYOUTS } from "@/lib/validation/theme";
+import { USERNAME_MAX } from "@/lib/validation/username-length";
 
 const FREE_PAGES = freePages();
 const PLUS_PAGES = limit("plus", "profiles");
@@ -191,7 +192,7 @@ function ClaimForm({ id, hero = false }: { id: string; hero?: boolean }) {
           aria-label={hero ? undefined : "Your username"}
           autoComplete="username"
           spellCheck={false}
-          maxLength={24}
+          maxLength={USERNAME_MAX}
           className="h-11 min-w-0 flex-1 bg-transparent font-mono text-sm text-ink-100 outline-none placeholder:text-ink-400"
         />
         <button type="submit" className={buttonClass({ size: "md" })}>

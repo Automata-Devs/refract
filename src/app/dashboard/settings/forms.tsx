@@ -7,6 +7,8 @@ import { Field } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { USERNAME_MIN } from "@/lib/validation/username-length";
+import { changeUsername } from "./username-actions";
 
 type Status = { tone: "error" | "success"; text: string };
 const setStatus = (s: Status) =>
@@ -135,6 +137,57 @@ export function DeleteAccount({
         disabled={pending || confirmText.trim().toLowerCase() !== username}
       >
         {pending ? "Deleting…" : "Delete my account"}
+      </Button>
+    </form>
+  );
+}
+
+export function ChangeUsernameForm({
+  current,
+  max,
+  upgrade,
+}: {
+  current: string;
+  max: number;
+  /** Set when a paid plan allows longer names, e.g. "up to 50 with Refract+". */
+  upgrade?: string;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const name = String(new FormData(e.currentTarget).get("username") ?? "");
+        setPending(true);
+        const res = await changeUsername(name);
+        setPending(false);
+        if (!res.ok) {
+          setError(res.fields?.username);
+          return setStatus({ tone: "error", text: res.error });
+        }
+        setError(undefined);
+        setStatus({ tone: "success", text: "Username changed. Your page moved with it." });
+        router.refresh();
+      }}
+    >
+      <Field
+        label="New username"
+        name="username"
+        defaultValue={current}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        minLength={USERNAME_MIN}
+        maxLength={max}
+        error={error}
+        hint={`1–${max} characters${upgrade ? ` (${upgrade})` : ""}. Your old address stops working, so update links you shared.`}
+      />
+      <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
+        Change username
       </Button>
     </form>
   );

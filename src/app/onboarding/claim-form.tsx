@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { claimUsername } from "./actions";
+import { USERNAME_MAX } from "@/lib/validation/username-length";
 
 export function ClaimForm() {
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export function ClaimForm() {
         autoCapitalize="none"
         spellCheck={false}
         required
-        maxLength={24}
+        maxLength={USERNAME_MAX}
         hint="refract.to/yourname"
       />
       <Button type="submit" size="lg" disabled={pending} className="w-full">
