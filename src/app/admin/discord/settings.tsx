@@ -464,7 +464,7 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
             <div className={grid}>
               <MultiPick
                 label="Roles AutoMod ignores"
-                hint="Staff with Manage Messages are always ignored by the AI check."
+                hint="Discord never checks the server owner or anyone with Administrator or Manage Server, and the AI check also skips Manage Messages. Test with a regular member account."
                 items={roles}
                 value={v.exemptRoles}
                 onChange={(exemptRoles) => set({ exemptRoles })}
