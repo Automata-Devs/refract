@@ -442,11 +442,11 @@ function TypingDots() {
   return (
     <div className="flex items-center gap-2 px-1 py-1" role="status">
       <span className="flex items-center gap-1 rounded-[1.1rem] border border-white/10 bg-white/[0.05] px-3 py-2.5">
-        {["#4fd1ff", "#a78bfa", "#d4ff4f"].map((c, i) => (
+        {[0, 1, 2].map((i) => (
           <span
-            key={c}
+            key={i}
             className="size-1.5 animate-bounce rounded-full motion-reduce:animate-none"
-            style={{ background: c, animationDelay: `${i * 140}ms` }}
+            style={{ background: "var(--accent)", animationDelay: `${i * 140}ms` }}
           />
         ))}
       </span>
@@ -729,7 +729,7 @@ export function ThreadView({ initial }: { initial: ThreadData }) {
                       m.mine
                         ? cn(
                             "text-ink-950",
-                            "bg-[linear-gradient(135deg,color-mix(in_oklab,var(--accent)_92%,white)_0%,var(--accent)_55%,color-mix(in_oklab,var(--accent)_80%,#4fd1ff)_100%)]",
+                            "bg-[linear-gradient(135deg,color-mix(in_oklab,var(--accent)_92%,white)_0%,var(--accent)_55%,color-mix(in_oklab,var(--accent)_85%,black)_100%)]",
                             "shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_10px_24px_-14px_color-mix(in_oklab,var(--accent)_80%,transparent)]",
                             joinPrev && "rounded-tr-md",
                             joinNext && "rounded-br-md",

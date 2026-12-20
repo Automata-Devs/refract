@@ -14,7 +14,7 @@ export function ProfilePreview({ className }: { className?: string }) {
     <Glass prism className={cn("w-full max-w-[22rem] p-5 sm:p-6", className)}>
       <div className="flex flex-col items-center text-center">
         <div className="relative">
-          <div className="size-20 rounded-full bg-[conic-gradient(from_200deg,#d4ff4f,#7cc4ff,#ff8a6b,#d4ff4f)] p-[2px]">
+          <div className="size-20 rounded-full bg-[conic-gradient(from_200deg,var(--accent),color-mix(in_oklab,var(--accent)_45%,white),var(--accent))] p-[2px]">
             <div className="grid size-full place-items-center rounded-full bg-ink-900 font-display text-3xl text-ink-100">
               N
             </div>

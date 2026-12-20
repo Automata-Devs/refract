@@ -6,7 +6,7 @@ export default function MessagesIndex() {
       <div className="grid max-w-sm justify-items-center gap-3">
         <span
           aria-hidden
-          className="grid size-16 place-items-center rounded-[1.4rem] bg-[conic-gradient(from_200deg,#ff5f6d33,#ffc37133,#d4ff4f33,#4fd1ff33,#a78bfa33,#ff5f6d33)] ring-1 ring-white/10"
+          className="grid size-16 place-items-center rounded-[1.4rem] bg-white/[0.06] ring-1 ring-white/10"
         >
           <svg
             viewBox="0 0 24 24"

@@ -245,9 +245,12 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.goto(`/admin/waitlist?filter=invited&q=${encodeURIComponent(waiter)}`);
   await expect(page.getByRole("list", { name: "Waitlist" })).toContainText("Invited");
 
-  await page.goto("/admin/audit?action=admin.");
-  await expect(page.getByRole("list", { name: "Audit entries" })).toContainText("admin.ban");
-  await expect(page.getByRole("list", { name: "Audit entries" })).toContainText("terms §4");
+  // Bans are logged by the enforcement system; filter to this run's admin so other runs can't
+  // push the entry off the first page.
+  await page.goto(`/admin/audit?action=enforcement.&actor=${username}`);
+  const audit = page.getByRole("list", { name: "Audit entries" });
+  await expect(audit).toContainText("enforcement.ban_perm");
+  await expect(audit).toContainText("impersonation");
 
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 });
@@ -303,7 +306,8 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(`/${username}`);
   const adult = page.getByRole("button", { name: /18 or older/ });
-  if (await adult.isVisible()) await adult.click();
+  // The gate can show for a moment and then drop once the page remembers the earlier confirmation.
+  await adult.click({ timeout: 5_000 }).catch(() => {});
   const row = page.getByRole("list", { name: "Badges" });
   await expect(row.getByRole("img")).toHaveCount(18);
   const rowBox = (await row.boundingBox())!;

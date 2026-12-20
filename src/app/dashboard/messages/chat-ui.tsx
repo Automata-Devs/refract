@@ -52,7 +52,7 @@ export function PersonName({
   );
 }
 
-/** Rounded-square avatar; people without a photo get their initial on a prism gradient. */
+/** Rounded-square avatar; people without a photo get their initial on soft glass. */
 export function ChatAvatar({
   person,
   size = "md",
@@ -60,7 +60,7 @@ export function ChatAvatar({
 }: {
   person: Pick<Person, "displayName" | "avatarKey">;
   size?: "sm" | "md" | "lg";
-  /** Spectrum ring: unread. */
+  /** Accent ring: unread. */
   ring?: boolean;
 }) {
   const box = {
@@ -74,7 +74,7 @@ export function ChatAvatar({
         "relative inline-grid shrink-0 place-items-center",
         box,
         ring &&
-          "p-[2px] [background:conic-gradient(from_200deg,#ff5f6d,#ffc371,#d4ff4f,#4fd1ff,#a78bfa,#ff5f6d)]",
+          "p-[2px] [background:conic-gradient(from_200deg,var(--accent),color-mix(in_oklab,var(--accent)_45%,white),var(--accent))]",
       )}
     >
       {person.avatarKey ? (
@@ -88,7 +88,7 @@ export function ChatAvatar({
         <span
           aria-hidden
           className={cn(
-            "grid size-full place-items-center bg-ink-800 bg-[radial-gradient(120%_120%_at_20%_10%,#4fd1ff55,transparent_55%),radial-gradient(120%_120%_at_90%_90%,#a78bfa66,transparent_60%)] font-display text-ink-100",
+            "grid size-full place-items-center bg-ink-800 bg-[radial-gradient(120%_120%_at_20%_10%,rgb(255_255_255/0.12),transparent_55%),radial-gradient(120%_120%_at_90%_90%,color-mix(in_oklab,var(--accent)_25%,transparent),transparent_60%)] font-display text-ink-100",
             box,
             ring && "border-2 border-ink-950",
             size === "lg" ? "text-2xl" : size === "md" ? "text-lg" : "text-sm",

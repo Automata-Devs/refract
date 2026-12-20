@@ -156,7 +156,7 @@ const groups: Group[] = [
       {
         title: "Name effect",
         find: "Name effect",
-        keywords: ["glow", "rainbow", "typewriter", "glitch", "sparkle"],
+        keywords: ["glow", "shimmer", "typewriter", "glitch", "sparkle"],
       },
       { title: "Particles", find: "Particles", keywords: ["snow", "stars", "fireflies", "petals"] },
       { title: "Avatar shape", find: "Avatar shape", keywords: ["circle", "hexagon"] },

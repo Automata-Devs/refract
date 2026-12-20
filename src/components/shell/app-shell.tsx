@@ -4,7 +4,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GlassIcon, SpectrumDefs } from "@/components/icons/glass-icon";
+import { GlassIcon } from "@/components/icons/glass-icon";
 import { NAV_ICONS } from "@/components/icons/paths";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
@@ -185,7 +185,6 @@ export function AppShell({ children, mobileTitle, search, ...body }: ShellProps)
 
   return (
     <>
-      <SpectrumDefs />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-white/[0.06] bg-ink-950/75 backdrop-blur-xl lg:block">
         <SidebarBody {...body} onSearch={search ? openSearch : undefined} />
       </aside>

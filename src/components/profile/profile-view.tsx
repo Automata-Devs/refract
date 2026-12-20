@@ -100,7 +100,8 @@ const avatarShapes: Record<Theme["effects"]["avatarShape"], string> = {
 };
 
 const avatarFrames: Record<Theme["effects"]["avatarFrame"], string> = {
-  gradient: "p-[2px] bg-[conic-gradient(from_200deg,var(--accent),#7cc4ff,#ff8a6b,var(--accent))]",
+  gradient:
+    "p-[2px] bg-[conic-gradient(from_200deg,var(--accent),color-mix(in_oklab,var(--accent)_45%,white),var(--accent))]",
   none: "",
   accent: "p-[3px] bg-(--accent)",
   glow: "p-[2px] bg-(--accent) drop-shadow-[0_0_18px_var(--accent)]",

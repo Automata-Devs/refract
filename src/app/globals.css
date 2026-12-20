@@ -84,9 +84,9 @@
 }
 
 @layer components {
-  /* Refract's icons: on the screen you're on, the icon's glass fills with the spectrum. */
+  /* Refract's icons: on the screen you're on, the icon's glass fills with the accent. */
   [aria-current="page"] .glass-icon-fill {
-    fill: url(#refract-spectrum);
+    fill: var(--accent);
     fill-opacity: 0.85;
   }
 
@@ -188,7 +188,7 @@
   }
 
   /*
-   * Hairline prism: a barely-there spectrum along the top edge, the brand's signature detail,
+   * Hairline: a barely-there line of light along the top edge, the brand's signature detail,
    * with a soft glow under it so it reads as light, not a stroke. The hairline is drawn in the
    * rim (above the border); the glow in the body.
    */
@@ -196,11 +196,7 @@
     --glass-prism-edge: linear-gradient(
         90deg,
         transparent,
-        rgb(255 120 120 / 0.75) 20%,
-        rgb(255 230 120 / 0.75) 35%,
-        rgb(140 255 170 / 0.75) 50%,
-        rgb(120 200 255 / 0.75) 65%,
-        rgb(190 140 255 / 0.75) 80%,
+        rgb(255 255 255 / 0.45) 50%,
         transparent
       )
       50% 0 / 76% 1px no-repeat;
@@ -388,7 +384,12 @@
 }
 
 .p-name-gradient {
-  background: linear-gradient(90deg, var(--accent), #7cc4ff, #ff8a6b, var(--accent));
+  background: linear-gradient(
+    90deg,
+    var(--accent),
+    color-mix(in oklab, var(--accent) 45%, white),
+    var(--accent)
+  );
   background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;

@@ -268,7 +268,7 @@ export function ProfileEffects({
           tctx.arc(s.x, s.y, s.size * (1.4 - k * 0.4), 0, Math.PI * 2);
           tctx.stroke();
         } else {
-          tctx.fillStyle = trail === "sparkle" ? `hsl(${s.hue} 90% 75%)` : accent;
+          tctx.fillStyle = trail === "sparkle" && s.hue < 160 ? "#ffffff" : accent;
           tctx.beginPath();
           tctx.arc(s.x, s.y, s.size * k, 0, Math.PI * 2);
           tctx.fill();
