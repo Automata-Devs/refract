@@ -19,6 +19,7 @@ export function pageData(
     badges: props.badges,
     viewCount: props.viewCount,
     joinedAt: props.joinedAt,
+    premium: props.premium,
     uid: props.uid,
     team: props.team,
   };

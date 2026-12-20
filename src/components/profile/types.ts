@@ -28,6 +28,8 @@ export type ProfileViewData = {
   viewCount?: number;
   /** When the owner joined, for the Early supporter and anniversary badges. */
   joinedAt?: string;
+  /** The owner has Refract Prism, for its badge. */
+  premium?: boolean;
   /** The owner's account number, shown as "UID #12" unless they turned it off. */
   uid?: number;
   /** The owner's linked Discord user id, when they chose to show it. */

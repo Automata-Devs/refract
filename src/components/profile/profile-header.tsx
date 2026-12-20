@@ -20,6 +20,7 @@ const visibleBadges = (data: ProfileViewData) =>
     extras: data.extras,
     viewCount: data.viewCount,
     joinedAt: data.joinedAt,
+    premium: data.premium,
   });
 
 const avatarShapes: Record<Theme["effects"]["avatarShape"], string> = {
