@@ -18,6 +18,7 @@ const RESERVED = new Set([
   "onboarding",
   // files served at the top level (usernames may contain dots)
   "og.jpg",
+  "email",
   "favicon.ico",
   "icon.svg",
   "robots.txt",

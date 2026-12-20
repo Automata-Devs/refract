@@ -6,7 +6,14 @@ export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.cha
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 /** The HTML around every email: logo header, a glass-style card, one button and a footer. */
-function frame(title: string, body: string, cta: string, url: string, footer: string) {
+function frame(
+  title: string,
+  body: string,
+  cta: string,
+  url: string,
+  footer: string,
+  code?: string,
+) {
   const preview = body
     .replace(/<br>/g, " ")
     .replace(/<[^>]+>/g, "")
@@ -31,12 +38,16 @@ function frame(title: string, body: string, cta: string, url: string, footer: st
 <tr><td style="padding:36px 32px 32px;font-family:${FONT}">
 <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:700;color:#0c0e11;letter-spacing:-.3px">${title}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.65;color:#4b535e">${body}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+${
+  code
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#f3f4f1" style="background:#f3f4f1;border:1px solid #e3e5e0;border-radius:14px;padding:20px 12px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:10px;color:#0c0e11">${code}</td></tr></table>`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td bgcolor="#0c0e11" style="border-radius:12px;background:#0c0e11">
 <a href="${url}" style="display:inline-block;padding:14px 24px;font-family:${FONT};font-size:16px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px;white-space:nowrap">${cta}</a>
 </td></tr></table>
 <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#7c8490">Button not working? Paste this link into your browser:<br>
-<a href="${url}" style="color:#4b535e;word-break:break-all">${url}</a></p>
+<a href="${url}" style="color:#4b535e;word-break:break-all">${url}</a></p>`
+}
 </td></tr>
 <tr><td style="padding:18px 32px;border-top:1px solid #eceee9;font-family:${FONT};font-size:13px;line-height:1.6;color:#7c8490">${footer}</td></tr>
 </table></td></tr>
@@ -71,6 +82,16 @@ export const layout = (
 
 /** Auth emails. URLs come from Better Auth (our own origin), never from user input. */
 export const authEmails = {
+  code: (code: string) => {
+    const title = "Your verification code";
+    const body = `Enter this code on ${site.name} to confirm your email. It expires in 15 minutes.`;
+    const footer = "If you didn't create a Refract account, you can ignore this email.";
+    return {
+      subject: `${code} is your ${site.name} code`,
+      text: `${title}\n\n${body}\n\n${code}\n\n${footer}\n— ${site.name}`,
+      html: frame(title, body, "", "", footer, code),
+    };
+  },
   verify: (url: string) => ({
     subject: `Verify your email for ${site.name}`,
     ...layout(

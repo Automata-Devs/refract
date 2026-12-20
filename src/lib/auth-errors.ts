@@ -2,7 +2,10 @@
 const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match.",
   INVALID_USERNAME_OR_PASSWORD: "That username and password don't match.",
-  EMAIL_NOT_VERIFIED: "Verify your email first. We've sent you a new link.",
+  EMAIL_NOT_VERIFIED: "Verify your email first. We've sent you a new code.",
+  INVALID_OTP: "That code isn't right. Check it and try again.",
+  OTP_EXPIRED: "That code has expired. Send a new one.",
+  TOO_MANY_ATTEMPTS: "Too many wrong codes. Send a new one.",
   EMAIL_ALREADY_IN_USE: "This email is already used. Log in instead, or reset your password.",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
     "This email is already used. Log in instead, or reset your password.",

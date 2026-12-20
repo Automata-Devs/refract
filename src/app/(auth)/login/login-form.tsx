@@ -29,6 +29,13 @@ export function LoginForm({ next }: { next: string }) {
           password,
           callbackURL: next,
         });
+    if (res.error?.code === "EMAIL_NOT_VERIFIED") {
+      // A new code was just sent: finish verifying on the code page.
+      if (identifier.includes("@")) sessionStorage.setItem("refract:pending-email", identifier);
+      else sessionStorage.removeItem("refract:pending-email");
+      router.push("/verify-email");
+      return;
+    }
     if (res.error) {
       // One message for both unknown accounts and wrong passwords, so accounts can't be probed.
       const code =

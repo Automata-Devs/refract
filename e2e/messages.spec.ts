@@ -4,6 +4,7 @@ import {
   cspViolations,
   expectAccessible,
   latestEmailLink,
+  verifyByCode,
   saveChanges,
   signupUrl,
 } from "./helpers";
@@ -27,7 +28,7 @@ async function signUp(browser: Browser, username: string): Promise<Page> {
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
-  await page.goto(await latestEmailLink(email, /verify/i));
+  await verifyByCode(page, email);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   return page;
 }

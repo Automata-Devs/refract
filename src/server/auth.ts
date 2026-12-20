@@ -2,17 +2,12 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor, username } from "better-auth/plugins";
+import { emailOTP, twoFactor, username } from "better-auth/plugins";
 import { USERNAME_MAX, USERNAME_MIN, usernameSchema } from "@/lib/validation/username";
 import { db } from "@/db";
 import { env } from "@/lib/env";
 import { sendEmail } from "./email";
-import {
-  deleteFirebaseMirror,
-  firebaseConfigured,
-  sendResetViaFirebase,
-  sendVerificationViaFirebase,
-} from "./firebase-mailer";
+import { deleteFirebaseMirror, firebaseConfigured, sendResetViaFirebase } from "./firebase-mailer";
 import { deleteApplicationFiles } from "./applications";
 import { deleteMedia, mediaKeysOf } from "./media";
 import { deleteShareImages } from "./share-image";
@@ -60,16 +55,21 @@ function createAuth() {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60 * 24,
-      sendVerificationEmail: async ({ user, url }) =>
-        viaFirebase()
-          ? sendVerificationViaFirebase(user.email, url)
-          : sendEmail({ to: user.email, ...authEmails.verify(url) }),
+      // Sent as a 6-digit code by the emailOTP plugin below.
     },
     socialProviders,
     // With email verification on, Better Auth answers a sign-up with a taken email as if it
     // worked. Refract says so plainly instead, so people know to log in.
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // The code plugin is only for verifying an email; signing in or resetting with it isn't
+        // offered (it would skip passwords and two-factor).
+        const otpRoute = ctx.path.startsWith("/email-otp/") || ctx.path.endsWith("/email-otp");
+        const allowed =
+          ctx.path === "/email-otp/verify-email" ||
+          (ctx.path === "/email-otp/send-verification-otp" &&
+            (ctx.body as { type?: unknown })?.type === "email-verification");
+        if (otpRoute && !allowed) throw new APIError("NOT_FOUND");
         if (ctx.path !== "/sign-up/email") return;
         // Usernames: the plan's length (a new account is on the free plan). Checked here, not in
         // the username plugin, which also runs on sign-in and would lock out longer older names.
@@ -187,6 +187,17 @@ function createAuth() {
       twoFactor({
         issuer: "Refract",
         backupCodeOptions: { amount: 10, length: 10 },
+      }),
+      // Email verification by a 6-digit code instead of a link (sign-up and unverified sign-ins).
+      emailOTP({
+        overrideDefaultEmailVerification: true,
+        otpLength: 6,
+        expiresIn: 15 * 60,
+        allowedAttempts: 5,
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          if (type !== "email-verification") return;
+          await sendEmail({ to: email, ...authEmails.code(otp) });
+        },
       }),
       nextCookies(),
     ],
