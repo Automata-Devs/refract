@@ -1,6 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink, signupUrl } from "./helpers";
+import {
+  cspViolations,
+  expectAccessible,
+  latestEmailLink,
+  saveChanges,
+  signupUrl,
+} from "./helpers";
 
 // Pages that check for a session need the auth database; without it (CI without the secret) they
 // can't render, so they're skipped like the other database tests.
@@ -137,8 +143,10 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await page.getByRole("button", { name: "Edit Portfolio" }).click();
     const form = page.getByRole("region", { name: "Links" });
     await form.getByRole("radio", { name: "Password" }).click();
-    await form.getByRole("switch", { name: /Click limit/ }).check({ force: true });
-    await form.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
+    // The save bar can sit over the switches, so click them directly rather than by position.
+    await form.getByRole("switch", { name: /Click limit/ }).dispatchEvent("click");
+    await form.getByRole("switch", { name: /Campaign tags/ }).dispatchEvent("click");
+    await expect(form.getByRole("switch", { name: /Campaign tags/ })).toBeChecked();
     await form.getByRole("button", { name: "Generate" }).click();
     await form.getByRole("radio", { name: "Symbol" }).click();
     await expect(form.getByRole("radiogroup", { name: "Symbol" })).toBeVisible();
@@ -152,10 +160,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.getByRole("region", { name: "Links" }).getByRole("radio", { name: "Emoji" }).click();
   await page.getByLabel("Emoji").fill("🎧");
   await page.getByRole("region", { name: "Links" }).getByLabel("Password").fill("hunter22");
-  await page
-    .getByRole("region", { name: "Links" })
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await saveChanges(page);
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Password");
   await page.getByRole("button", { name: "Import links" }).click();
   await page.getByLabel("Your page on another service").fill("example.com/me");
@@ -165,8 +170,9 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
-  await details.getByRole("button", { name: "Save" }).click();
-  await expect(details.getByRole("status")).toHaveText("Saved");
+  await expectAccessible(page, "unsaved changes bar");
+  await saveChanges(page);
+  await expectAccessible(page, "toast");
   await page.goto(`/${username}`);
   await expect(page.getByRole("dialog", { name: "Sensitive content" })).toBeVisible();
   await expectAccessible(page, "sensitive content screen");

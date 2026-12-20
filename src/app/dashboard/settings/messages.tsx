@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import type { ChatSettings } from "@/lib/validation/chat";
 import { saveChatSettings, setBlocked } from "../messages/actions";
 import { Switch } from "../controls";
@@ -22,19 +23,16 @@ export function MessageSettings({
 }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(initial);
   const [pending, start] = useTransition();
+  const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
 
-  function save(next: ChatSettings) {
-    const before = settings;
-    setSettings(next);
-    setError(null);
+  function save() {
     start(async () => {
-      const res = await saveChatSettings(next);
-      if (!res.ok) {
-        setSettings(before);
-        setError(res.error);
-      }
+      const res = await saveChatSettings(settings);
+      if (!res.ok) return void toast.error(res.error);
+      setSaved(settings);
+      toast.success("Message settings saved.");
     });
   }
 
@@ -53,7 +51,7 @@ export function MessageSettings({
                 name="chat-allow"
                 value={o.value}
                 checked={settings.allow === o.value}
-                onChange={() => save({ ...settings, allow: o.value })}
+                onChange={() => setSettings({ ...settings, allow: o.value })}
                 className="mt-1 accent-(--accent)"
               />
               <span>
@@ -72,9 +70,15 @@ export function MessageSettings({
             : "A Message button beside Share on your public page."
         }
         checked={settings.showButton}
-        onChange={(v) => save({ ...settings, showButton: v })}
+        onChange={(v) => setSettings({ ...settings, showButton: v })}
       />
-      {error ? <Alert tone="error">{error}</Alert> : null}
+      <UnsavedBar
+        spacer={false}
+        dirty={dirty}
+        saving={pending}
+        onReset={() => setSettings(saved)}
+        onSave={save}
+      />
       <div>
         <h3 className="text-sm font-medium text-ink-200">Blocked</h3>
         {blocked.length === 0 ? (
@@ -98,8 +102,11 @@ export function MessageSettings({
                   onClick={() =>
                     start(async () => {
                       const res = await setBlocked({ userId: b.id, blocked: false });
-                      if (!res.ok) setError(res.error);
-                      else router.refresh();
+                      if (!res.ok) toast.error(res.error);
+                      else {
+                        toast.success(`Unblocked @${b.username ?? "deleted"}.`);
+                        router.refresh();
+                      }
                     })
                   }
                 >

@@ -5,6 +5,8 @@ import { useId, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { TextareaField } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -50,9 +52,11 @@ function useSubmit(action: (input: unknown) => Promise<ActionResult>) {
     setPending(false);
     if (!res.ok) {
       setError(res.error);
+      toast.error(res.error);
       return false;
     }
     setError(null);
+    toast.success(res.message ?? "Done.");
     router.refresh();
     return true;
   }
@@ -74,7 +78,7 @@ export function DecisionForm({
   suggested: { action: AccountAction; strikes: number } | null;
   canPermaban: boolean;
 }) {
-  const { pending, error, submit } = useSubmit(decideReport);
+  const { pending, submit } = useSubmit(decideReport);
   const [action, setAction] = useState<ModerationAction>("dismiss");
   const id = useId();
   const accountOk = suggested !== null && action !== "dismiss";
@@ -172,7 +176,6 @@ export function DecisionForm({
         maxLength={4000}
         required
       />
-      {error ? <Alert>{error}</Alert> : null}
       <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
         {pending ? "Saving…" : "Record decision"}
       </Button>
@@ -181,7 +184,7 @@ export function DecisionForm({
 }
 
 export function ClaimButton({ reportId, mine }: { reportId: string; mine: boolean }) {
-  const { pending, error, submit } = useSubmit(claimReport);
+  const { pending, submit } = useSubmit(claimReport);
   return (
     <>
       <Button
@@ -193,13 +196,12 @@ export function ClaimButton({ reportId, mine }: { reportId: string; mine: boolea
       >
         {mine ? "Release" : "Claim"}
       </Button>
-      {error ? <Alert>{error}</Alert> : null}
     </>
   );
 }
 
 export function NoteForm({ reportId }: { reportId: string }) {
-  const { pending, error, submit } = useSubmit(addReportNote);
+  const { pending, submit } = useSubmit(addReportNote);
   const ref = useRef<HTMLFormElement>(null);
   return (
     <form
@@ -223,13 +225,12 @@ export function NoteForm({ reportId }: { reportId: string }) {
       <Button type="submit" size="sm" variant="glass" disabled={pending}>
         Add note
       </Button>
-      {error ? <Alert className="basis-full">{error}</Alert> : null}
     </form>
   );
 }
 
 export function EscalateForm({ reportId, escalated }: { reportId: string; escalated: boolean }) {
-  const { pending, error, submit } = useSubmit(escalateReport);
+  const { pending, submit } = useSubmit(escalateReport);
   return (
     <form
       className="flex flex-wrap items-end gap-2"
@@ -249,7 +250,6 @@ export function EscalateForm({ reportId, escalated }: { reportId: string; escala
       <Button type="submit" size="sm" variant="glass" disabled={pending}>
         {escalated ? "De-escalate" : "Escalate"}
       </Button>
-      {error ? <Alert className="basis-full">{error}</Alert> : null}
     </form>
   );
 }
@@ -266,7 +266,7 @@ export function AppealDecisionForm({
   canChangePermanent: boolean;
   permanent: boolean;
 }) {
-  const { pending, error, submit } = useSubmit(decideAppeal);
+  const { pending, submit } = useSubmit(decideAppeal);
   const [outcome, setOutcome] = useState<"upheld" | "reduced" | "overturned">("upheld");
   const locked = permanent && !canChangePermanent;
   const uid = useId();
@@ -335,7 +335,6 @@ export function AppealDecisionForm({
         maxLength={4000}
         required
       />
-      {error ? <Alert>{error}</Alert> : null}
       <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
         {pending ? "Saving…" : "Decide appeal"}
       </Button>
@@ -344,7 +343,7 @@ export function AppealDecisionForm({
 }
 
 export function ReviewForm({ id, locked }: { id: string; locked: boolean }) {
-  const { pending, error, submit } = useSubmit(reviewDecision);
+  const { pending, submit } = useSubmit(reviewDecision);
   const ref = useRef<HTMLFormElement>(null);
   const send = (verdict: "confirmed" | "overturned") => {
     const note = new FormData(ref.current!).get("note");
@@ -375,7 +374,6 @@ export function ReviewForm({ id, locked }: { id: string; locked: boolean }) {
       {locked ? (
         <p className="text-xs text-ink-400">Only an admin can overturn a permanent ban.</p>
       ) : null}
-      {error ? <Alert>{error}</Alert> : null}
     </form>
   );
 }
@@ -390,7 +388,7 @@ export function AccountActionForm({
   strikes: number;
   canPermaban: boolean;
 }) {
-  const { pending, error, submit } = useSubmit(banUser);
+  const { pending, submit } = useSubmit(banUser);
   const [rule, setRule] = useState<ReportReason>("harassment");
   const suggested = suggestedAction(rule, strikes);
   const [action, setAction] = useState<AccountAction | null>(null);
@@ -455,7 +453,6 @@ export function AccountActionForm({
         maxLength={4000}
         required
       />
-      {error ? <Alert>{error}</Alert> : null}
       <Button
         type="submit"
         size="sm"
@@ -484,7 +481,7 @@ export function FixProfileForm({
     mediaBackground: boolean;
   }[];
 }) {
-  const { pending, error, submit } = useSubmit(fixProfile);
+  const { pending, submit } = useSubmit(fixProfile);
   const [action, setAction] = useState<FixAction>("reset_display_name");
   const [pageId, setPageId] = useState(pages[0]?.id ?? "");
   const page = pages.find((p) => p.id === pageId);
@@ -593,7 +590,6 @@ export function FixProfileForm({
       <p className="text-xs text-ink-400">
         No strike. A review or appeal puts the old value back. Add a warning separately if needed.
       </p>
-      {error ? <Alert>{error}</Alert> : null}
       <Button
         type="submit"
         size="sm"
@@ -607,7 +603,7 @@ export function FixProfileForm({
 }
 
 export function RestoreForm({ profileId }: { profileId: string }) {
-  const { pending, error, submit } = useSubmit(restoreReportedPage);
+  const { pending, submit } = useSubmit(restoreReportedPage);
   return (
     <form
       className="flex flex-wrap items-end gap-2"
@@ -620,24 +616,17 @@ export function RestoreForm({ profileId }: { profileId: string }) {
       <Button type="submit" size="sm" variant="glass" disabled={pending}>
         Restore page
       </Button>
-      {error ? <Alert className="basis-full">{error}</Alert> : null}
     </form>
   );
 }
 
 export function BadgeForm({ slug, current }: { slug: string; current: GrantedBadge[] }) {
-  const { pending, error, submit } = useSubmit(setProfileBadges);
+  const { pending, submit } = useSubmit(setProfileBadges);
   const [badges, setBadges] = useState(current);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(current);
+  const dirty = JSON.stringify([...badges].sort()) !== JSON.stringify([...saved].sort());
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        await submit({ slug, badges });
-        setSaved(true);
-      }}
-    >
+    <div className="grid gap-3">
       <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-2">
         <legend className="sr-only">Badges for @{slug}</legend>
         {GRANTED_BADGE_IDS.map((b) => (
@@ -650,28 +639,25 @@ export function BadgeForm({ slug, current }: { slug: string; current: GrantedBad
               type="checkbox"
               className="size-4 accent-(--accent)"
               checked={badges.includes(b)}
-              onChange={(e) => {
-                setSaved(false);
-                setBadges(e.target.checked ? [...badges, b] : badges.filter((x) => x !== b));
-              }}
+              onChange={(e) =>
+                setBadges(e.target.checked ? [...badges, b] : badges.filter((x) => x !== b))
+              }
             />
             <BadgeArt badge={b} className="size-5" />
             {BADGES[b].label}
           </label>
         ))}
       </fieldset>
-      {error ? <Alert>{error}</Alert> : null}
-      <div className="flex items-center justify-end gap-3">
-        {saved && !error && !pending ? (
-          <span role="status" className="text-sm text-success">
-            Saved
-          </span>
-        ) : null}
-        <Button type="submit" size="sm" disabled={pending}>
-          Save badges
-        </Button>
-      </div>
-    </form>
+      <UnsavedBar
+        spacer={false}
+        dirty={dirty}
+        saving={pending}
+        onReset={() => setBadges(saved)}
+        onSave={async () => {
+          if (await submit({ slug, badges })) setSaved(badges);
+        }}
+      />
+    </div>
   );
 }
 
@@ -783,7 +769,7 @@ export function ConfirmAction({
 
 /** Approve or reject an application. Approving gives the badge or role; a rejection needs a reason. */
 export function ApplicationDecision({ id, grants }: { id: string; grants: string }) {
-  const { pending, error, submit } = useSubmit(decideApplication);
+  const { pending, submit } = useSubmit(decideApplication);
   const [approve, setApprove] = useState(true);
   const name = useId();
   return (
@@ -822,7 +808,6 @@ export function ApplicationDecision({ id, grants }: { id: string; grants: string
         maxLength={2000}
         required={!approve}
       />
-      {error ? <Alert>{error}</Alert> : null}
       <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
         {pending ? "Saving…" : approve ? "Approve and email them" : "Reject and email them"}
       </Button>

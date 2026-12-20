@@ -317,7 +317,7 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
   }
 
   return (
-    <div key={generation} className="grid gap-6 pb-24">
+    <div key={generation} className="grid gap-6">
       <UnsavedBar dirty={dirtySections.length > 0} saving={saving} onReset={reset} onSave={save} />
       <Section
         id="moderation"

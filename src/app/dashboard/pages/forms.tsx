@@ -3,7 +3,7 @@
 import { ArrowUpRight, BarChart3, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toast";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
@@ -45,7 +45,9 @@ export function PageCard({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
   const [pending, start] = useTransition();
   return (
     <Glass
@@ -124,7 +126,6 @@ export function PageCard({
             Deleting removes this page, its links, uploads and analytics for good. The address
             becomes available to others.
           </p>
-          {error ? <Alert>{error}</Alert> : null}
           <Field
             label={`Type ${page.slug} to confirm`}
             autoComplete="off"
@@ -167,11 +168,13 @@ export function NewPageForm() {
         };
         start(async () => {
           const res = await createPage(input);
-          if (res && !res.ok) setErrors(res.fields ?? { form: res.error });
+          if (res && !res.ok) {
+            setErrors(res.fields ?? {});
+            toast.error(res.fields ? "Check the highlighted fields." : res.error);
+          }
         });
       }}
     >
-      {errors.form ? <Alert className="sm:col-span-2">{errors.form}</Alert> : null}
       <Field
         label="Address"
         name="slug"

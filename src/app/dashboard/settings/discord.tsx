@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { siDiscord } from "simple-icons";
-import { Alert } from "@/components/ui/alert";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button, buttonClass } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { Switch } from "../controls";
 import { saveShowDiscord } from "./discord-actions";
@@ -31,10 +31,19 @@ export function DiscordConnection({
   const router = useRouter();
   const linked = accountId !== null;
   const [show, setShow] = useState(shown);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, start] = useTransition();
   const notice = result ? RESULT[result] : undefined;
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
+
+  // The result of coming back from Discord's link screen.
+  useEffect(() => {
+    if (!notice) return;
+    if (notice.tone === "success") toast.success(notice.text);
+    else toast.error(notice.text);
+  }, [notice]);
 
   async function link() {
     setBusy(true);
@@ -64,6 +73,7 @@ export function DiscordConnection({
       return;
     }
     if (show) await saveShowDiscord(false);
+    toast.success("Discord unlinked.");
     router.refresh();
   }
 
@@ -75,14 +85,13 @@ export function DiscordConnection({
       if (!res.ok) {
         setShow(!next);
         setError(res.error);
-      }
+      } else
+        toast.success(next ? "Discord shows on your pages." : "Discord hidden from your pages.");
     });
   }
 
   return (
     <div className="grid gap-4">
-      {notice && !error ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
-      {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm text-ink-100">
           <BrandIcon icon={siDiscord} className="size-4" />

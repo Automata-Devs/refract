@@ -71,3 +71,14 @@ export function totp(key: string, now = Date.now()) {
   const o = h[h.length - 1] & 15;
   return ((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
+
+/** Saves from the unsaved-changes bar and waits for it to go away. */
+export async function saveChanges(page: Page) {
+  const bar = page.getByRole("region", { name: "Unsaved changes" });
+  await bar.getByRole("button", { name: "Save Changes" }).click();
+  await expect(bar).toBeHidden();
+}
+
+/** A toast in the top-right corner. */
+export const toastOf = (page: Page, text: string | RegExp) =>
+  page.getByRole("list", { name: "Notifications" }).getByText(text);

@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
 
@@ -59,7 +59,6 @@ function ToastCard({ item }: { item: Item }) {
   const Icon = ICON[item.tone];
   return (
     <li
-      role={item.tone === "error" ? "alert" : "status"}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -75,7 +74,12 @@ function ToastCard({ item }: { item: Item }) {
           item.tone === "info" && "text-(--accent)",
         )}
       />
-      <p className="min-w-0 flex-1 leading-relaxed break-words">{item.message}</p>
+      <p
+        role={item.tone === "error" ? "alert" : "status"}
+        className="min-w-0 flex-1 leading-relaxed break-words"
+      >
+        {item.message}
+      </p>
       <button
         type="button"
         onClick={() => dismiss(item.id)}
@@ -94,10 +98,22 @@ export function Toaster() {
     () => items,
     () => items,
   );
+  const ref = useRef<HTMLOListElement>(null);
+  // As a popover the stack sits in the top layer, so it shows above an open dialog too. Showing
+  // it again on each change puts it above any dialog opened since.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el?.showPopover) return;
+    if (el.matches(":popover-open")) el.hidePopover();
+    if (list.length) el.showPopover();
+  }, [list]);
   return (
     <ol
+      ref={ref}
+      popover="manual"
+      data-toaster=""
       aria-label="Notifications"
-      className="pointer-events-none fixed top-4 right-4 left-4 z-[100] grid justify-items-end gap-2 sm:left-auto sm:w-96"
+      className="pointer-events-none fixed inset-auto top-4 right-4 left-4 z-[100] m-0 grid justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 text-inherit sm:left-auto sm:w-96"
     >
       {list.map((item) => (
         <ToastCard key={item.id} item={item} />

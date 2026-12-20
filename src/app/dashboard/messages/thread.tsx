@@ -21,7 +21,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { TextareaField } from "@/components/ui/textarea";
@@ -245,7 +245,9 @@ function ReportDialog({
 }) {
   const titleId = useId();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
   const [sent, setSent] = useState<string | null>(null);
   return (
     <dialog
@@ -324,7 +326,6 @@ function ReportDialog({
             <input type="checkbox" name="block" defaultChecked className="accent-(--accent)" />
             Also block @{person.username}
           </label>
-          {error ? <Alert>{error}</Alert> : null}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => dialog.current?.close()}>
               Cancel
@@ -354,7 +355,9 @@ function Composer({
 }) {
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
   const area = useRef<HTMLTextAreaElement>(null);
   const lastTyping = useRef(0);
 
@@ -386,7 +389,6 @@ function Composer({
         void submit();
       }}
     >
-      {error ? <Alert>{error}</Alert> : null}
       <div className="flex items-end gap-2 rounded-[1.4rem] border border-white/10 bg-ink-900/60 p-1.5 pl-4 focus-within:border-(--accent)/60 focus-within:ring-3 focus-within:ring-(--accent)/15">
         <label className="sr-only" htmlFor="chat-composer">
           Message

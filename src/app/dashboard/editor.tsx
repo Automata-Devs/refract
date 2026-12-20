@@ -1,11 +1,12 @@
 "use client";
 
 import { Eye, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
-import type { Theme } from "@/lib/validation/theme";
-import { saveTheme } from "./actions";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
+import { saveExtras, saveProfileDetails, saveTheme } from "./actions";
 import { usePageId } from "./page-context";
 import { AppearanceEditor } from "./appearance-editor";
 import { AvatarUpload } from "./avatar-upload";
@@ -19,15 +20,21 @@ import { SocialsEditor } from "./socials-editor";
 export type EditorScreen = "profile" | "links" | "appearance";
 type Props = EditorData & { screen: EditorScreen };
 
-const same = (a: Theme, b: Theme) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function Editor(props: Props) {
   const pageId = usePageId();
   const [details, setDetails] = useState(props.details);
   const [extras, setExtras] = useState(props.extras);
   const [theme, setTheme] = useState(props.theme);
-  const [savedTheme, setSavedTheme] = useState(props.theme);
-  const [themeStatus, setThemeStatus] = useState<{ pending?: boolean; error?: string }>({});
+  const [saved, setSaved] = useState({
+    details: props.details,
+    extras: props.extras,
+    theme: props.theme,
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, startSaving] = useTransition();
+  const router = useRouter();
   const [optimistic, setOptimistic] = useState<{ version: string; blocks: EditorBlock[] } | null>(
     null,
   );
@@ -38,7 +45,64 @@ export function Editor(props: Props) {
   const socials = blocks.filter((b) => b.type === "social");
   const optimisticBlocks = (next: EditorBlock[]) =>
     setOptimistic({ version: props.version, blocks: next });
-  const themeDirty = !same(theme, savedTheme);
+  const detailsDirty = !same(details, saved.details);
+  const extrasDirty = !same(extras, saved.extras);
+  const themeDirty = !same(theme, saved.theme);
+  // Each screen has its own bar, for the changes made on that screen.
+  const dirty =
+    props.screen === "profile"
+      ? detailsDirty || extrasDirty
+      : props.screen === "appearance"
+        ? themeDirty
+        : false;
+
+  function reset() {
+    if (props.screen === "profile") {
+      setDetails(saved.details);
+      setExtras(saved.extras);
+    } else setTheme(saved.theme);
+    setErrors({});
+  }
+
+  function save() {
+    startSaving(async () => {
+      const jobs =
+        props.screen === "profile"
+          ? [
+              detailsDirty &&
+                (async () => {
+                  const res = await saveProfileDetails(pageId, details);
+                  if (res.ok) setSaved((s) => ({ ...s, details }));
+                  return res;
+                }),
+              extrasDirty &&
+                (async () => {
+                  const res = await saveExtras(pageId, extras);
+                  if (res.ok) setSaved((s) => ({ ...s, extras }));
+                  return res;
+                }),
+            ]
+          : [
+              async () => {
+                const res = await saveTheme(pageId, theme);
+                if (res.ok) setSaved((s) => ({ ...s, theme }));
+                return res;
+              },
+            ];
+      const results = await Promise.all(jobs.map((job) => (job ? job() : null)));
+      const fields: Record<string, string> = {};
+      let failed = false;
+      for (const res of results) {
+        if (!res || res.ok) continue;
+        failed = true;
+        if (res.fields) Object.assign(fields, res.fields);
+        toast.error(res.fields ? "Check the highlighted fields." : res.error);
+      }
+      setErrors(fields);
+      if (!failed) toast.success("Changes saved.");
+      router.refresh();
+    });
+  }
   const previewData = {
     slug: props.slug,
     ...details,
@@ -61,6 +125,7 @@ export function Editor(props: Props) {
             <ProfileDetailsForm
               values={details}
               onChange={setDetails}
+              errors={errors}
               limits={props.limits}
               avatar={
                 <AvatarUpload
@@ -72,6 +137,7 @@ export function Editor(props: Props) {
             <ExtrasForm
               values={extras}
               onChange={setExtras}
+              errors={errors}
               lastfmAvailable={props.lastfmAvailable}
               published={props.published}
             />
@@ -97,38 +163,9 @@ export function Editor(props: Props) {
         {props.screen === "appearance" ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-20">
             <AppearanceEditor theme={theme} saved={props.savedThemes} onChange={setTheme} />
-            <div
-              className={cn(
-                "sticky bottom-4 z-20 flex flex-wrap items-center justify-end gap-3 rounded-(--radius-control) border border-white/10 bg-ink-850/95 px-4 py-3 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.8)] backdrop-blur-xl transition-opacity",
-                !themeDirty && !themeStatus.error && "pointer-events-none opacity-0",
-              )}
-            >
-              <p className="mr-auto text-sm text-ink-300" role="status">
-                {themeStatus.error ?? (themeDirty ? "Unsaved changes" : "")}
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setTheme(savedTheme)}
-                disabled={!themeDirty}
-              >
-                Discard
-              </Button>
-              <Button
-                size="sm"
-                disabled={!themeDirty || themeStatus.pending}
-                onClick={async () => {
-                  setThemeStatus({ pending: true });
-                  const res = await saveTheme(pageId, theme);
-                  if (res.ok) setSavedTheme(theme);
-                  setThemeStatus(res.ok ? {} : { error: res.error });
-                }}
-              >
-                {themeStatus.pending ? "Saving…" : "Save appearance"}
-              </Button>
-            </div>
           </div>
         ) : null}
+        <UnsavedBar dirty={dirty} saving={saving} onReset={reset} onSave={save} />
       </div>
 
       <aside className="hidden xl:block" aria-label="Preview">
@@ -142,7 +179,7 @@ export function Editor(props: Props) {
 
       <Button
         variant="glass"
-        className="fixed right-4 bottom-4 z-30 shadow-lg xl:hidden"
+        className={`fixed right-4 z-30 shadow-lg xl:hidden ${dirty ? "bottom-28 sm:bottom-24" : "bottom-4"}`}
         onClick={() => dialog.current?.showModal()}
       >
         <Eye className="size-4" aria-hidden />

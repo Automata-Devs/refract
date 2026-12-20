@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
-import { Alert } from "@/components/ui/alert";
+import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
 import {
@@ -71,27 +72,34 @@ const small =
  * Adds or edits a content block. `stored` is the existing block's columns when editing; without
  * it a new block of `type` is created.
  */
-export function ContentForm({
-  type,
-  stored,
-  onDone,
-}: {
+type ContentFormProps = {
   type: ContentType;
   stored?: { id: string; title: string; url: string; data: Record<string, unknown> };
   onDone: () => void;
-}) {
+};
+
+export function ContentForm(props: ContentFormProps) {
+  // Reset remounts the form, so every field (some keep their own state) starts over.
+  const [generation, setGeneration] = useState(0);
+  return <BlockForm key={generation} {...props} onReset={() => setGeneration((g) => g + 1)} />;
+}
+
+function BlockForm({ type, stored, onDone, onReset }: ContentFormProps & { onReset: () => void }) {
   const pageId = usePageId();
-  const [draft, setDraft] = useState<ContentBlock>(
+  const [initial] = useState<ContentBlock>(
     () => (stored && fromBlockRow({ ...stored, type })) || blank(type),
   );
+  const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const set = (patch: Partial<ContentBlock>) =>
     setDraft((d) => ({ ...d, ...patch }) as ContentBlock);
 
   return (
     <form
+      ref={form}
       className="grid grid-cols-[minmax(0,1fr)] gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -101,9 +109,10 @@ export function ContentForm({
             : await addContentBlock(pageId, draft);
           if (!res.ok) {
             setErrors(res.fields ?? {});
-            setFormError(res.fields ? null : res.error);
+            toast.error(res.fields ? "Check the highlighted fields." : res.error);
             return;
           }
+          toast.success(stored ? "Block saved." : "Block added.");
           onDone();
         });
       }}
@@ -111,7 +120,6 @@ export function ContentForm({
       <p className="text-sm font-medium text-ink-100">
         {stored ? "Edit" : "New"} {CONTENT_LABELS[type].toLowerCase()} block
       </p>
-      {formError ? <Alert tone="error">{formError}</Alert> : null}
 
       {draft.type === "text" ? (
         <>
@@ -391,12 +399,23 @@ export function ContentForm({
 
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
-          Cancel
+          {stored ? "Close" : "Cancel"}
         </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : stored ? "Save" : "Add block"}
-        </Button>
+        {stored ? null : (
+          <Button type="submit" disabled={pending}>
+            {pending ? "Adding…" : "Add block"}
+          </Button>
+        )}
       </div>
+      {stored ? (
+        <UnsavedBar
+          spacer={false}
+          dirty={dirty}
+          saving={pending}
+          onReset={onReset}
+          onSave={() => form.current?.requestSubmit()}
+        />
+      ) : null}
     </form>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/ui/toast";
 import { Loader2, Upload, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { acceptFor, isVideo, MEDIA_KINDS, type MediaKind } from "@/lib/media";
@@ -58,7 +59,9 @@ export function MediaUpload({
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
   const limit = Math.round(MEDIA_KINDS[kind].maxBytes / 2 ** 20);
 
   return (
@@ -128,11 +131,6 @@ export function MediaUpload({
       <p className="text-xs text-ink-400">
         {hint ? `${hint} ` : ""}Up to {limit} MB.
       </p>
-      {error ? (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -595,3 +595,10 @@ select.dropdown option {
     animation: none;
   }
 }
+
+/* The toast stack is a popover where browsers support it; hidden while it has nothing to show. */
+@supports selector(:popover-open) {
+  [data-toaster]:not(:popover-open) {
+    display: none;
+  }
+}

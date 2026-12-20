@@ -1,58 +1,37 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import type { ProfileExtras } from "@/lib/validation/details";
-import { saveExtras } from "./actions";
-import { usePageId } from "./page-context";
 import { Switch } from "./controls";
 
 const QUICK_EMOJI = ["🎧", "🎮", "💻", "🎨", "✈️", "📚", "🌙", "🔥"];
 
-/** Pronouns, location, status, view counter and live integrations. Controlled for the preview. */
+/**
+ * Pronouns, location, status, view counter and live integrations. Controlled for the preview and
+ * saved by the editor from the unsaved-changes bar.
+ */
 export function ExtrasForm({
   values,
   onChange,
+  errors,
   lastfmAvailable,
   published,
 }: {
   values: ProfileExtras;
   onChange: (v: ProfileExtras) => void;
+  errors: Record<string, string>;
   lastfmAvailable: boolean;
   published: boolean;
 }) {
-  const pageId = usePageId();
-  const [saved, setSaved] = useState(values);
-  const [justSaved, setJustSaved] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [pending, start] = useTransition();
-  const dirty = JSON.stringify(values) !== JSON.stringify(saved);
-  const edit = (patch: Partial<ProfileExtras>) => {
-    setJustSaved(false);
-    onChange({ ...values, ...patch });
-  };
+  const edit = (patch: Partial<ProfileExtras>) => onChange({ ...values, ...patch });
 
   return (
     <Glass as="section" aria-labelledby="extras-heading" className="p-4 sm:p-5">
       <h2 id="extras-heading" className="font-medium">
         Details and live status
       </h2>
-      <form
-        className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          start(async () => {
-            const res = await saveExtras(pageId, values);
-            if (res.ok) {
-              setSaved(values);
-              setJustSaved(true);
-              setErrors({});
-            } else setErrors(res.fields ?? { form: res.error });
-          });
-        }}
-      >
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
           <Field
             label="Pronouns"
@@ -161,19 +140,7 @@ export function ExtrasForm({
             <p className="text-sm text-ink-400">Live status appears once your page is published.</p>
           ) : null}
         </fieldset>
-
-        <div className="flex items-center justify-end gap-3">
-          {errors.form ? <span className="mr-auto text-sm text-danger">{errors.form}</span> : null}
-          {justSaved && !dirty ? (
-            <span role="status" className="text-sm text-success">
-              Saved
-            </span>
-          ) : null}
-          <Button type="submit" size="sm" disabled={!dirty || pending}>
-            {pending ? "Saving…" : "Save"}
-          </Button>
-        </div>
-      </form>
+      </div>
     </Glass>
   );
 }

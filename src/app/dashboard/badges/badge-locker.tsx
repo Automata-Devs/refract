@@ -3,9 +3,9 @@
 import { Check } from "lucide-react";
 import { useState, useTransition } from "react";
 import { BadgeArt } from "@/components/profile/badges";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { cn } from "@/lib/cn";
 import { BADGES, type Badge } from "@/lib/validation/details";
 import { saveBadges } from "../actions";
@@ -16,15 +16,17 @@ export function BadgeLocker({ owned, hidden }: { owned: Badge[]; hidden: Badge[]
   const pageId = usePageId();
   const [off, setOff] = useState(hidden);
   const [saved, setSaved] = useState(hidden);
-  const [justSaved, setJustSaved] = useState(false);
-  const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const dirty = JSON.stringify([...off].sort()) !== JSON.stringify([...saved].sort());
   const equipped = owned.filter((b) => !off.includes(b));
-  const toggle = (b: Badge) => {
-    setJustSaved(false);
-    setOff(off.includes(b) ? off.filter((x) => x !== b) : [...off, b]);
-  };
+  const toggle = (b: Badge) => setOff(off.includes(b) ? off.filter((x) => x !== b) : [...off, b]);
+  const save = () =>
+    start(async () => {
+      const res = await saveBadges(pageId, { hiddenBadges: off });
+      if (!res.ok) return void toast.error(res.error);
+      setSaved(off);
+      toast.success("Badges saved.");
+    });
 
   return (
     <Glass as="section" prism aria-labelledby="your-badges" className="p-4 sm:p-5">
@@ -38,19 +40,14 @@ export function BadgeLocker({ owned, hidden }: { owned: Badge[]; hidden: Badge[]
       </div>
 
       {owned.length ? (
-        <form
-          className="mt-4 grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError("");
-            start(async () => {
-              const res = await saveBadges(pageId, { hiddenBadges: off });
-              if (!res.ok) return setError(res.error);
-              setSaved(off);
-              setJustSaved(true);
-            });
-          }}
-        >
+        <div className="mt-4 grid gap-4">
+          <UnsavedBar
+            spacer={false}
+            dirty={dirty}
+            saving={pending}
+            onReset={() => setOff(saved)}
+            onSave={save}
+          />
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-2">
             {owned.map((b) => {
               const on = !off.includes(b);
@@ -112,17 +109,8 @@ export function BadgeLocker({ owned, hidden }: { owned: Badge[]; hidden: Badge[]
                 <span className="text-ink-300">no badges</span>
               )}
             </p>
-            {justSaved && !dirty ? (
-              <span role="status" className="text-sm text-success">
-                Saved
-              </span>
-            ) : null}
-            <Button type="submit" size="sm" disabled={!dirty || pending}>
-              {pending ? "Saving…" : "Save badges"}
-            </Button>
           </div>
-          {error ? <Alert>{error}</Alert> : null}
-        </form>
+        </div>
       ) : (
         <p className="mt-3 text-sm text-ink-400">
           You haven&apos;t unlocked any badges yet. See how to get them below.

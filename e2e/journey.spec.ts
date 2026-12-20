@@ -1,7 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { neon } from "@neondatabase/serverless";
 import { expect, test, type Page } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink, signupUrl, totp } from "./helpers";
+import {
+  cspViolations,
+  expectAccessible,
+  latestEmailLink,
+  signupUrl,
+  saveChanges,
+  toastOf,
+  totp,
+} from "./helpers";
 
 // Needs a database (local .env.local points at the Neon dev branch). Skipped in CI without one.
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
@@ -78,14 +86,13 @@ test("register → verify → build page → publish → visit → click → del
   await go(page, "Profile");
   await page.getByLabel("Display name").fill("E2E Tester");
   await page.getByLabel("Bio").fill("Testing <b>everything</b>");
-  await page.getByRole("region", { name: "Profile" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   const extras = page.getByRole("region", { name: "Details and live status" });
   await extras.getByLabel("Pronouns").fill("they/them");
   await extras.getByRole("button", { name: "Use 🎧" }).click();
   await extras.getByLabel("Status text").fill("Testing things");
-  await extras.getByRole("button", { name: "Save" }).click();
-  await expect(extras.getByRole("status")).toHaveText("Saved");
+  // Both cards are saved together from the bar.
+  await saveChanges(page);
+  await expect(toastOf(page, "Changes saved.")).toBeVisible();
 
   await go(page, "Links");
   // Add two links back to back without waiting: the second must not be lost to the first's refresh.
@@ -121,10 +128,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByRole("list", { name: "Your links" }).getByRole("listitem")).toHaveCount(3);
   await page.getByRole("button", { name: "Edit First link" }).click();
   await page.getByRole("switch", { name: /Feature this link/ }).check({ force: true });
-  await page
-    .getByRole("region", { name: "Links" })
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await saveChanges(page);
   await expect(page.getByLabel("Featured")).toBeVisible();
 
   // Creator tools: a password, a click limit, a short link and campaign tags on one link.
@@ -137,10 +141,11 @@ test("register → verify → build page → publish → visit → click → del
   await linkForm.getByLabel("Clicks allowed").fill("5");
   await linkForm.getByLabel("Short link").fill(code);
   await linkForm.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
-  await linkForm.getByRole("button", { name: "Save", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Unsaved changes" });
+  await bar.getByRole("button", { name: "Save Changes" }).click();
   await expect(linkForm.getByText("Use at least 4 characters")).toBeVisible();
   await linkForm.getByLabel("Password").fill("hunter22");
-  await linkForm.getByRole("button", { name: "Save", exact: true }).click();
+  await saveChanges(page);
   const firstRow = page.getByRole("list", { name: "Your links" }).getByRole("listitem").filter({
     hasText: "First link",
   });
@@ -162,9 +167,8 @@ test("register → verify → build page → publish → visit → click → del
   // Appearance: preview updates before saving; the public page only after.
   await go(page, "Appearance");
   await page.getByRole("button", { name: /Paper/ }).click();
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
-  await page.getByRole("button", { name: "Save appearance" }).click();
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeVisible();
+  await saveChanges(page);
 
   // Keep the look as a named theme, switch away, then bring it back.
   const themes = page.getByRole("region", { name: "Themes" });
@@ -174,10 +178,10 @@ test("register → verify → build page → publish → visit → click → del
   await expect(themes.getByRole("button", { name: "Apply Paper days" })).toBeVisible();
   await themes.getByRole("radio", { name: /Templates/ }).click();
   await themes.getByRole("button", { name: "Neon" }).click();
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeVisible();
   await themes.getByRole("radio", { name: /My themes/ }).click();
   await themes.getByRole("button", { name: "Apply Paper days" }).click();
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeHidden();
 
   // The Share screen shows the share card and a QR code.
   await go(page, "Share");
@@ -410,13 +414,12 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("tab", { name: "Layout" }).click();
   await page.getByRole("radio", { name: /Bento/ }).click();
   await page.getByRole("tab", { name: "Media & entry" }).click();
-  // The sticky save bar can sit over the switch, so click it directly rather than by position.
+  // The save bar can sit over the switch, so click it directly rather than by position.
   const enter = page.getByRole("switch", { name: "Show an enter screen" });
   await enter.dispatchEvent("click");
   await expect(enter).toBeChecked();
   await page.getByLabel("Text", { exact: true }).fill("Come on in");
-  await page.getByRole("button", { name: "Save appearance" }).click();
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await saveChanges(page);
   const guest = await browser.newPage();
   await guest.goto(`/${username}`);
   await expect(guest.locator("[data-layout=bento]")).toBeVisible();
@@ -434,8 +437,8 @@ test("register → verify → build page → publish → visit → click → del
   await expect(early).toHaveAttribute("aria-pressed", "true");
   await early.click();
   await expect(early).toHaveAttribute("aria-pressed", "false");
-  await mine.getByRole("button", { name: "Save badges" }).click();
-  await expect(mine.getByRole("status")).toHaveText("Saved");
+  await saveChanges(page);
+  await expect(toastOf(page, "Badges saved.")).toBeVisible();
   await expect(page.getByRole("region", { name: "All badges" })).toContainText(
     "Reach 1,000 views with Show view count turned on.",
   );
@@ -444,8 +447,7 @@ test("register → verify → build page → publish → visit → click → del
   await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
-  await details.getByRole("button", { name: "Save" }).click();
-  await expect(details.getByRole("status")).toHaveText("Saved");
+  await saveChanges(page);
   const adult = await browser.newPage();
   await adult.goto(`/${username}`);
   const warning = adult.getByRole("dialog", { name: "Sensitive content" });
@@ -538,7 +540,7 @@ test("password reset and two-step login", async ({ page }, info) => {
   const key = (await section.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/).textContent())!;
   await section.getByLabel("6-digit code").fill("000000");
   await section.getByRole("button", { name: "Turn on" }).click();
-  await expect(section.getByRole("alert")).toContainText("doesn't match");
+  await expect(toastOf(page, /doesn't match/)).toBeVisible();
   await section.getByLabel("6-digit code").fill(totp(key));
   await section.getByRole("button", { name: "Turn on" }).click();
   const codes = await section.getByRole("list", { name: "Backup codes" }).getByRole("listitem");

@@ -7,6 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 
 type Step =
@@ -102,11 +103,12 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
 export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ name: "idle" });
-  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
   const finish = () => {
     setStep({ name: "idle" });
-    setError(null);
     router.refresh();
   };
 
@@ -122,7 +124,7 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
           start(async () => {
             const res = await authClient.twoFactor.verifyTotp({ code });
             if (res.error) return setError("That code doesn't match. Try the newest one.");
-            setError(null);
+            toast.success("Two-step login is on.");
             setStep({ name: "codes", codes: step.codes });
           });
         }}
@@ -141,7 +143,6 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
             </p>
           </div>
         </div>
-        {error ? <Alert>{error}</Alert> : null}
         <div className="flex flex-wrap items-end gap-2">
           <Field
             label="6-digit code"
@@ -180,22 +181,20 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
               const res = await authClient.twoFactor.enable({ password, issuer: "Refract" });
               if (res.error || !res.data) return setError("That password isn't right.");
               const data = res.data as { totpURI: string; backupCodes: string[] };
-              setError(null);
               setStep({ name: "scan", uri: data.totpURI, codes: data.backupCodes });
             } else if (step.action === "disable") {
               const res = await authClient.twoFactor.disable({ password });
               if (res.error) return setError("That password isn't right.");
+              toast.success("Two-step login is off.");
               finish();
             } else {
               const res = await authClient.twoFactor.generateBackupCodes({ password });
               if (res.error || !res.data) return setError("That password isn't right.");
-              setError(null);
               setStep({ name: "codes", codes: res.data.backupCodes });
             }
           });
         }}
       >
-        {error ? <Alert>{error}</Alert> : null}
         <Field
           label="Your password"
           name="password"
@@ -217,7 +216,6 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
             size="sm"
             onClick={() => {
               setStep({ name: "idle" });
-              setError(null);
             }}
           >
             Cancel

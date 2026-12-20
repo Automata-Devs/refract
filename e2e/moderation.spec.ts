@@ -1,6 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink, signupUrl } from "./helpers";
+import {
+  cspViolations,
+  expectAccessible,
+  latestEmailLink,
+  saveChanges,
+  signupUrl,
+} from "./helpers";
 
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 // Three sign-ups per run, so this runs once, on desktop.
@@ -46,13 +52,12 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
 
     // Auto-mod refuses a clear rule break, on the field, with the reason.
     await me.goto("/dashboard/profile");
-    const profileForm = me.getByRole("region", { name: "Profile" });
+    const bar = me.getByRole("region", { name: "Unsaved changes" });
     await me.getByLabel("Bio").fill("haters can kys");
-    await profileForm.getByRole("button", { name: "Save" }).click();
+    await bar.getByRole("button", { name: "Save Changes" }).click();
     await expect(me.getByText(/aren't allowed|isn't allowed|not allowed/i).first()).toBeVisible();
     await me.getByLabel("Bio").fill("I make music.");
-    await profileForm.getByRole("button", { name: "Save" }).click();
-    await expect(me.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+    await saveChanges(me);
 
     // Someone reports the page; a moderator claims it and bans for 3 days.
     await mod2.goto(`/contact?profile=${name}`);

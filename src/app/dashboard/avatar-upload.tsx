@@ -3,6 +3,7 @@
 import { ImageUp, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { removeAvatar, uploadAvatar } from "./actions";
 import { usePageId } from "./page-context";
 
@@ -50,7 +51,9 @@ export function AvatarUpload({
 }) {
   const pageId = usePageId();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (message: string | null) => {
+    if (message) toast.error(message);
+  };
   const [pending, start] = useTransition();
 
   return (
@@ -88,6 +91,7 @@ export function AvatarUpload({
                 start(async () => {
                   const res = await removeAvatar(pageId);
                   setError(res.ok ? null : res.error);
+                  if (res.ok) toast.success("Avatar removed.");
                 })
               }
             >
@@ -120,16 +124,11 @@ export function AvatarUpload({
               form.set("page", pageId);
               const res = await uploadAvatar(form).catch(() => null);
               setError(res?.ok ? null : (res?.error ?? "Upload failed. Try again."));
+              if (res?.ok) toast.success("Avatar updated.");
             });
           }}
         />
-        {error ? (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
-        ) : (
-          <p className="text-sm text-ink-400">Square images work best. We strip location data.</p>
-        )}
+        <p className="text-sm text-ink-400">Square images work best. We strip location data.</p>
       </div>
     </div>
   );

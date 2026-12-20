@@ -4,6 +4,7 @@ import { Check, Copy, Download, Pencil, Save, Trash2, Upload } from "lucide-reac
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
+import { toast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { themeFile, themeFileName, SAVED_THEMES_MAX } from "@/lib/theme-file";
@@ -258,7 +259,8 @@ export function ThemeLibrary({
   const [view, setView] = useState<"templates" | "mine">("templates");
   const [category, setCategory] = useState<TemplateCategory | "all">("all");
   const [name, setName] = useState("");
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const setStatus = (s: { ok: boolean; text: string } | null) =>
+    s && (s.ok ? toast.success(s.text) : toast.error(s.text));
   const [pending, start] = useTransition();
   const file = useRef<HTMLInputElement>(null);
 
@@ -293,10 +295,7 @@ export function ThemeLibrary({
             { value: "templates", label: `Templates (${TEMPLATES.length})` },
             { value: "mine", label: `My themes (${saved.length})` },
           ]}
-          onChange={(v) => {
-            setView(v);
-            setStatus(null);
-          }}
+          onChange={setView}
         />
       </div>
 
@@ -391,7 +390,7 @@ export function ThemeLibrary({
                     onChange(s.theme);
                     setStatus({
                       ok: true,
-                      text: `Applied “${s.name}”. Save appearance to publish it.`,
+                      text: `Applied “${s.name}”. Save your changes to publish it.`,
                     });
                   }}
                 />
@@ -442,22 +441,13 @@ export function ThemeLibrary({
                 : "";
               setStatus({
                 ok: true,
-                text: `Imported “${res.name}”. Save appearance to publish it.${note}`,
+                text: `Imported “${res.name}”. Save your changes to publish it.${note}`,
               });
               return { ok: true };
             }, "");
           }}
         />
       </div>
-      <p
-        role="status"
-        className={cn(
-          "text-sm empty:hidden",
-          status?.ok === false ? "text-danger" : "text-ink-300",
-        )}
-      >
-        {status?.text}
-      </p>
     </Glass>
   );
 }

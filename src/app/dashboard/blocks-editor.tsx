@@ -37,11 +37,12 @@ import {
   Trash2,
   Type,
 } from "lucide-react";
-import { useState, useTransition, type ComponentProps } from "react";
-import { Alert } from "@/components/ui/alert";
+import { useRef, useState, useTransition, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
 import { CONTENT_TYPES, type ContentType } from "@/lib/validation/blocks";
@@ -106,7 +107,6 @@ function AddForms() {
   const pageId = usePageId();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<"header" | "embed" | "import" | ContentType | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   return (
@@ -121,6 +121,7 @@ function AddForms() {
             const res = await addLink(pageId, values);
             if (!res.ok) return setErrors(res.fields ?? { url: res.error });
             setErrors({});
+            toast.success("Link added.");
             // Clear only if the user hasn't started typing the next link meanwhile.
             const now = Object.fromEntries(new FormData(formEl));
             if (now.title === values.title && now.url === values.url) formEl.reset();
@@ -169,7 +170,7 @@ function AddForms() {
           <ImportLinks
             onDone={(message) => {
               setExtra(null);
-              setNotice(message ?? null);
+              if (message) toast.success(message);
             }}
           />
         </div>
@@ -179,14 +180,7 @@ function AddForms() {
         </div>
       ) : (
         <div className="flex flex-wrap gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setNotice(null);
-              setExtra("import");
-            }}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setExtra("import")}>
             <Import className="size-4" aria-hidden />
             Import links
           </Button>
@@ -209,11 +203,6 @@ function AddForms() {
           })}
         </div>
       )}
-      {notice ? (
-        <Alert tone="success" className="text-sm">
-          {notice}
-        </Alert>
-      ) : null}
     </div>
   );
 }
@@ -266,6 +255,7 @@ function EmbedForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** Adds a section header, or (with `initial`) renames one from the unsaved-changes bar. */
 function HeaderForm({
   initial,
   submitLabel,
@@ -279,8 +269,12 @@ function HeaderForm({
 }) {
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
+  const editing = initial !== undefined;
+  const [title, setTitle] = useState(initial ?? "");
+  const form = useRef<HTMLFormElement>(null);
   return (
     <form
+      ref={form}
       className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
       onSubmit={(e) => {
         e.preventDefault();
@@ -288,13 +282,15 @@ function HeaderForm({
         start(async () => {
           const res = await onSubmit({ title });
           setError(res.ok ? undefined : (res.fields?.title ?? res.error));
+          if (res.ok) toast.success(editing ? "Header saved." : "Header added.");
         });
       }}
     >
       <Field
         label="Header text"
         name="title"
-        defaultValue={initial}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
         maxLength={LINK_TITLE_MAX}
         placeholder="Music"
         error={error}
@@ -302,14 +298,33 @@ function HeaderForm({
         autoFocus
       />
       <div className="flex gap-2 sm:pt-[1.625rem]">
-        <Button type="submit" disabled={pending} className="flex-1 sm:flex-none">
-          {submitLabel}
-        </Button>
+        {editing ? null : (
+          <Button type="submit" disabled={pending} className="flex-1 sm:flex-none">
+            {submitLabel}
+          </Button>
+        )}
         <Button variant="ghost" onClick={onCancel}>
-          Cancel
+          {editing ? "Close" : "Cancel"}
         </Button>
       </div>
+      {editing ? (
+        <UnsavedBar
+          spacer={false}
+          dirty={title !== initial}
+          saving={pending}
+          onReset={() => setTitle(initial)}
+          onSave={() => form.current?.requestSubmit()}
+        />
+      ) : null}
     </form>
+  );
+}
+
+/** Remounting the form is how Reset puts every field (some keep their own state) back. */
+function LinkSettingsPanel(props: { link: EditorBlock; slug: string; onDone: () => void }) {
+  const [generation, setGeneration] = useState(0);
+  return (
+    <LinkSettingsForm key={generation} {...props} onReset={() => setGeneration((g) => g + 1)} />
   );
 }
 
@@ -317,11 +332,21 @@ function LinkSettingsForm({
   link,
   slug,
   onDone,
+  onReset,
 }: {
   link: EditorBlock;
   slug: string;
   onDone: () => void;
+  onReset: () => void;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [dirty, setDirty] = useState(false);
+  const touched =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      setDirty(true);
+      set(v);
+    };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [featured, setFeatured] = useState(link.featured);
   const isLink = link.type === "link";
@@ -331,7 +356,9 @@ function LinkSettingsForm({
   const [pending, start] = useTransition();
   return (
     <form
+      ref={form}
       className="grid grid-cols-[minmax(0,1fr)] gap-4"
+      onChange={() => setDirty(true)}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -349,7 +376,11 @@ function LinkSettingsForm({
           const a = changed ? await updateLink(link.id, content) : ({ ok: true } as const);
           const b = a.ok ? await updateLinkSettings(link.id, settings) : a;
           const c = b.ok && isLink ? await updateLinkAccess(link.id, accessInput(access)) : b;
-          if (!c.ok) return setErrors(c.fields ?? { url: c.error });
+          if (!c.ok) {
+            toast.error(c.fields ? "Check the highlighted fields." : c.error);
+            return setErrors(c.fields ?? { url: c.error });
+          }
+          toast.success("Link saved.");
           onDone();
         });
       }}
@@ -379,7 +410,7 @@ function LinkSettingsForm({
         <LinkIconPicker
           url={url}
           value={readLinkIcon(link.data)}
-          onChange={setIcon}
+          onChange={touched(setIcon)}
           error={errors.icon}
         />
       ) : null}
@@ -387,7 +418,7 @@ function LinkSettingsForm({
         label="Feature this link"
         description="Highlights it in your accent colour."
         checked={featured}
-        onChange={setFeatured}
+        onChange={touched(setFeatured)}
       />
       <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium text-ink-200">
@@ -408,16 +439,25 @@ function LinkSettingsForm({
         />
       </fieldset>
       {isLink ? (
-        <LinkAccessFields data={link.data} value={access} onChange={setAccess} errors={errors} />
+        <LinkAccessFields
+          data={link.data}
+          value={access}
+          onChange={touched(setAccess)}
+          errors={errors}
+        />
       ) : null}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
+          Close
         </Button>
       </div>
+      <UnsavedBar
+        spacer={false}
+        dirty={dirty}
+        saving={pending}
+        onReset={onReset}
+        onSave={() => form.current?.requestSubmit()}
+      />
     </form>
   );
 }
@@ -517,7 +557,7 @@ function SortableBlock({
         isHeader ? (
           <HeaderForm
             initial={block.title}
-            submitLabel="Save"
+            submitLabel="Save header"
             onCancel={() => onEdit(false)}
             onSubmit={async (v) => {
               const res = await updateHeader(block.id, v);
@@ -528,7 +568,7 @@ function SortableBlock({
         ) : content ? (
           <ContentForm type={content} stored={block} onDone={() => onEdit(false)} />
         ) : (
-          <LinkSettingsForm link={block} slug={slug} onDone={() => onEdit(false)} />
+          <LinkSettingsPanel link={block} slug={slug} onDone={() => onEdit(false)} />
         )
       ) : (
         <div className="flex items-center gap-1.5">
@@ -632,7 +672,6 @@ export function BlocksEditor({
 }) {
   const pageId = usePageId();
   const [editing, setEditing] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -643,8 +682,10 @@ export function BlocksEditor({
     onOptimistic(next);
     start(async () => {
       const res = await fn();
-      setError(res.ok ? null : res.error);
-      if (!res.ok) onRollback();
+      if (!res.ok) {
+        toast.error(res.error);
+        onRollback();
+      }
     });
   };
 
@@ -671,7 +712,6 @@ export function BlocksEditor({
       <div className="mt-4">
         <AddForms />
       </div>
-      {error ? <Alert className="mt-4">{error}</Alert> : null}
 
       {blocks.length === 0 ? (
         <p className="mt-6 rounded-(--radius-control) border border-dashed border-white/10 p-6 text-center text-sm text-ink-400">

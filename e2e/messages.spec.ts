@@ -1,6 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { cspViolations, expectAccessible, latestEmailLink, signupUrl } from "./helpers";
+import {
+  cspViolations,
+  expectAccessible,
+  latestEmailLink,
+  saveChanges,
+  signupUrl,
+} from "./helpers";
 
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 // Two sign-ups per run, so this runs once, on desktop; the phone layout is checked at 360px below.
@@ -119,7 +125,7 @@ test("request → accept → reply → report and block", async ({ browser }) =>
     await bob.goto("/dashboard/settings");
     await bob.getByRole("radio", { name: /Nobody/ }).check();
     await expect(bob.getByRole("radio", { name: /Nobody/ })).toBeChecked();
-    await bob.waitForLoadState("networkidle");
+    await saveChanges(bob);
     await alice.goto(`/${bobName}`);
     await expect(alice.getByRole("link", { name: "Message" })).toHaveCount(0);
     expect(csp).toEqual([]);

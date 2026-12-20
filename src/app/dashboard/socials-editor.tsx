@@ -2,11 +2,11 @@
 
 import { Globe, Mail, Phone, Plus, X } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Alert } from "@/components/ui/alert";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { platformOf } from "@/lib/platforms";
 import { addSocial, deleteLink } from "./actions";
 import { usePageId } from "./page-context";
@@ -32,7 +32,6 @@ export function SocialsEditor({
 }) {
   const pageId = usePageId();
   const [error, setError] = useState<string>();
-  const [listError, setListError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   return (
@@ -52,7 +51,10 @@ export function SocialsEditor({
           start(async () => {
             const res = await addSocial(pageId, { url });
             setError(res.ok ? undefined : (res.fields?.url ?? res.error));
-            if (res.ok) form.reset();
+            if (res.ok) {
+              form.reset();
+              toast.success("Icon added.");
+            }
           });
         }}
       >
@@ -73,7 +75,6 @@ export function SocialsEditor({
           </Button>
         </div>
       </form>
-      {listError ? <Alert className="mt-4">{listError}</Alert> : null}
       {socials.length > 0 ? (
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Your social icons">
           {socials.map((s) => {
@@ -94,8 +95,10 @@ export function SocialsEditor({
                     onOptimistic(socials.filter((x) => x.id !== s.id));
                     start(async () => {
                       const res = await deleteLink(s.id);
-                      setListError(res.ok ? null : res.error);
-                      if (!res.ok) onRollback();
+                      if (!res.ok) {
+                        toast.error(res.error);
+                        onRollback();
+                      } else toast.success(`${name} removed.`);
                     });
                   }}
                 >

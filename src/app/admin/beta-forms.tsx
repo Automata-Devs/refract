@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { Field } from "@/components/ui/input";
 import { createInviteCodes, sendWaitlistInvite } from "./actions";
 
@@ -35,7 +36,6 @@ const link = (origin: string, code: string) => `${origin}/invite?code=${encodeUR
 export function CreateInvitesForm({ origin }: { origin: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
   return (
     <div className="grid gap-4">
@@ -47,8 +47,10 @@ export function CreateInvitesForm({ origin }: { origin: string }) {
           setPending(true);
           const res = await createInviteCodes(Object.fromEntries(form));
           setPending(false);
-          if (!res.ok) return setError(res.error);
-          setError(null);
+          if (!res.ok) return void toast.error(res.error);
+          toast.success(
+            res.message?.includes("\n") ? "Invite codes created." : "Invite code created.",
+          );
           setCodes(res.message?.split("\n") ?? []);
           router.refresh();
         }}
@@ -75,7 +77,6 @@ export function CreateInvitesForm({ origin }: { origin: string }) {
           {pending ? "Creating…" : "Create"}
         </Button>
       </form>
-      {error ? <Alert>{error}</Alert> : null}
       {codes.length ? (
         <Alert tone="success">
           <span className="grid gap-2">
@@ -113,10 +114,13 @@ export function SendInviteButton({ id }: { id: string }) {
           setPending(true);
           const res = await sendWaitlistInvite({ id });
           setPending(false);
+          if (!res.ok) toast.error(res.error);
+          else toast.success(res.message ?? "Invite sent.");
+          // A link to copy (when the email couldn't be sent) stays next to the button.
           setResult(
-            res.ok
-              ? { ok: true, text: res.message ?? "Invite sent." }
-              : { ok: false, text: res.error },
+            res.ok && /https?:\/\//.test(res.message ?? "")
+              ? { ok: true, text: res.message ?? "" }
+              : null,
           );
           router.refresh();
         }}

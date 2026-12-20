@@ -2,16 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
 
-type Status = { tone: "error" | "success"; text: string } | null;
+type Status = { tone: "error" | "success"; text: string };
+const setStatus = (s: Status) =>
+  s.tone === "success" ? toast.success(s.text) : toast.error(s.text);
 
 export function ChangePasswordForm() {
-  const [status, setStatus] = useState<Status>(null);
   const [pending, setPending] = useState(false);
   return (
     <form
@@ -35,7 +36,6 @@ export function ChangePasswordForm() {
         });
       }}
     >
-      {status ? <Alert tone={status.tone}>{status.text}</Alert> : null}
       <Field
         label="Current password"
         name="current"
@@ -61,10 +61,8 @@ export function ChangePasswordForm() {
 }
 
 export function SignOutOthers() {
-  const [status, setStatus] = useState<Status>(null);
   return (
     <div className="grid gap-3">
-      {status ? <Alert tone={status.tone}>{status.text}</Alert> : null}
       <Button
         variant="glass"
         size="sm"
@@ -93,7 +91,6 @@ export function DeleteAccount({
 }) {
   const router = useRouter();
   const [confirmText, setConfirmText] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   return (
     <form
@@ -104,7 +101,7 @@ export function DeleteAccount({
         setPending(true);
         const res = await authClient.deleteUser(needsPassword ? { password } : {});
         if (res.error) {
-          setError(authErrorMessage(res.error));
+          toast.error(authErrorMessage(res.error));
           setPending(false);
           return;
         }
@@ -112,7 +109,6 @@ export function DeleteAccount({
         router.refresh();
       }}
     >
-      {error ? <Alert>{error}</Alert> : null}
       <Field
         label={`Type ${username} to confirm`}
         name="confirm"
