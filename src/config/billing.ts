@@ -9,7 +9,7 @@ import { limit } from "./plans";
  * billing pages say Refract+ isn't on sale yet. Set it to true to start selling.
  */
 export const billing = {
-  onSale: false,
+  onSale: true,
   name: "Refract+",
   currency: "EUR",
   /** Shown on the site. The real prices are the Polar products'; keep them the same. */

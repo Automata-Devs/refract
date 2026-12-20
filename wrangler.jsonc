@@ -39,5 +39,8 @@
   // Workers AI for auto-moderation (Llama Guard for text, a vision model for uploads). Billed per
   // use beyond the free daily allowance; nothing is kept by Cloudflare.
   "ai": { "binding": "AI" },
-  "vars": { "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev" },
+  "vars": {
+    "NEXT_PUBLIC_APP_URL": "https://refract.owengjaltema2.workers.dev",
+    "POLAR_SERVER": "production",
+  },
 }
