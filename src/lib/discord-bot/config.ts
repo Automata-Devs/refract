@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROFILE_ACTIONS } from "./media";
 
 /**
  * The Refract bot's settings for its one server, saved in the DiscordGateway Durable Object and
@@ -43,6 +44,12 @@ export const automodConfig = z.object({
   timeoutMinutes: z.number().int().min(0).max(40_320).catch(0).default(0),
   /** Also check messages with Workers AI, like the site's auto-mod. Removes what it flags. */
   ai: z.boolean().catch(false).default(false),
+  /** With the AI check: pictures in messages too (uploads, GIFs, stickers, a still of videos). */
+  aiMedia: z.boolean().catch(true).default(true),
+  /** With the AI check: names, avatars and banners, when people join or change them. */
+  aiProfiles: z.boolean().catch(true).default(true),
+  /** What happens to a flagged profile, on top of an alert and a fixed nickname. */
+  profileAction: z.enum(PROFILE_ACTIONS).catch("alert").default("alert"),
   alertChannel: channel,
   exemptRoles: ids(20),
   exemptChannels: ids(50),

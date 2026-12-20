@@ -22,6 +22,7 @@ const NEEDED: [PermName, string][] = [
   ["MANAGE_MESSAGES", "Manage Messages"],
   ["MANAGE_CHANNELS", "Manage Channels"],
   ["MANAGE_ROLES", "Manage Roles"],
+  ["MANAGE_NICKNAMES", "Manage Nicknames (fixes names the AI check flags)"],
   ["MANAGE_GUILD", "Manage Server (for AutoMod)"],
   ["VIEW_CHANNEL", "View Channels"],
   ["SEND_MESSAGES", "Send Messages"],

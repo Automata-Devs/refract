@@ -9,6 +9,9 @@ import type { CachedMessage, CaseKind, ModCase } from "../../src/lib/discord-bot
 /** How long message copies are kept for the logs. */
 export const MESSAGE_TTL_MS = 7 * 86_400_000;
 
+/** How long a checked profile name or picture is remembered. */
+export const SEEN_TTL_MS = 90 * 86_400_000;
+
 type Row = Record<string, SqlStorageValue>;
 
 export class Store {
@@ -44,6 +47,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS entries (
         message_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (message_id, user_id)
       );
+      CREATE TABLE IF NOT EXISTS ai_seen (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS tickets (
         channel_id TEXT PRIMARY KEY, number INTEGER NOT NULL, user_id TEXT NOT NULL,
         subject TEXT NOT NULL, created INTEGER NOT NULL, closed INTEGER
@@ -177,6 +181,21 @@ export class Store {
 
   pruneMessages(now: number) {
     this.sql.exec("DELETE FROM messages WHERE created < ?", now - MESSAGE_TTL_MS);
+  }
+
+  // AI checks: profile names and pictures already checked, so they aren't checked again.
+
+  seen(key: string) {
+    return !!this.first("SELECT 1 AS x FROM ai_seen WHERE key = ?", key);
+  }
+
+  markSeen(key: string, now: number) {
+    this.sql.exec("INSERT OR REPLACE INTO ai_seen (key, at) VALUES (?, ?)", key, now);
+  }
+
+  /** Forgets old checks, so a profile is looked at again now and then. */
+  pruneSeen(now: number) {
+    this.sql.exec("DELETE FROM ai_seen WHERE at < ?", now - SEEN_TTL_MS);
   }
 
   messageCount() {

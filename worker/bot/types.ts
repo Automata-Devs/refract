@@ -1,4 +1,5 @@
 import type { User } from "../../src/lib/discord-bot/format";
+import type { MediaAttachment, MediaEmbed, MediaSticker } from "../../src/lib/discord-bot/media";
 
 /** The parts of Discord's objects the bot reads. Everything else Discord sends is ignored. */
 
@@ -9,6 +10,7 @@ export type Member = {
   roles: string[];
   nick?: string | null;
   avatar?: string | null;
+  banner?: string | null;
   joined_at?: string;
   premium_since?: string | null;
   communication_disabled_until?: string | null;
@@ -37,7 +39,7 @@ export type Role = {
   managed: boolean;
 };
 
-export type Attachment = { url: string; filename: string };
+export type Attachment = MediaAttachment;
 
 export type Message = {
   id: string;
@@ -47,6 +49,8 @@ export type Message = {
   member?: Member;
   content: string;
   attachments?: Attachment[];
+  embeds?: MediaEmbed[];
+  sticker_items?: MediaSticker[];
   timestamp: string;
   webhook_id?: string;
   type?: number;

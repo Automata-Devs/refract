@@ -42,7 +42,7 @@ function fakeSql(db: DatabaseSync) {
   };
 }
 
-function setup() {
+function setup(env: Record<string, unknown> = {}) {
   const db = new DatabaseSync(":memory:");
   const kv = new Map<string, unknown>();
   const pending: Promise<unknown>[] = [];
@@ -55,7 +55,7 @@ function setup() {
     },
     waitUntil: (p: Promise<unknown>) => void pending.push(p),
   };
-  const bot = new Bot(ctx as never, { DISCORD_BOT_TOKEN: "token" });
+  const bot = new Bot(ctx as never, { DISCORD_BOT_TOKEN: "token", ...env } as never);
   const settle = async () => {
     while (pending.length) await pending.shift();
   };
@@ -64,13 +64,49 @@ function setup() {
 
 let calls: Call[] = [];
 let messageId = 0;
+let pictureFetches: string[] = [];
+
+/**
+ * A fake Workers AI: Llama Guard flags text with "hateword", and the vision model reads the
+ * picture's URL back from the data URL: "nsfw" is unsafe, "maybe" unsure, the rest safe.
+ */
+function fakeAi() {
+  const runs: string[] = [];
+  return {
+    runs,
+    run: vi.fn(async (model: string, input: { messages: { content: unknown }[] }) => {
+      runs.push(model);
+      const content = input.messages[0].content;
+      if (typeof content === "string")
+        return { response: content.includes("hateword") ? "unsafe\nS10" : "safe" };
+      const url = (content as { image_url?: { url: string } }[]).find((c) => c.image_url)!
+        .image_url!.url;
+      const seen = atob(url.split(",")[1]);
+      const verdict = seen.includes("nsfw") ? "unsafe" : seen.includes("maybe") ? "unsure" : "safe";
+      return { response: { verdict, category: verdict === "safe" ? "none" : "sexual" } };
+    }),
+  };
+}
 
 beforeEach(() => {
   calls = [];
+  pictureFetches = [];
   messageId = 0;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      // Pictures: the "image" is the URL itself, so the fake vision model can read it back.
+      if (
+        /discordapp\.(net|com)\/(attachments|stickers|avatars|banners|guilds)|images-ext/.test(url)
+      ) {
+        pictureFetches.push(url);
+        if (url.includes("noconvert") && url.includes("format=jpeg"))
+          return new Response("unsupported", { status: 415 });
+        return new Response(new TextEncoder().encode(url), {
+          status: 200,
+          headers: { "content-type": url.includes("format=webp") ? "image/webp" : "image/jpeg" },
+        });
+      }
       const path = url.replace("https://discord.com/api/v10", "");
       const method = init.method ?? "GET";
       let body: unknown = init.body;
@@ -109,6 +145,13 @@ beforeEach(() => {
           },
         ]);
       if (method === "GET" && path === `/guilds/${G}/auto-moderation/rules`) return json([]);
+      if (method === "GET" && path.startsWith(`/channels/${GENERAL}/messages/`))
+        return json({
+          id: path.split("/").at(-1),
+          channel_id: GENERAL,
+          author: { id: USER.target, username: "target" },
+          content: "look",
+        });
       return new Response(null, { status: 204 });
     }),
   );
@@ -491,5 +534,173 @@ describe("the Refract bot", () => {
     expect(created.map((c) => (c.body as { name: string }).name)).toContain(
       "Refract · Blocked words",
     );
+  });
+});
+
+describe("the AI check", () => {
+  const ALERTS = "200000000000000009";
+  const GUARD = "@cf/meta/llama-guard-3-8b";
+  async function aiBot(automod: Record<string, unknown> = {}) {
+    const ai = fakeAi();
+    const { bot } = setup({ AI: ai });
+    await ready(bot);
+    await bot.saveSection("moderation", { logChannel: LOG, dmMembers: false });
+    await bot.saveSection("automod", { enabled: true, ai: true, alertChannel: ALERTS, ...automod });
+    calls = [];
+    return { bot, ai };
+  }
+  let n = 0;
+  const message = (extra: Record<string, unknown>) => ({
+    id: `71000000000000${String(++n).padStart(4, "0")}`,
+    channel_id: GENERAL,
+    guild_id: G,
+    author: user(USER.target, "target"),
+    member: { roles: [ROLE.member] },
+    content: "",
+    timestamp: new Date().toISOString(),
+    ...extra,
+  });
+  const deleted = (id: string) =>
+    calls.some((c) => c.method === "DELETE" && c.path === `/channels/${GENERAL}/messages/${id}`);
+  const attachment = (name: string, type = "image/png") => ({
+    url: `https://cdn.discordapp.com/attachments/1/2/${name}`,
+    proxy_url: `https://media.discordapp.net/attachments/1/2/${name}?ex=1&hm=2`,
+    filename: name,
+    content_type: type,
+    width: 1000,
+    height: 1000,
+  });
+
+  it("removes an unsafe image, records a case and alerts staff", async () => {
+    const { bot } = await aiBot();
+    const m = message({ attachments: [attachment("nsfw.png")] });
+    await bot.onDispatch("MESSAGE_CREATE", m);
+    expect(deleted(m.id)).toBe(true);
+    expect(JSON.stringify(posts(LOG).at(-1)?.body)).toContain(
+      "image nsfw.png: nudity or sexual content",
+    );
+    expect(JSON.stringify(posts(ALERTS).at(-1)?.body)).toContain("removed a message");
+  });
+
+  it("checks a still of a video, falling back to WebP when JPEG isn't offered", async () => {
+    const { bot } = await aiBot();
+    const m = message({ attachments: [attachment("nsfw-noconvert.mp4", "video/mp4")] });
+    await bot.onDispatch("MESSAGE_CREATE", m);
+    expect(pictureFetches.some((u) => u.includes("format=jpeg"))).toBe(true);
+    expect(pictureFetches.some((u) => u.includes("format=webp"))).toBe(true);
+    expect(deleted(m.id)).toBe(true);
+  });
+
+  it("leaves a picture it isn't sure about and tells staff", async () => {
+    const { bot } = await aiBot();
+    const m = message({ attachments: [attachment("maybe.png")] });
+    await bot.onDispatch("MESSAGE_CREATE", m);
+    expect(deleted(m.id)).toBe(false);
+    expect(JSON.stringify(posts(ALERTS).at(-1)?.body)).toContain("was left up");
+  });
+
+  it("checks GIFs and link previews that arrive as an edit, once", async () => {
+    const { bot, ai } = await aiBot();
+    const m = message({ content: "look https://tenor.com/view/x" });
+    await bot.onDispatch("MESSAGE_CREATE", m);
+    const update = {
+      id: m.id,
+      channel_id: GENERAL,
+      guild_id: G,
+      embeds: [
+        { type: "gifv", thumbnail: { proxy_url: "https://images-ext-1.discordapp.net/nsfw.png" } },
+      ],
+    };
+    await bot.onDispatch("MESSAGE_UPDATE", update);
+    expect(deleted(m.id)).toBe(true);
+    const visionRuns = ai.runs.filter((r) => r !== GUARD).length;
+    await bot.onDispatch("MESSAGE_UPDATE", update);
+    expect(ai.runs.filter((r) => r !== GUARD).length).toBe(visionRuns);
+  });
+
+  it("skips pictures when that part is off, and skips staff entirely", async () => {
+    const { bot, ai } = await aiBot({ aiMedia: false });
+    const m = message({ attachments: [attachment("nsfw.png")] });
+    await bot.onDispatch("MESSAGE_CREATE", m);
+    expect(deleted(m.id)).toBe(false);
+    await bot.saveSection("automod", { enabled: true, ai: true });
+    const staff = message({
+      author: user(USER.mod, "mod"),
+      member: { roles: [ROLE.mod] },
+      content: "hateword",
+      attachments: [attachment("nsfw.png")],
+    });
+    await bot.onDispatch("MESSAGE_CREATE", staff);
+    expect(deleted(staff.id)).toBe(false);
+    expect(ai.runs).toHaveLength(0);
+  });
+
+  it("covers a bad name with a nickname when someone joins, and checks it only once", async () => {
+    const { bot, ai } = await aiBot();
+    const member = {
+      guild_id: G,
+      user: { ...user("400000000000000077", "hateword_fan"), banner: null },
+      roles: [],
+      nick: null,
+    };
+    await bot.onDispatch("GUILD_MEMBER_ADD", member);
+    const rename = calls.find(
+      (c) => c.method === "PATCH" && c.path === `/guilds/${G}/members/400000000000000077`,
+    );
+    expect(rename?.body).toEqual({ nick: "Renamed member" });
+    expect(JSON.stringify(posts(LOG).at(-1)?.body)).toContain("username");
+    expect(JSON.stringify(posts(ALERTS).at(-1)?.body)).toContain("flagged a profile");
+    const before = ai.runs.length;
+    await bot.onDispatch("GUILD_MEMBER_UPDATE", { ...member, nick: "Renamed member" });
+    // Only the new nickname is checked.
+    expect(ai.runs.length).toBe(before + 1);
+  });
+
+  it("just removes a bad nickname", async () => {
+    const { bot } = await aiBot();
+    await bot.onDispatch("GUILD_MEMBER_UPDATE", {
+      guild_id: G,
+      user: user(USER.target, "target"),
+      roles: [ROLE.member],
+      nick: "hateword",
+    });
+    const rename = calls.find(
+      (c) => c.method === "PATCH" && c.path === `/guilds/${G}/members/${USER.target}`,
+    );
+    expect(rename?.body).toEqual({ nick: null });
+  });
+
+  it("kicks for an unsafe avatar when set to, after recording the case", async () => {
+    const { bot } = await aiBot({ profileAction: "kick" });
+    await bot.onDispatch("GUILD_MEMBER_ADD", {
+      guild_id: G,
+      user: { ...user("400000000000000078", "fine"), avatar: "nsfw", banner: null },
+      roles: [],
+    });
+    const caseAt = calls.findIndex(
+      (c) => c.method === "POST" && c.path === `/channels/${LOG}/messages`,
+    );
+    const kickAt = calls.findIndex(
+      (c) => c.method === "DELETE" && c.path === `/guilds/${G}/members/400000000000000078`,
+    );
+    expect(caseAt).toBeGreaterThan(-1);
+    expect(kickAt).toBeGreaterThan(caseAt);
+    expect(pictureFetches.some((u) => u.includes("/avatars/400000000000000078/nsfw.png"))).toBe(
+      true,
+    );
+  });
+
+  it("fetches the banner on joining and times out when set to", async () => {
+    const { bot } = await aiBot({ profileAction: "timeout", timeoutMinutes: 30 });
+    await bot.onDispatch("GUILD_MEMBER_ADD", {
+      guild_id: G,
+      user: user("400000000000000079", "fine"),
+      roles: [],
+    });
+    expect(calls.some((c) => c.method === "GET" && c.path === "/users/400000000000000079")).toBe(
+      true,
+    );
+    // Nothing was flagged (the fake user has no banner): no action.
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 });

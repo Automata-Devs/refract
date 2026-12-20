@@ -461,6 +461,45 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
               checked={v.ai}
               onChange={(ai) => set({ ai })}
             />
+            {v.ai ? (
+              <div className="grid gap-4 border-l border-white/10 pl-4">
+                <Switch
+                  label="Pictures and videos"
+                  description="Uploads, GIFs, link previews and stickers, and a still from each video (up to 4 per message). Nudity, sexual content and gore are removed; pictures it isn't sure about are left up and sent to the alerts channel."
+                  checked={v.aiMedia}
+                  onChange={(aiMedia) => set({ aiMedia })}
+                />
+                <Switch
+                  label="Names and profile pictures"
+                  description="Usernames, display names, nicknames, avatars and banners, when someone joins or changes them. A bad name gets covered with a nickname. Discord doesn't let bots read bios or pronouns."
+                  checked={v.aiProfiles}
+                  onChange={(aiProfiles) => set({ aiProfiles })}
+                />
+                {v.aiProfiles ? (
+                  <div className={grid}>
+                    <div className="grid gap-1.5">
+                      <span className="text-sm font-medium text-ink-200">
+                        When a profile is flagged
+                      </span>
+                      <Select
+                        label="When a profile is flagged"
+                        value={v.profileAction}
+                        options={[
+                          { value: "alert", label: "Alert staff only" },
+                          { value: "timeout", label: "Alert and time out" },
+                          { value: "kick", label: "Alert and kick" },
+                        ]}
+                        onChange={(profileAction) => set({ profileAction })}
+                      />
+                      <span className="text-xs text-ink-400">
+                        Time-outs last as long as the blocked-words time-out, or an hour if
+                        that&apos;s 0.
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <div className={grid}>
               <MultiPick
                 label="Roles AutoMod ignores"

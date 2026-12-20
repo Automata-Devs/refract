@@ -18,7 +18,7 @@ import {
   type ModCase,
 } from "../../src/lib/discord-bot/format";
 import type { Upload } from "../../src/lib/discord-bot/api";
-import { onAutomodMessage, syncAutomod } from "./automod";
+import { onAutomodMember, onAutomodMessage, onAutomodMessageUpdate, syncAutomod } from "./automod";
 import { GuildCache } from "./guild";
 import { onLevelMessage, levelCommand } from "./leveling";
 import { logEvent, onLogEvent } from "./logs";
@@ -272,10 +272,18 @@ export class Bot {
       case "CHANNEL_DELETE":
         await onTicketChannelDelete(this, (d as { id: string }).id);
         break;
+      case "MESSAGE_UPDATE":
+        await onLogEvent(this, t, d);
+        await onAutomodMessageUpdate(this, d as Parameters<typeof onAutomodMessageUpdate>[1]);
+        return;
+      case "GUILD_MEMBER_ADD":
       case "GUILD_MEMBER_UPDATE": {
-        const m = d as { user: { id: string } };
-        if (m.user.id === this.selfId) this.selfRoles = (d as { roles: string[] }).roles;
-        break;
+        const m = d as Parameters<typeof onAutomodMember>[1];
+        if (m.user.id === this.selfId) this.selfRoles = m.roles;
+        // Logged first, so the join or change shows before any alert about it.
+        await onLogEvent(this, t, d);
+        await onAutomodMember(this, m, t === "GUILD_MEMBER_ADD");
+        return;
       }
     }
     await onLogEvent(this, t, d);
@@ -448,6 +456,7 @@ export class Bot {
     if (now - this.lastPrune > 3_600_000) {
       this.lastPrune = now;
       this.store.pruneMessages(now);
+      this.store.pruneSeen(now);
     }
   }
 }

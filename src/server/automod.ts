@@ -5,6 +5,15 @@ import { db } from "@/db";
 import { auditLog, report } from "@/db/schema";
 import { checkUrl, urlsIn } from "@/lib/automod/links";
 import { readGuard } from "@/lib/automod/guard";
+import {
+  IMAGE_MODEL,
+  imageMessages,
+  readImageVerdict,
+  toBase64,
+  type ImageVerdict,
+} from "@/lib/automod/image";
+
+export { readImageVerdict, type ImageVerdict };
 import { checkText, type Hit } from "@/lib/automod/text";
 import { env } from "@/lib/env";
 import { isStaff } from "@/lib/roles";
@@ -385,46 +394,6 @@ export async function aiText(subject: Subject, text: string) {
   }
 }
 
-export type ImageVerdict = { verdict: "safe" | "unsafe" | "unsure"; category: ReportReason | null };
-
-const IMAGE_PROMPT = `You review images uploaded to a social profile site for its content rules.
-Answer with JSON only: {"verdict":"safe"|"unsafe"|"unsure","category":"sexual"|"violence"|"child_safety"|"none"}.
-unsafe: nudity, sexual acts, gore or graphic injury, or any sexualised image of a minor.
-unsure: suggestive but not explicit, or you can't tell.
-safe: everything else, including art, memes, games and normal photos of people.`;
-
-/** The model's answer as an object: Workers AI parses JSON replies itself, but not always. */
-function answerOf(output: unknown): { verdict?: string; category?: string } | null {
-  const out = output as {
-    response?: unknown;
-    choices?: { message?: { content?: unknown } }[];
-  } | null;
-  const r = out?.response ?? out?.choices?.[0]?.message?.content;
-  if (r && typeof r === "object") return r as { verdict?: string; category?: string };
-  const m = String(r ?? "").match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try {
-    return JSON.parse(m[0]) as { verdict?: string; category?: string };
-  } catch {
-    return null;
-  }
-}
-
-/** Reads the vision model's JSON answer. Anything else counts as no answer. */
-export function readImageVerdict(output: unknown): ImageVerdict | null {
-  try {
-    const o = answerOf(output);
-    if (!o) return null;
-    if (o.verdict !== "safe" && o.verdict !== "unsafe" && o.verdict !== "unsure") return null;
-    const category = (["sexual", "violence", "child_safety"] as const).find(
-      (c) => c === o.category,
-    );
-    return { verdict: o.verdict, category: o.verdict === "safe" ? null : (category ?? "sexual") };
-  } catch {
-    return null;
-  }
-}
-
 /**
  * An uploaded image, checked before it's stored. `unsafe` is refused, `unsure` is stored and
  * flagged. Without Workers AI (or if it fails) the image is allowed: people can still report it.
@@ -433,22 +402,11 @@ export async function aiImage(bytes: Uint8Array, mime: string): Promise<ImageVer
   const model = await ai();
   if (!model) return null;
   try {
-    let bin = "";
-    for (let i = 0; i < bytes.length; i += 0x8000)
-      bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const out = await model.run("@cf/meta/llama-4-scout-17b-16e-instruct", {
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: IMAGE_PROMPT },
-            { type: "image_url", image_url: { url: `data:${mime};base64,${btoa(bin)}` } },
-          ],
-        },
-      ],
+    const out = await model.run(IMAGE_MODEL, {
+      messages: imageMessages(`data:${mime};base64,${toBase64(bytes)}`),
       max_tokens: 60,
       temperature: 0,
-    });
+    } as never);
     return readImageVerdict(out);
   } catch (e) {
     console.error("automod ai image", e);

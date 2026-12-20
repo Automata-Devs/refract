@@ -20,6 +20,8 @@ export type User = {
   discriminator?: string;
   global_name?: string | null;
   avatar?: string | null;
+  /** Only when Discord sends the full user, like from GET /users/{id}. */
+  banner?: string | null;
   bot?: boolean;
 };
 
