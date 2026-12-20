@@ -131,6 +131,12 @@ export const BADGES = {
     about: "Joined Refract during early access.",
     unlock: "Create an account while Refract is in early access.",
   },
+  prism: {
+    kind: "earned",
+    label: "Refract Prism",
+    about: "Has Refract Prism, the premium plan.",
+    unlock: "Buy Refract Prism. It shows for as long as you have it.",
+  },
   supporter: {
     kind: "granted",
     label: "Supporter",

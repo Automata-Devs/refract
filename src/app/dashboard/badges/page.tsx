@@ -19,6 +19,7 @@ export default async function BadgesPage() {
     extras: props.extras,
     viewCount: props.viewCount,
     joinedAt: props.joinedAt,
+    premium: props.premium,
   });
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">

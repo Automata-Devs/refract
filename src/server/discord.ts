@@ -92,6 +92,7 @@ export async function profileCard(slug: string): Promise<ProfileCard | null> {
       extras: x,
       viewCount: page.viewCount,
       joinedAt: page.joinedAt,
+      premium: page.premium,
     }).map((b) => BADGES[b].label),
     links: page.blocks.filter((b) => b.type === "link").length,
     views: x.showViews ? page.viewCount : null,

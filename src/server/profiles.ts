@@ -268,6 +268,8 @@ export async function getPublicProfile(slug: string) {
     viewCount: p.viewCount,
     joinedAt: row.joinedAt.toISOString(),
     uid: row.uid,
+    /** Bought or was gifted Refract Prism (the stored plan, not the "everything's free" fallback). */
+    premium: row.plan === "plus",
     /** The owner's linked Discord user id, only when they chose to show it on the page. */
     discord: extras.showDiscord ? row.discordId : null,
     /** The owner's username for the Message button, unless they've turned it or messages off. */

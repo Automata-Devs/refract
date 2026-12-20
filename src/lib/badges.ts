@@ -34,8 +34,11 @@ export function earnedBadges({
   viewCount,
   showViews,
   joinedAt,
+  premium,
   now = new Date(),
 }: {
+  /** The owner has Refract Prism (bought or gifted). */
+  premium?: boolean;
   viewCount?: number;
   showViews?: boolean;
   joinedAt?: string | Date | null;
@@ -43,6 +46,7 @@ export function earnedBadges({
 }): EarnedBadge[] {
   const out: EarnedBadge[] = [];
   if (joinedInEarlyAccess(joinedAt)) out.push("early");
+  if (premium) out.push("prism");
   if (showViews && viewCount !== undefined) {
     const tier = VIEW_TIERS.find(([min]) => viewCount >= min);
     if (tier) out.push(tier[1]);
@@ -64,6 +68,8 @@ export type BadgeSource = {
   extras?: Pick<ProfileExtras, "showViews" | "hiddenBadges">;
   viewCount?: number;
   joinedAt?: string | Date | null;
+  /** The owner has Refract Prism. */
+  premium?: boolean;
   now?: Date;
 };
 

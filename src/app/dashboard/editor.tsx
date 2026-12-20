@@ -135,6 +135,7 @@ export function Editor(props: Props) {
     joinedAt: props.joinedAt,
     uid: props.uid,
     team: props.team,
+    premium: props.premium,
   };
 
   return (

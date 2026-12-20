@@ -123,6 +123,7 @@ export default async function OverviewPage() {
     joinedAt: props.joinedAt,
     uid: props.uid,
     team: props.team,
+    premium: props.premium,
   };
   const suspended = !!profile.suspendedAt;
   const live = props.published && !suspended;

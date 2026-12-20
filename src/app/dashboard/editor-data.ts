@@ -44,6 +44,8 @@ export async function loadEditor(
       joinedAt: facts.joinedAt,
       uid: facts.uid,
       team: facts.team,
+      /** Bought or was gifted Refract Prism, for its badge. */
+      premium: user.plan === "plus",
       published: profile.published,
       lastfmAvailable: !!process.env.LASTFM_API_KEY,
       avatarKey: profile.avatarKey,

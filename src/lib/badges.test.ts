@@ -27,6 +27,8 @@ describe("badges", () => {
     expect(earnedBadges({ joinedAt: "2024-06-01", now })).toEqual(["early", "year2"]);
     expect(earnedBadges({ joinedAt: "2019-06-01", now })).toEqual(["early", "year3"]);
     expect(earnedBadges({ now })).toEqual([]);
+    expect(earnedBadges({ premium: true, now })).toEqual(["prism"]);
+    expect(earnedBadges({ premium: false, now })).toEqual([]);
   });
 
   it("stops giving Early supporter to accounts made after early access ends", () => {
