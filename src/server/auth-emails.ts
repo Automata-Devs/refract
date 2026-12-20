@@ -27,7 +27,6 @@ function frame(title: string, body: string, cta: string, url: string, footer: st
 </a></td></tr>
 <tr><td style="background:#111418;border:1px solid #262c34;border-radius:24px;overflow:hidden">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-<tr><td style="height:4px;line-height:4px;font-size:0;border-radius:24px 24px 0 0;background:#d4ff4f;background-image:linear-gradient(90deg,#d4ff4f,#5ee6a0,#6aa8ff,#b44dff)">&nbsp;</td></tr>
 <tr><td style="padding:36px 36px 32px;font-family:${FONT}">
 <h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;font-weight:700;color:#f5f4f0;letter-spacing:-.3px">${title}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.65;color:#b9bec6">${body}</p>
