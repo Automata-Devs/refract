@@ -13,36 +13,38 @@ function frame(title: string, body: string, cta: string, url: string, footer: st
     .slice(0, 140);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <title>${title}</title></head>
-<body style="margin:0;padding:0;background:#07080a;-webkit-font-smoothing:antialiased">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#07080a">${preview}&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#07080a;background-image:radial-gradient(ellipse at top,#1a2010 0%,#07080a 60%)">
-<tr><td align="center" style="padding:40px 16px">
+<body style="margin:0;padding:0;background:#f3f4f1;-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preview}&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4f1" style="background:#f3f4f1">
+<tr><td align="center" style="padding:36px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
-<tr><td align="center" style="padding:0 0 28px">
-<a href="${site.url}" style="text-decoration:none;color:#ebecee">
-<img src="${site.url}/email/logo.png" width="56" height="56" alt="" style="display:block;margin:0 auto 12px;border:0;border-radius:16px">
-<span style="font-family:Georgia,'Times New Roman',serif;font-size:24px;letter-spacing:-.3px;color:#ebecee">${site.name}</span>
-</a></td></tr>
-<tr><td style="background:#111418;border:1px solid #262c34;border-radius:24px;overflow:hidden">
+<tr><td style="padding:0 4px 20px">
+<a href="${site.url}" style="text-decoration:none;color:#0c0e11">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding-right:12px"><img src="${site.url}/email/logo.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:11px"></td>
+<td style="font-family:${FONT};font-size:22px;font-weight:700;letter-spacing:-.4px;color:#0c0e11">${site.name}</td>
+</tr></table></a></td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e3e5e0;border-radius:20px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-<tr><td style="padding:36px 36px 32px;font-family:${FONT}">
-<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;font-weight:700;color:#f5f4f0;letter-spacing:-.3px">${title}</h1>
-<p style="margin:0 0 28px;font-size:16px;line-height:1.65;color:#b9bec6">${body}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-radius:14px;background:#d4ff4f">
-<a href="${url}" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:16px;font-weight:700;color:#07080a;text-decoration:none;border-radius:14px">${cta} &rarr;</a>
+<tr><td style="padding:36px 32px 32px;font-family:${FONT}">
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:700;color:#0c0e11;letter-spacing:-.3px">${title}</h1>
+<p style="margin:0 0 28px;font-size:16px;line-height:1.65;color:#4b535e">${body}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="#0c0e11" style="border-radius:12px;background:#0c0e11">
+<a href="${url}" style="display:inline-block;padding:14px 24px;font-family:${FONT};font-size:16px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px;white-space:nowrap">${cta}</a>
 </td></tr></table>
 <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#7c8490">Button not working? Paste this link into your browser:<br>
-<a href="${url}" style="color:#a9cc3c;word-break:break-all">${url}</a></p>
+<a href="${url}" style="color:#4b535e;word-break:break-all">${url}</a></p>
 </td></tr>
-<tr><td style="padding:20px 36px;border-top:1px solid #21262d;font-family:${FONT};font-size:13px;line-height:1.6;color:#7c8490">${footer}</td></tr>
+<tr><td style="padding:18px 32px;border-top:1px solid #eceee9;font-family:${FONT};font-size:13px;line-height:1.6;color:#7c8490">${footer}</td></tr>
 </table></td></tr>
-<tr><td align="center" style="padding:24px 8px 0;font-family:${FONT};font-size:12px;line-height:1.7;color:#4b535e">
+<tr><td align="center" style="padding:22px 8px 0;font-family:${FONT};font-size:12px;line-height:1.7;color:#7c8490">
 ${site.tagline}<br>
-<a href="${site.url}" style="color:#7c8490;text-decoration:none">${siteHost}</a> &middot;
-<a href="${site.url}/contact" style="color:#7c8490;text-decoration:none">Contact</a> &middot;
-<a href="${site.url}/privacy" style="color:#7c8490;text-decoration:none">Privacy</a>
+<a href="${site.url}" style="color:#4b535e;text-decoration:none">${siteHost}</a> &middot;
+<a href="${site.url}/contact" style="color:#4b535e;text-decoration:none">Contact</a> &middot;
+<a href="${site.url}/privacy" style="color:#4b535e;text-decoration:none">Privacy</a>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
