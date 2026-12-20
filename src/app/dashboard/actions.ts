@@ -257,7 +257,7 @@ export async function saveTheme(pageId: unknown, input: unknown): Promise<Action
   const parsed = themeSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "That theme isn't valid. Refresh and try again." };
-  // A free account keeps the free parts; Refract+ ones are left off (the editor says so first).
+  // A free account keeps the free parts; Refract Prism ones are left off (the editor says so first).
   const theme = can(planOf(user), "plusLook") ? parsed.data : withoutPlus(parsed.data);
   const blocked = await screen(user, theme, { profileId: page.profileId });
   if (blocked) return blocked;

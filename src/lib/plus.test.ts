@@ -25,7 +25,7 @@ const fancy = (): Theme =>
     },
   });
 
-describe("Refract+ theme features", () => {
+describe("Refract Prism theme features", () => {
   it("the default theme is entirely free", () => {
     expect(plusFeaturesIn(defaultTheme)).toEqual([]);
     expect(withoutPlus(defaultTheme)).toEqual(defaultTheme);

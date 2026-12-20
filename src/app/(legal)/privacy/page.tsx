@@ -254,10 +254,10 @@ export default function PrivacyPage() {
         {billing.onSale ? (
           <li>
             <strong>Polar</strong> (polar.sh) sells {billing.name} as our merchant of record. If you
-            subscribe, Polar receives your email address and account ID from us, collects your
-            payment details itself, and keeps invoices as tax law requires. We receive the state of
-            your subscription (plan, status and renewal date), never your card details, and delete
-            it with your account.
+            buy it, Polar receives your email address and account ID from us, collects your payment
+            details itself, and keeps invoices as tax law requires. We receive the state of your
+            purchase (product, status and date), never your card details, and delete it with your
+            account.
           </li>
         ) : null}
         <li>

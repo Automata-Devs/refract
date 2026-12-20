@@ -248,7 +248,7 @@ export async function getPublicProfile(slug: string) {
   ]);
   if (!row || bannedNow(row)) return null;
   const p = row.profile;
-  // Refract+ lapsed (or never bought): show the page with the free look and the badge.
+  // Refract Prism lapsed (or never bought): show the page with the free look and the badge.
   const plan = planOf(row);
   const plus = can(plan, "plusLook");
   const saved = readExtras(p.details);

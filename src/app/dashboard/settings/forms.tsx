@@ -155,7 +155,7 @@ export function ChangeUsernameForm({
   note: string;
   /** No change is allowed right now. */
   locked: boolean;
-  /** Set when a paid plan allows longer names, e.g. "up to 50 with Refract+". */
+  /** Set when a paid plan allows longer names, e.g. "up to 50 with Refract Prism". */
   upgrade?: string;
 }) {
   const router = useRouter();

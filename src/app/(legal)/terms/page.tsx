@@ -123,24 +123,23 @@ export default function TermsPage() {
       {billing.onSale ? (
         <>
           <p>
-            Refract is free to use. {billing.name} is an optional subscription with extra features,
-            listed on the <Link href="/pricing">pricing page</Link>, for{" "}
-            {formatPrice(billing.monthly)} a month or {formatPrice(billing.yearly)} a year.
+            Refract is free to use. {billing.name} is an optional one-time purchase with extra
+            features, listed on the <Link href="/pricing">pricing page</Link>, for{" "}
+            {formatPrice(billing.price)}. You pay once; there is no subscription and nothing renews.
           </p>
           <p>
             {billing.name} is sold by Polar (polar.sh), our merchant of record. You buy it from
             Polar under its terms, Polar charges your card and handles tax and invoices, and we
-            never see your card details. The subscription renews automatically until you cancel. You
-            can cancel any time from Billing in your dashboard; you keep {billing.name} until the
-            end of the period you paid for. Your legal rights, including any right to withdraw, are
+            never see your card details. Once bought, {billing.name} stays on your account for as
+            long as the account exists. Your legal rights, including any right to withdraw, are
             explained at checkout.
           </p>
           <p>
-            If {billing.name} ends, your account moves to the free plan: your pages stay up with the
-            free look, extra pages stay but you can&apos;t add new ones, and your settings come back
-            if you subscribe again. If we close your account for breaking these terms, any unused
-            time isn&apos;t refunded unless the law requires it. We&apos;ll tell you at least 30
-            days before a price change, and you can cancel before it applies.
+            If a purchase is refunded, your account moves to the free plan: your pages stay up with
+            the free look, extra pages stay but you can&apos;t add new ones, and your settings come
+            back if you buy {billing.name} again. If we close your account for breaking these terms,
+            the purchase isn&apos;t refunded unless the law requires it. A price change never
+            affects a purchase you already made.
           </p>
         </>
       ) : (

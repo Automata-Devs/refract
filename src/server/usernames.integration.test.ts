@@ -10,6 +10,7 @@ vi.mock("@/config/billing", async (original) => {
 });
 process.env.POLAR_ACCESS_TOKEN = "polar_test_token";
 process.env.POLAR_WEBHOOK_SECRET = "whsec_dGVzdA==";
+process.env.POLAR_PRODUCT = "prod_prism";
 process.env.POLAR_PRODUCT_MONTHLY = "prod_month";
 process.env.POLAR_PRODUCT_YEARLY = "prod_year";
 
@@ -23,7 +24,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 describe("username length by plan", async () => {
   const { lengthProblem, usernameMax } = await import("./usernames");
 
-  it("gives free accounts 20 characters and Refract+ 50", () => {
+  it("gives free accounts 20 characters and Refract Prism 50", () => {
     expect(usernameMax({ plan: "free" })).toBe(20);
     expect(usernameMax({ plan: "plus" })).toBe(50);
     expect(usernameMax()).toBe(20);
@@ -109,7 +110,7 @@ describe.skipIf(!hasDb)("changing your username", async () => {
     expect(await nameNow()).toBe(me.username);
   });
 
-  it("lets Refract+ use up to 50 characters", async () => {
+  it("lets Refract Prism use up to 50 characters", async () => {
     as({ plan: "plus" });
     const long = `l${run}`.padEnd(45, "x");
     expect(await changeUsername(long)).toEqual({ ok: true });

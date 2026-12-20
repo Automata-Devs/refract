@@ -31,7 +31,7 @@ export function ExtrasForm({
   published: boolean;
   /** The account number, for the "Show your UID" hint. */
   uid?: number;
-  /** Whether the account has Refract+ (or billing is off). */
+  /** Whether the account has Refract Prism (or billing is off). */
   plus: boolean;
 }) {
   const edit = (patch: Partial<ProfileExtras>) => onChange({ ...values, ...patch });

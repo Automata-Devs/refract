@@ -1,11 +1,11 @@
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
 
 /**
- * Which parts of a theme need Refract+. Everything else (presets, colours, layouts, scenes,
+ * Which parts of a theme need Refract Prism. Everything else (presets, colours, layouts, scenes,
  * gradients, buttons, avatar shape and frame, the enter screen) is free.
  */
 
-/** The four everyday fonts stay free; the display fonts are Refract+. */
+/** The four everyday fonts stay free; the display fonts are Refract Prism. */
 export const FREE_FONTS = ["geist", "serif", "mono", "grotesk"] as const;
 export const isPlusFont = (font: Theme["font"]) =>
   !(FREE_FONTS as readonly string[]).includes(font);
@@ -23,10 +23,10 @@ export const isPlusEffect = <K extends keyof typeof FREE_EFFECTS>(
   value: Theme["effects"][K],
 ) => value !== FREE_EFFECTS[key];
 
-/** Media uploads that are Refract+: background, banner and music (image blocks stay free). */
+/** Media uploads that are Refract Prism: background, banner and music (image blocks stay free). */
 export const PLUS_MEDIA_KINDS = ["bg", "bn", "au"] as const;
 
-/** Plain names of the Refract+ features a theme uses, for notices. Empty when it's all free. */
+/** Plain names of the Refract Prism features a theme uses, for notices. Empty when it's all free. */
 export function plusFeaturesIn(theme: Theme): string[] {
   const out: string[] = [];
   if (isPlusFont(theme.font)) out.push("font");
@@ -44,8 +44,8 @@ export function plusFeaturesIn(theme: Theme): string[] {
 }
 
 /**
- * The theme with every Refract+ part switched to its free default. Used to show a free
- * account's page (the stored theme is kept, so it all comes back with Refract+) and when a free
+ * The theme with every Refract Prism part switched to its free default. Used to show a free
+ * account's page (the stored theme is kept, so it all comes back with Refract Prism) and when a free
  * account saves.
  */
 export function withoutPlus(theme: Theme): Theme {

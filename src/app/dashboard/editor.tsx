@@ -91,7 +91,7 @@ export function Editor(props: Props) {
             ]
           : [
               async () => {
-                // Free accounts can try Refract+ looks in the preview, but they're left out on save.
+                // Free accounts can try Refract Prism looks in the preview, but they're left out on save.
                 const locked = props.plus ? [] : plusFeaturesIn(theme);
                 const next = locked.length ? withoutPlus(theme) : theme;
                 const res = await saveTheme(pageId, next);

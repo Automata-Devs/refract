@@ -55,7 +55,7 @@ export async function loadEditor(
         .map((b) => `${b.id}:${b.updatedAt.getTime()}:${b.position}`)
         .join("|"),
       limits: { displayName: DISPLAY_NAME_MAX, bio: BIO_MAX },
-      /** Has the Refract+ look and branding options (always, while billing is off). */
+      /** Has the Refract Prism look and branding options (always, while billing is off). */
       plus: can(planOf(user), "plusLook"),
     },
   };

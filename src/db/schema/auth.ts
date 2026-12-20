@@ -30,7 +30,7 @@ export const user = pgTable("user", {
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
   /** "free" or "plus". Derived: kept in step by server/billing.ts from subscriptions and gifts. */
   plan: text("plan").default("free"),
-  /** Refract+ given by staff, without a subscription. */
+  /** Refract Prism given by staff, without a subscription. */
   planGift: boolean("plan_gift").default(false).notNull(),
   /** Public account number, "UID #1", "UID #2", ... in sign-up order. Never reused. */
   uid: serial("uid").notNull().unique(),

@@ -56,7 +56,7 @@ export function MediaUpload({
   value: string | null;
   onChange: (key: string | null) => void;
   hint?: string;
-  /** Uploading is off (a Refract+ upload on the free plan); removing still works. */
+  /** Uploading is off (a Refract Prism upload on the free plan); removing still works. */
   locked?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);

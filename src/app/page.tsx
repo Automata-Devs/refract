@@ -134,8 +134,8 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: billing.onSale ? (
       <>
         Yes. Your page, every block, analytics and messages are free, with no card needed.{" "}
-        {billing.name} ({formatPrice(billing.monthly)} a month) adds premium effects, every font,
-        your own background, banner and music, up to {PLUS_PAGES} pages and no {site.name} badge.{" "}
+        {billing.name} ({formatPrice(billing.price)} once) adds premium effects, every font, your
+        own background, banner and music, up to {PLUS_PAGES} pages and no {site.name} badge.{" "}
         <Link href="/pricing" className="underline underline-offset-2 hover:text-ink-100">
           See pricing
         </Link>

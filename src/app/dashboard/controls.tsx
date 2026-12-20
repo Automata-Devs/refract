@@ -102,7 +102,7 @@ export function Switch({
   description?: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
-  /** Shown after the label, like the Refract+ tag. */
+  /** Shown after the label, like the Refract Prism tag. */
   badge?: ReactNode;
   disabled?: boolean;
 }) {

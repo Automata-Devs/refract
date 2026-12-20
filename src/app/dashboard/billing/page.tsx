@@ -6,7 +6,7 @@ import { billing, formatPrice, PLUS_PERKS } from "@/config/billing";
 import { billingActive, billingOf, entitles, planOf } from "@/server/billing";
 import { requireUser } from "@/server/session";
 import { PageHeader } from "../page-header";
-import { CheckoutButtons, PortalButton } from "./buttons";
+import { CheckoutButton, PortalButton } from "./buttons";
 
 export const metadata: Metadata = { title: "Billing" };
 
@@ -80,7 +80,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         </p>
       ) : null}
 
-      {live?.status === "past_due" ? (
+      {live?.interval && live.status === "past_due" ? (
         <p
           role="alert"
           className="flex gap-2.5 rounded-xl border border-signal/40 bg-signal/10 px-4 py-3 text-sm text-ink-200"
@@ -101,19 +101,19 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
               {plan === "plus" ? billing.name : "Free"}
             </h2>
             <p className="mt-1.5 text-sm text-ink-400">
-              {live
-                ? `${live.interval === "year" ? formatPrice(billing.yearly) + " a year" : formatPrice(billing.monthly) + " a month"}. ${
-                    live.cancelAtPeriodEnd
-                      ? `Cancelled: it ends ${when(live.currentPeriodEnd)}.`
-                      : `Renews ${when(live.currentPeriodEnd)}.`
-                  }`
-                : gift
-                  ? `A gift from the ${billing.name.replace(/\+$/, "")} team. Enjoy!`
-                  : "One page, with the core look. Everything else is free too."}
+              {live && !live.interval
+                ? `Bought ${when(live.createdAt).replace(/^on /, "on ")}. Yours for good: no renewals.`
+                : live
+                  ? live.cancelAtPeriodEnd
+                    ? `Subscription cancelled: it ends ${when(live.currentPeriodEnd)}.`
+                    : `Subscription renews ${when(live.currentPeriodEnd)}.`
+                  : gift
+                    ? "A gift from the Refract team. Enjoy!"
+                    : "One page, with the core look. Everything else is free too."}
             </p>
           </div>
           {live || hasHistory ? (
-            <PortalButton label={live ? "Manage billing" : "Invoices"} />
+            <PortalButton label={live?.interval ? "Manage billing" : "Receipts"} />
           ) : null}
         </div>
 
@@ -124,15 +124,12 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                 Get <PlusTag />
               </h3>
               <p className="mt-1 text-sm text-ink-400">
-                {formatPrice(billing.monthly)} a month, or {formatPrice(billing.yearly)} a year (two
-                months free). Cancel any time; you keep it until the period ends.
+                {formatPrice(billing.price)}, paid once. No subscription, nothing renews: it&rsquo;s
+                yours for good.
               </p>
             </div>
             <Perks />
-            <CheckoutButtons
-              monthly={formatPrice(billing.monthly)}
-              yearly={formatPrice(billing.yearly)}
-            />
+            <CheckoutButton label={`Get it for ${formatPrice(billing.price)}`} />
           </div>
         ) : (
           <div className="border-t border-white/[0.06] pt-5">

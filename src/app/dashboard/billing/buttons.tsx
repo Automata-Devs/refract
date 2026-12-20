@@ -24,21 +24,13 @@ function useGo() {
 
 const Spinner = () => <Loader2 className="size-4 animate-spin" aria-hidden />;
 
-export function CheckoutButtons({ monthly, yearly }: { monthly: string; yearly: string }) {
+export function CheckoutButton({ label }: { label: string }) {
   const { busy, pending, go } = useGo();
   return (
     <div className="flex flex-wrap gap-2">
-      <Button disabled={pending} onClick={() => go("year", () => startCheckout("year"))}>
-        {busy("year") ? <Spinner /> : null}
-        {yearly} a year
-      </Button>
-      <Button
-        variant="glass"
-        disabled={pending}
-        onClick={() => go("month", () => startCheckout("month"))}
-      >
-        {busy("month") ? <Spinner /> : null}
-        {monthly} a month
+      <Button disabled={pending} onClick={() => go("buy", startCheckout)}>
+        {busy("buy") ? <Spinner /> : null}
+        {label}
       </Button>
     </div>
   );

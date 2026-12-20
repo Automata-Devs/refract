@@ -9,7 +9,7 @@ import { billingActive, planOf } from "./billing";
 
 /**
  * How long a username or page address someone can pick: 20 characters on the free plan, 50 with
- * Refract+ (everything, while Refract+ isn't on sale). New sign-ups count as free. Names that are
+ * Refract Prism (everything, while Refract Prism isn't on sale). New sign-ups count as free. Names that are
  * already longer are kept; this only applies when picking one.
  */
 export const usernameMax = (u?: { plan?: string | null }) =>

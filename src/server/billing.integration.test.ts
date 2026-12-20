@@ -10,10 +10,11 @@ vi.mock("@/config/billing", async (original) => {
 });
 process.env.POLAR_ACCESS_TOKEN = "polar_test_token";
 process.env.POLAR_WEBHOOK_SECRET = "whsec_dGVzdA==";
+process.env.POLAR_PRODUCT = "prod_prism";
 process.env.POLAR_PRODUCT_MONTHLY = "prod_month";
 process.env.POLAR_PRODUCT_YEARLY = "prod_year";
 
-describe.skipIf(!hasDb)("Refract+ subscriptions", async () => {
+describe.skipIf(!hasDb)("Refract Prism purchases", async () => {
   const { db } = await import("@/db");
   const { profile, subscription, user } = await import("@/db/schema");
   const billing = await import("./billing");
@@ -80,7 +81,7 @@ describe.skipIf(!hasDb)("Refract+ subscriptions", async () => {
     expect(await planNow()).toBe("free");
   });
 
-  it("an active subscription gives Refract+, and the row mirrors it", async () => {
+  it("an active subscription gives Refract Prism, and the row mirrors it", async () => {
     expect(await billing.applySubscription(sub())).toBe("saved");
     expect(await planNow()).toBe("plus");
     const [row] = await db()
@@ -108,7 +109,7 @@ describe.skipIf(!hasDb)("Refract+ subscriptions", async () => {
     expect(await planNow()).toBe("free");
   });
 
-  it("a gift gives Refract+ without a subscription, and taking it back ends it", async () => {
+  it("a gift gives Refract Prism without a subscription, and taking it back ends it", async () => {
     expect(await billing.setGift(buyer.id, true)).toBe("plus");
     expect(await billing.setGift(buyer.id, false)).toBe("free");
   });
@@ -118,6 +119,36 @@ describe.skipIf(!hasDb)("Refract+ subscriptions", async () => {
       "ignored",
     );
     expect(await billing.handleWebhook({ type: "subscription.active", data: sub() })).toBe("saved");
+    expect(await planNow()).toBe("plus");
+  });
+
+  it("a one-time Prism order unlocks it for good, and a refund takes it back", async () => {
+    const order = (patch: Record<string, unknown> = {}) => ({
+      id: `ord_${run}`,
+      status: "paid",
+      paid: true,
+      customer_id: `cus_${run}`,
+      product_id: "prod_prism",
+      subscription_id: null,
+      customer: { external_id: buyer.id },
+      ...patch,
+    });
+    await billing.applySubscription(sub({ status: "canceled", ended_at: "2027-12-20T00:00:00Z" }));
+    expect(await planNow()).toBe("free");
+    expect(await billing.applyOrder(order({ product_id: "prod_other" }))).toBe("ignored");
+    expect(await billing.applyOrder(order({ status: "pending", paid: false }))).toBe("ignored");
+    expect(await billing.applyOrder(order({ subscription_id: "sub_x" }))).toBe("ignored");
+    expect(await planNow()).toBe("free");
+    expect(await billing.handleWebhook({ type: "order.paid", data: order() })).toBe("saved");
+    expect(await planNow()).toBe("plus");
+    const [row] = await db()
+      .select()
+      .from(subscription)
+      .where(eq(subscription.id, `ord_${run}`));
+    expect(row).toMatchObject({ userId: buyer.id, interval: null, status: "paid" });
+    expect(await billing.applyOrder(order({ status: "refunded", customer: null }))).toBe("saved");
+    expect(await planNow()).toBe("free");
+    await billing.applyOrder(order({ id: `ord2_${run}` }));
     expect(await planNow()).toBe("plus");
   });
 
@@ -140,7 +171,13 @@ describe.skipIf(!hasDb)("Refract+ subscriptions", async () => {
     expect(page?.extras.hideBranding).toBe(true);
 
     // Lapsed: the stored theme stays, the page shows the free version.
-    await billing.applySubscription(sub({ status: "canceled" }));
+    await billing.applyOrder({
+      id: `ord2_${run}`,
+      status: "refunded",
+      customer_id: `cus_${run}`,
+      product_id: "prod_prism",
+      customer: { external_id: buyer.id },
+    });
     page = await profiles.getPublicProfile(slug);
     const shown = page!.theme as {
       font: string;

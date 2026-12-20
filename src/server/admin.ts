@@ -504,7 +504,7 @@ export async function verifyEmail(adminId: string, userId: string) {
   ]);
 }
 
-/** Gives Refract+ without a subscription (or takes the gift back). Subscriptions are untouched. */
+/** Gives Refract Prism without a subscription (or takes the gift back). Subscriptions are untouched. */
 export async function setPlusGift(adminId: string, userId: string, gift: boolean, why: string) {
   const { setGift } = await import("./billing");
   const plan = await setGift(userId, gift);

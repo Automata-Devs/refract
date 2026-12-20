@@ -74,9 +74,18 @@ describe("Polar webhook signatures", () => {
 });
 
 describe("entitlement", () => {
-  it("active, trialing and past_due keep Refract+; the rest don't", () => {
-    for (const s of ["active", "trialing", "past_due"]) expect(entitles(s), s).toBe(true);
-    for (const s of ["canceled", "unpaid", "incomplete", "incomplete_expired", "paused"])
+  it("paid orders and active subscriptions keep Refract Prism; the rest don't", () => {
+    for (const s of ["paid", "partially_refunded", "active", "trialing", "past_due"])
+      expect(entitles(s), s).toBe(true);
+    for (const s of [
+      "refunded",
+      "pending",
+      "canceled",
+      "unpaid",
+      "incomplete",
+      "incomplete_expired",
+      "paused",
+    ])
       expect(entitles(s), s).toBe(false);
   });
 });

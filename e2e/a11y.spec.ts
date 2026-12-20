@@ -336,7 +336,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await sql.query(`delete from waitlist where id = $1`, [`wl-${username}`]);
   expect(csp).toEqual([]);
 
-  // Billing: Refract+ isn't on sale in tests, so this is the "everything is free" version.
+  // Billing: Refract Prism isn't on sale in tests, so this is the "everything is free" version.
   await page.goto("/dashboard/billing");
   await expect(page.getByText("isn’t on sale yet")).toBeVisible();
   await expectAccessible(page, "billing");

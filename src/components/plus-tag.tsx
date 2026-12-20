@@ -1,7 +1,7 @@
 import { billing } from "@/config/billing";
 import { cn } from "@/lib/cn";
 
-/** Small pill that marks an option as part of Refract+. */
+/** Small pill that marks an option as part of Refract Prism. */
 export function PlusTag({ className }: { className?: string }) {
   return (
     <span

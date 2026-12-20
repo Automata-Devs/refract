@@ -151,7 +151,7 @@ export function AppearanceEditor({
   theme: Theme;
   saved: SavedThemeView[];
   onChange: (t: Theme) => void;
-  /** Whether the account has Refract+ (always true while billing is off). */
+  /** Whether the account has Refract Prism (always true while billing is off). */
   plus: boolean;
 }) {
   // Any manual tweak turns the theme into a custom one.

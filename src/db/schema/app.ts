@@ -471,7 +471,7 @@ export const application = pgTable(
 );
 
 /**
- * Refract+ subscriptions, mirrored from Polar's webhooks (Polar is the source of truth). `id` is
+ * Refract Prism subscriptions, mirrored from Polar's webhooks (Polar is the source of truth). `id` is
  * Polar's subscription id. Rows stay after a subscription ends so the history is clear.
  */
 export const subscription = pgTable(
@@ -484,7 +484,10 @@ export const subscription = pgTable(
     /** Polar's customer id, for opening the billing portal. */
     customerId: text().notNull(),
     productId: text().notNull(),
-    /** Polar's status: active, trialing, past_due, canceled, unpaid, incomplete, … */
+    /**
+     * One-time orders (interval null): paid, partially_refunded, refunded. Older subscriptions:
+     * active, trialing, past_due, canceled, … The id is Polar's order or subscription id.
+     */
     status: text().notNull(),
     interval: text().$type<"month" | "year">(),
     currentPeriodEnd: timestamp({ withTimezone: true }),

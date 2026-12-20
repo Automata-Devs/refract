@@ -1,20 +1,19 @@
 import { limit } from "./plans";
 
 /**
- * Refract+ is sold through Polar (polar.sh), the merchant of record: it charges the card,
+ * Refract Prism is sold through Polar (polar.sh), the merchant of record: it charges the card,
  * handles VAT and sales tax, and pays out. Refract never sees card details.
  *
  * `onSale` is the switch. While it's false (or the Polar keys aren't set, see server/billing.ts),
  * nothing is locked: every account gets every feature, as during the beta, and the pricing and
- * billing pages say Refract+ isn't on sale yet. Set it to true to start selling.
+ * billing pages say Refract Prism isn't on sale yet. Set it to true to start selling.
  */
 export const billing = {
   onSale: true,
-  name: "Refract+",
+  name: "Refract Prism",
   currency: "EUR",
-  /** Shown on the site. The real prices are the Polar products'; keep them the same. */
-  monthly: 3,
-  yearly: 30,
+  /** One payment, kept for good. Shown on the site: keep it the same as the Polar product's. */
+  price: 4.99,
 } as const;
 
 export const formatPrice = (amount: number) =>
@@ -24,7 +23,7 @@ export const formatPrice = (amount: number) =>
     maximumFractionDigits: amount % 1 ? 2 : 0,
   }).format(amount);
 
-/** What Refract+ adds, for the pricing and billing pages. Keep in step with config/plans.ts. */
+/** What Refract Prism adds, for the pricing and billing pages. Keep in step with config/plans.ts. */
 export const PLUS_PERKS = [
   {
     title: "Premium effects",
@@ -47,5 +46,5 @@ export const FREE_PERKS = [
   "Messages, badges and the Discord bot",
 ] as const;
 
-/** Pages a free account gets today: everything is unlocked until Refract+ goes on sale. */
+/** Pages a free account gets today: everything is unlocked until Refract Prism goes on sale. */
 export const freePages = () => limit(billing.onSale ? "free" : "plus", "profiles");

@@ -77,11 +77,11 @@ export default function PricingPage() {
                 <PlusTag />
               </h2>
               <p className="mt-2 font-display text-5xl leading-none tracking-tight">
-                {formatPrice(billing.monthly)}
-                <span className="ml-1 font-sans text-base text-ink-400">/ month</span>
+                {formatPrice(billing.price)}
+                <span className="ml-1 font-sans text-base text-ink-400">once</span>
               </p>
               <p className="mt-2 text-sm text-ink-400">
-                Or {formatPrice(billing.yearly)} a year, two months free. Cancel any time.
+                Pay once, keep it for good. No subscription, nothing renews.
               </p>
             </div>
             <ul className="grid gap-2.5">
@@ -104,8 +104,8 @@ export default function PricingPage() {
         <div className="mt-12 grid max-w-2xl gap-4 text-sm text-ink-300">
           <p>
             Prices include VAT where it applies. Payments are handled by Polar, our merchant of
-            record, so {site.name} never sees your card. If {billing.name} ends, your page stays up
-            with the free look, and your settings come back if you subscribe again.
+            record, so {site.name} never sees your card. If a purchase is refunded, your page stays
+            up with the free look, and your settings come back if you buy {billing.name} again.
           </p>
           <p>
             Questions about billing?{" "}

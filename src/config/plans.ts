@@ -3,7 +3,7 @@
  * Features ask `can(plan, "plusLook")` / `limit(plan, "profiles")`.
  *
  * Free keeps everything Refract is about: the page, links, themes, layouts and analytics.
- * Refract+ adds the premium look (effects, extra fonts, uploaded background, banner and music),
+ * Refract Prism adds the premium look (effects, extra fonts, uploaded background, banner and music),
  * more pages and hiding the Refract badge. See lib/plus.ts for exactly which theme options.
  */
 export const PLANS = ["free", "plus"] as const;
