@@ -42,6 +42,6 @@
   "vars": {
     "NEXT_PUBLIC_APP_URL": "https://refractbio.cc",
     "POLAR_SERVER": "production",
-    "EMAIL_FROM": "Refract <hello@refractbio.cc>",
+    "EMAIL_FROM": "Refract Support <support@refractbio.cc>",
   },
 }
