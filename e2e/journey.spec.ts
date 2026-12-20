@@ -142,7 +142,7 @@ test("register → verify → build page → publish → visit → click → del
   await linkForm.getByLabel("Short link").fill(code);
   await linkForm.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
   const bar = page.getByRole("region", { name: "Unsaved changes" });
-  await bar.getByRole("button", { name: "Save Changes" }).click();
+  await bar.getByRole("button", { name: "Save changes" }).click();
   await expect(linkForm.getByText("Use at least 4 characters")).toBeVisible();
   await linkForm.getByLabel("Password").fill("hunter22");
   await saveChanges(page);

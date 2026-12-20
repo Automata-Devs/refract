@@ -179,7 +179,7 @@ export function Editor(props: Props) {
 
       <Button
         variant="glass"
-        className={`fixed right-4 z-30 shadow-lg xl:hidden ${dirty ? "bottom-28 sm:bottom-24" : "bottom-4"}`}
+        className={`fixed right-4 z-30 shadow-lg xl:hidden ${dirty ? "bottom-36 sm:bottom-24" : "bottom-4"}`}
         onClick={() => dialog.current?.showModal()}
       >
         <Eye className="size-4" aria-hidden />

@@ -75,7 +75,7 @@ export function totp(key: string, now = Date.now()) {
 /** Saves from the unsaved-changes bar and waits for it to go away. */
 export async function saveChanges(page: Page) {
   const bar = page.getByRole("region", { name: "Unsaved changes" });
-  await bar.getByRole("button", { name: "Save Changes" }).click();
+  await bar.getByRole("button", { name: "Save changes" }).click();
   await expect(bar).toBeHidden();
 }
 

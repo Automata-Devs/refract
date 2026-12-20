@@ -54,7 +54,7 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
     await me.goto("/dashboard/profile");
     const bar = me.getByRole("region", { name: "Unsaved changes" });
     await me.getByLabel("Bio").fill("haters can kys");
-    await bar.getByRole("button", { name: "Save Changes" }).click();
+    await bar.getByRole("button", { name: "Save changes" }).click();
     await expect(me.getByText(/aren't allowed|isn't allowed|not allowed/i).first()).toBeVisible();
     await me.getByLabel("Bio").fill("I make music.");
     await saveChanges(me);

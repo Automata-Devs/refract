@@ -63,7 +63,8 @@ function ToastCard({ item }: { item: Item }) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="toast-in pointer-events-auto flex w-full items-start gap-3 rounded-(--radius-control) border border-white/10 bg-ink-900/95 px-4 py-3 text-sm text-ink-100 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] backdrop-blur-xl"
+      data-specular=""
+      className="glass toast-in pointer-events-auto flex w-full items-start gap-3 rounded-(--radius-control) px-4 py-3 text-sm text-ink-100 [--glass-blur:28px] [--p-surface:rgb(12_14_17/0.85)]"
     >
       <Icon
         aria-hidden
@@ -113,7 +114,7 @@ export function Toaster() {
       popover="manual"
       data-toaster=""
       aria-label="Notifications"
-      className="pointer-events-none fixed inset-auto top-4 right-4 left-4 z-[100] m-0 grid justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 text-inherit sm:left-auto sm:w-96"
+      className="pointer-events-none fixed inset-auto top-4 right-4 z-[100] m-0 grid w-[calc(100vw-2rem)] justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 text-inherit sm:w-96"
     >
       {list.map((item) => (
         <ToastCard key={item.id} item={item} />
