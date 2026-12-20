@@ -23,7 +23,7 @@ function frame(title: string, body: string, cta: string, url: string, footer: st
 <tr><td style="padding:0 4px 20px">
 <a href="${site.url}" style="text-decoration:none;color:#0c0e11">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="padding-right:12px"><img src="${site.url}/email/logo.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:11px"></td>
+<td style="padding-right:12px"><img src="${site.url}/email/logo-2.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:11px"></td>
 <td style="font-family:${FONT};font-size:22px;font-weight:700;letter-spacing:-.4px;color:#0c0e11">${site.name}</td>
 </tr></table></a></td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e3e5e0;border-radius:20px">
