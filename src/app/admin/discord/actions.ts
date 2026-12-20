@@ -6,7 +6,9 @@ import { fromZodError, type ActionResult } from "@/lib/action-result";
 import { SECTIONS, type BotSection } from "@/lib/discord-bot/config";
 import { audit } from "@/server/audit";
 import {
+  botConsole,
   chooseBotGuild,
+  clearBotConsole,
   postTicketPanel,
   registerServerCommands,
   testBotChannels,
@@ -106,5 +108,33 @@ export async function testChannels(): Promise<ActionResult> {
     return failed.length
       ? { ok: false, error: failed.map((r) => `${r.name}: ${r.error}`).join(" ") }
       : { ok: true, message: `Sent a test message to: ${results.map((r) => r.name).join(", ")}.` };
+  });
+}
+
+/** Console lines newer than `after` (live updates) or older than `before` (load more). */
+export async function readBotConsole(input: unknown) {
+  await requireAdmin();
+  const q = z
+    .object({
+      after: z.number().int().nonnegative().optional(),
+      before: z.number().int().positive().optional(),
+    })
+    .catch({})
+    .parse(input);
+  try {
+    return { ok: true as const, lines: (await botConsole({ ...q, limit: 200 })) ?? [] };
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: error instanceof Error ? error.message : "The bot didn't answer.",
+    };
+  }
+}
+
+export async function clearConsole(): Promise<ActionResult> {
+  return guarded(async (meId) => {
+    await clearBotConsole();
+    await audit(meId, "discord.console_clear");
+    return { ok: true };
   });
 }

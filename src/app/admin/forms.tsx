@@ -25,8 +25,8 @@ import {
   type AccountAction,
   type FixAction,
 } from "@/lib/moderation";
-import { BadgeArt } from "@/components/profile/badges";
-import { BADGES, GRANTED_BADGE_IDS, type GrantedBadge } from "@/lib/validation/details";
+import { BadgePicker } from "./badge-picker";
+import type { GrantedBadge } from "@/lib/validation/details";
 import {
   addReportNote,
   banUser,
@@ -627,27 +627,7 @@ export function BadgeForm({ slug, current }: { slug: string; current: GrantedBad
   const dirty = JSON.stringify([...badges].sort()) !== JSON.stringify([...saved].sort());
   return (
     <div className="grid gap-3">
-      <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-2">
-        <legend className="sr-only">Badges for @{slug}</legend>
-        {GRANTED_BADGE_IDS.map((b) => (
-          <label
-            key={b}
-            title={BADGES[b].unlock}
-            className="flex items-center gap-2 text-sm text-ink-200"
-          >
-            <input
-              type="checkbox"
-              className="size-4 accent-(--accent)"
-              checked={badges.includes(b)}
-              onChange={(e) =>
-                setBadges(e.target.checked ? [...badges, b] : badges.filter((x) => x !== b))
-              }
-            />
-            <BadgeArt badge={b} className="size-5" />
-            {BADGES[b].label}
-          </label>
-        ))}
-      </fieldset>
+      <BadgePicker label={`Badges for @${slug}`} value={badges} onChange={setBadges} />
       <UnsavedBar
         spacer={false}
         dirty={dirty}

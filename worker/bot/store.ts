@@ -12,6 +12,19 @@ export const MESSAGE_TTL_MS = 7 * 86_400_000;
 /** How long a checked profile name or picture is remembered. */
 export const SEEN_TTL_MS = 90 * 86_400_000;
 
+/** How long and how many console lines are kept. */
+export const CONSOLE_TTL_MS = 14 * 86_400_000;
+export const CONSOLE_KEEP = 5000;
+
+export type ConsoleLevel = "info" | "warn" | "error";
+export type ConsoleLine = {
+  id: number;
+  at: number;
+  level: ConsoleLevel;
+  source: string;
+  message: string;
+};
+
 type Row = Record<string, SqlStorageValue>;
 
 export class Store {
@@ -46,6 +59,10 @@ export class Store {
       );
       CREATE TABLE IF NOT EXISTS entries (
         message_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (message_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS console (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL,
+        source TEXT NOT NULL, message TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS ai_seen (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS tickets (
@@ -196,6 +213,49 @@ export class Store {
   /** Forgets old checks, so a profile is looked at again now and then. */
   pruneSeen(now: number) {
     this.sql.exec("DELETE FROM ai_seen WHERE at < ?", now - SEEN_TTL_MS);
+  }
+
+  // Console: what the bot did and what went wrong, for the admin console's log view.
+
+  addLine(line: Omit<ConsoleLine, "id">) {
+    this.sql.exec(
+      "INSERT INTO console (at, level, source, message) VALUES (?, ?, ?, ?)",
+      line.at,
+      line.level,
+      line.source.slice(0, 40),
+      line.message.slice(0, 1000),
+    );
+  }
+
+  /** Newest first; `after` returns only lines newer than that id, for live updates. */
+  lines(opts: { after?: number; before?: number; limit?: number } = {}): ConsoleLine[] {
+    const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+    return this.all(
+      `SELECT id, at, level, source, message FROM console
+       WHERE id > ? AND id < ? ORDER BY id DESC LIMIT ?`,
+      opts.after ?? 0,
+      opts.before ?? Number.MAX_SAFE_INTEGER,
+      limit,
+    ).map((r) => ({
+      id: Number(r.id),
+      at: Number(r.at),
+      level: String(r.level) as ConsoleLevel,
+      source: String(r.source),
+      message: String(r.message),
+    }));
+  }
+
+  clearLines() {
+    this.sql.exec("DELETE FROM console");
+  }
+
+  /** Keeps the console to the last CONSOLE_KEEP lines and CONSOLE_TTL_MS. */
+  pruneLines(now: number) {
+    this.sql.exec("DELETE FROM console WHERE at < ?", now - CONSOLE_TTL_MS);
+    this.sql.exec(
+      "DELETE FROM console WHERE id <= (SELECT max(id) FROM console) - ?",
+      CONSOLE_KEEP,
+    );
   }
 
   messageCount() {

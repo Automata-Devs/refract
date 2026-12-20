@@ -17,6 +17,15 @@ export type BotDiagnostics = {
   commandsError: string | null;
   commandsSyncedAt: number | null;
 };
+export type ConsoleLine = {
+  id: number;
+  at: number;
+  level: "info" | "warn" | "error";
+  source: string;
+  message: string;
+};
+export type ConsoleQuery = { after?: number; before?: number; limit?: number };
+
 export type ChannelTest = { name: string; ok: boolean; error: string | null };
 
 type Stub = {
@@ -28,6 +37,8 @@ type Stub = {
   resyncAutomod(): Promise<string | null>;
   retry(): Promise<BotStatus>;
   diagnostics(): Promise<BotDiagnostics>;
+  consoleLines(opts: ConsoleQuery): Promise<ConsoleLine[]>;
+  clearConsole(): Promise<void>;
   registerServerCommands(): Promise<string | null>;
   testChannels(): Promise<ChannelTest[]>;
   interaction(i: unknown): Promise<{ type: number; data?: unknown }>;
@@ -52,6 +63,14 @@ export async function botDiagnostics() {
   const s = await stub();
   return s ? s.diagnostics() : null;
 }
+
+/** The bot's console, newest first; null without a Worker binding. */
+export async function botConsole(opts: ConsoleQuery = {}) {
+  const s = await stub();
+  return s ? s.consoleLines(opts) : null;
+}
+
+export const clearBotConsole = () => withBot((s) => s.clearConsole());
 
 /** The bot's answer to a button, form or server command. */
 export async function botInteraction(i: unknown) {

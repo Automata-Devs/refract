@@ -1,4 +1,4 @@
-import { friendly } from "../../src/lib/discord-bot/api";
+import { detail } from "../../src/lib/discord-bot/api";
 import {
   avatarUrl,
   clip,
@@ -96,7 +96,7 @@ async function finishGiveaway(bot: Bot, messageId: string, reroll = false) {
 export async function giveawayTick(bot: Bot, now: number) {
   for (const g of bot.store.dueGiveaways(now)) {
     await finishGiveaway(bot, g.messageId).catch((error) => {
-      console.warn("discord giveaway couldn't end", friendly(error));
+      bot.say("warn", "giveaways", `A giveaway couldn't end: ${detail(error)}`);
       // Don't retry forever on a deleted message.
       bot.store.endGiveaway(g.messageId, []);
     });

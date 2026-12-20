@@ -3,17 +3,14 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 import { usernameSchema } from "@/lib/validation/username";
-import { audit, recentActions } from "@/server/audit";
+import { audit } from "@/server/audit";
 import { setUsername } from "@/server/fixes";
 import { getOwnProfile, isSlugTaken } from "@/server/profiles";
 import { requireUser } from "@/server/session";
 import { deleteShareImage } from "@/server/share-image";
-import { lengthProblem } from "@/server/usernames";
+import { lengthProblem, RENAME_ACTION, RENAME_LIMIT, renameStatus } from "@/server/usernames";
 
-const DAY = 24 * 60 * 60 * 1000;
-/** Renames a person can make in RENAME_WINDOW, so a name can't be churned or squatted. */
-const RENAMES_ALLOWED = 3;
-const RENAME_WINDOW = 30 * DAY;
+const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 
 /** Changes the account's username and moves the username page with it. */
 export async function changeUsername(value: unknown): Promise<ActionResult> {
@@ -32,16 +29,21 @@ export async function changeUsername(value: unknown): Promise<ActionResult> {
     const error = "This username is taken";
     return { ok: false, error, fields: { username: error } };
   }
-  if ((await recentActions(user.id, "account.rename_username", RENAME_WINDOW)) >= RENAMES_ALLOWED)
+  // Limited so a name can't be churned or squatted: see RENAME_LIMIT.
+  const status = await renameStatus(user.id);
+  if (status.nextAt)
     return {
       ok: false,
-      error: `You can change your username ${RENAMES_ALLOWED} times in 30 days. Try again later.`,
+      error:
+        status.left === 0
+          ? `You've used your ${RENAME_LIMIT.perWindow} username changes for now. You can change it again on ${when.format(status.nextAt)}.`
+          : `You changed your username recently. You can change it again on ${when.format(status.nextAt)}.`,
     };
   const page = await getOwnProfile(user.id);
   await setUsername(user.id, current, next);
   await audit(
     user.id,
-    "account.rename_username",
+    RENAME_ACTION,
     { type: "user", id: user.id },
     {
       from: current,

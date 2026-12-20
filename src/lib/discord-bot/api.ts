@@ -33,6 +33,14 @@ export const friendly = (error: unknown) =>
     ? (error.code !== null && FRIENDLY[error.code]) || error.message
     : "Something went wrong talking to Discord.";
 
+/** The full reason for the bot's console: Discord's explanation, or the error's own message. */
+export const detail = (error: unknown) =>
+  error instanceof DiscordError
+    ? friendly(error)
+    : error instanceof Error
+      ? error.message || error.name
+      : String(error);
+
 export type Upload = { name: string; data: string | Uint8Array; type?: string };
 
 export type RequestOptions = {

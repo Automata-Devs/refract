@@ -123,6 +123,16 @@ export class DiscordGateway extends DurableObject<Env> {
     return this.bot.diagnostics();
   }
 
+  /** The bot's console lines, newest first. */
+  async consoleLines(opts: { after?: number; before?: number; limit?: number } = {}) {
+    return this.bot.store.lines(opts);
+  }
+
+  async clearConsole() {
+    this.bot.store.clearLines();
+    this.bot.say("info", "console", "Console cleared");
+  }
+
   async registerServerCommands(): Promise<string | null> {
     return this.bot.syncServerCommands(true);
   }
@@ -195,7 +205,7 @@ export class DiscordGateway extends DurableObject<Env> {
       ws.addEventListener("error", () => this.onClose(ws, 1006, "error"));
     } catch (error) {
       this.status.lastError = error instanceof Error ? error.message : String(error);
-      console.error("discord gateway connect failed", this.status.lastError);
+      this.bot.say("error", "gateway", `Couldn't connect: ${this.status.lastError}`);
     } finally {
       this.connecting = false;
     }
@@ -227,9 +237,9 @@ export class DiscordGateway extends DurableObject<Env> {
       if (step.ready !== "resumed") {
         this.status.tag = step.ready.tag;
         await this.bot.onReady(step.ready.userId, step.ready.appId);
-        console.log(`discord gateway online as ${step.ready.tag}`);
+        this.bot.say("info", "gateway", `Online as ${step.ready.tag}`);
         await this.syncCommands(step.ready.appId);
-      } else console.log("discord gateway resumed");
+      } else this.bot.say("info", "gateway", "Connection resumed");
     }
     if (step.dispatch) {
       const { t, d } = step.dispatch;
@@ -267,7 +277,11 @@ export class DiscordGateway extends DurableObject<Env> {
     this.beat = null;
     this.status.connected = false;
     let then = next ?? afterClose(code);
-    console.warn(`discord gateway closed (${code} ${reason}), next: ${then}`);
+    this.bot.say(
+      then === "resume" ? "info" : "warn",
+      "gateway",
+      `Connection closed (${code}${reason ? ` ${reason}` : ""}), next: ${then}`,
+    );
     if (then === "stop") {
       const why =
         code === 4004
@@ -304,10 +318,18 @@ export class DiscordGateway extends DurableObject<Env> {
       body,
     });
     if (!res.ok) {
-      console.error("discord command registration failed", res.status, await res.text());
+      this.bot.say(
+        "error",
+        "commands",
+        `Global commands weren't registered (${res.status}): ${(await res.text()).slice(0, 300)}`,
+      );
       return;
     }
     await this.ctx.storage.put("commands", version);
-    console.log(`discord commands registered: ${COMMANDS.map((c) => `/${c.name}`).join(", ")}`);
+    this.bot.say(
+      "info",
+      "commands",
+      `Global commands registered: ${COMMANDS.map((c) => `/${c.name}`).join(", ")}`,
+    );
   }
 }

@@ -1,5 +1,5 @@
 import { readGuard } from "../../src/lib/automod/guard";
-import { friendly } from "../../src/lib/discord-bot/api";
+import { detail, friendly } from "../../src/lib/discord-bot/api";
 import { desiredRules, planRules, type ExistingRule } from "../../src/lib/discord-bot/automod";
 import { clip, COLOR, quote, tag } from "../../src/lib/discord-bot/format";
 import { hasPerm } from "../../src/lib/discord-bot/permissions";
@@ -61,7 +61,7 @@ export async function syncAutomod(bot: Bot): Promise<string | null> {
       await bot.api("POST", `/guilds/${guildId}/auto-moderation/rules`, rule, { reason });
     return null;
   } catch (error) {
-    console.error("discord automod sync failed", error);
+    bot.say("error", "automod", `AutoMod rules sync failed: ${detail(error)}`);
     return `AutoMod rules weren't updated: ${friendly(error)} The bot needs the Manage Server permission.`;
   }
 }
@@ -152,7 +152,7 @@ async function alert(bot: Bot, embed: Record<string, unknown>) {
 type Found = { unsafe: string[]; unsure: string[] };
 
 /** Checks the pictures, a few at a time. */
-async function checkPictures(ai: Ai, pictures: Picture[], found: Found) {
+async function checkPictures(bot: Bot, ai: Ai, pictures: Picture[], found: Found) {
   await Promise.all(
     pictures.map(async (p) => {
       try {
@@ -162,7 +162,7 @@ async function checkPictures(ai: Ai, pictures: Picture[], found: Found) {
           `${p.what}: ${pictureWords(v)}`,
         );
       } catch (error) {
-        console.warn("discord AI picture check unavailable", p.what, error);
+        bot.say("warn", "ai", `Picture check unavailable (${p.what}): ${detail(error)}`);
       }
     }),
   );
@@ -180,7 +180,7 @@ async function removeMessage(
       reason: clip(`AI auto-mod: ${reason}`, 500),
     });
   } catch (error) {
-    console.warn("discord AI check couldn't delete", friendly(error));
+    bot.say("warn", "ai", `Couldn't delete a flagged message: ${detail(error)}`);
     return;
   }
   // Not logged as an ordinary delete: the case says what it was.
@@ -234,9 +234,9 @@ export async function onAutomodMessage(bot: Bot, m: Message) {
           .then((c) => {
             if (c.length) found.unsafe.push(words(c));
           })
-          .catch((error) => console.warn("discord AI check unavailable", error))
+          .catch((error) => bot.say("warn", "ai", `Text check unavailable: ${detail(error)}`))
       : null,
-    checkPictures(ai, pictures, found),
+    checkPictures(bot, ai, pictures, found),
   ]);
   const ref = { id: m.id, channelId: m.channel_id, authorId: m.author.id };
   if (found.unsafe.length)
@@ -275,7 +275,7 @@ export async function onAutomodMessageUpdate(
   if (!pictures.length) return;
   for (const p of pictures) bot.store.markSeen(`pic:${p.url}`, Date.now());
   const found: Found = { unsafe: [], unsure: [] };
-  await checkPictures(ai, pictures, found);
+  await checkPictures(bot, ai, pictures, found);
   const ref = { id: m.id, channelId: m.channel_id, authorId };
   if (found.unsafe.length)
     await removeMessage(
@@ -334,7 +334,7 @@ export async function onAutomodMember(bot: Bot, member: Member & { user: User },
         }
         bot.store.markSeen(`${u.id}:${part.key}`, now);
       } catch (error) {
-        console.warn("discord AI profile check unavailable", part.field, error);
+        bot.say("warn", "ai", `Profile check unavailable (${part.field}): ${detail(error)}`);
       }
     }),
   );

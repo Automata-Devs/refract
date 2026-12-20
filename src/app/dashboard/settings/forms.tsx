@@ -146,9 +146,15 @@ export function ChangeUsernameForm({
   current,
   max,
   upgrade,
+  note,
+  locked,
 }: {
   current: string;
   max: number;
+  /** How many changes are left, or when the next one is allowed. */
+  note: string;
+  /** No change is allowed right now. */
+  locked: boolean;
   /** Set when a paid plan allows longer names, e.g. "up to 50 with Refract+". */
   upgrade?: string;
 }) {
@@ -181,12 +187,14 @@ export function ChangeUsernameForm({
         autoCapitalize="none"
         spellCheck={false}
         required
+        disabled={locked}
         minLength={USERNAME_MIN}
         maxLength={max}
         error={error}
         hint={`1–${max} characters${upgrade ? ` (${upgrade})` : ""}. Your old address stops working, so update links you shared.`}
       />
-      <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
+      <p className="text-sm text-ink-400">{note}</p>
+      <Button type="submit" size="sm" disabled={pending || locked} className="justify-self-start">
         Change username
       </Button>
     </form>

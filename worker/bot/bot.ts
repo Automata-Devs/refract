@@ -1,4 +1,4 @@
-import { discordClient, friendly, type Discord } from "../../src/lib/discord-bot/api";
+import { discordClient, detail, friendly, type Discord } from "../../src/lib/discord-bot/api";
 import { SERVER_COMMANDS } from "../../src/lib/discord-bot/commands";
 import {
   readConfig,
@@ -23,7 +23,7 @@ import { GuildCache } from "./guild";
 import { onLevelMessage, levelCommand } from "./leveling";
 import { logEvent, onLogEvent } from "./logs";
 import { moderationCommand } from "./moderation";
-import { Store } from "./store";
+import { type ConsoleLevel, Store } from "./store";
 import { ticketComponent, ticketCommand, ticketModal, onTicketChannelDelete } from "./tickets";
 import {
   reminderTick,
@@ -117,10 +117,22 @@ export class Bot {
     this.api = discordClient(env.DISCORD_BOT_TOKEN ?? "");
   }
 
+  /** Writes a line to the bot's console in the admin console, and to the Workers logs. */
+  say(level: ConsoleLevel, source: string, message: string) {
+    (level === "error" ? console.error : level === "warn" ? console.warn : console.log)(
+      `discord bot [${source}] ${message}`,
+    );
+    try {
+      this.store.addLine({ at: Date.now(), level, source, message });
+    } catch {
+      // Storage full or unavailable: the Workers log line above still has it.
+    }
+  }
+
   /** Remembers a problem for the admin console's diagnostics, and logs it. */
   report(where: string, error: unknown) {
-    const message = error instanceof Error ? friendly(error) : String(error);
-    console.error(`discord bot: ${where}: ${message}`);
+    const message = detail(error);
+    this.say("error", where, message);
     this.problems.unshift({ at: Date.now(), where, message: message.slice(0, 300) });
     this.problems.length = Math.min(this.problems.length, 20);
   }
@@ -137,6 +149,7 @@ export class Bot {
   async saveSection(section: BotSection, value: unknown) {
     const parsed = SECTIONS[section].parse(value);
     await this.saveConfig({ ...this.config, [section]: parsed });
+    this.say("info", "settings", `Saved the ${section} settings`);
     // The rules alert into the log channels, so those changes matter to them too.
     if (
       section === "automod" ||
@@ -192,6 +205,11 @@ export class Bot {
   /** Records a moderation case, tells the member if set to, and posts it to the mod log. */
   async recordCase(c: Omit<ModCase, "id" | "created">, notify = true) {
     const saved = this.store.addCase({ ...c, created: Date.now() });
+    this.say(
+      "info",
+      "moderation",
+      `Case #${saved.id}: ${c.kind} ${c.userTag} by ${c.modTag}${c.reason ? ` (${c.reason})` : ""}`,
+    );
     if (notify && this.config.moderation.dmMembers && c.kind !== "unban")
       await this.dm(c.userId, caseNotice(saved, this.guild?.name ?? "the server"));
     await this.post(this.config.moderation.logChannel, { embeds: [caseEmbed(saved)] });
@@ -226,7 +244,7 @@ export class Bot {
         data = problem(friendly(error));
       }
       await this.editReply(i, data).catch((e) =>
-        console.error("discord bot couldn't finish a reply", e),
+        this.say("error", "commands", `Couldn't finish a reply: ${detail(e)}`),
       );
     };
     this.ctx.waitUntil(run());
@@ -296,6 +314,7 @@ export class Bot {
     if (!this.config.guildId) await this.saveConfig({ ...this.config, guildId: g.id });
     if (g.id !== this.config.guildId) return;
     this.guild = new GuildCache(g);
+    this.say("info", "gateway", `Connected to the server ${g.name}`);
     const self = g.members?.find((m) => m.user?.id === this.selfId);
     if (self) this.selfRoles = self.roles;
     else if (this.selfId) {
@@ -327,7 +346,7 @@ export class Bot {
       );
       await this.ctx.storage.put("serverCommands", version);
       this.commandsSyncedAt = Date.now();
-      console.log(`discord server commands registered in ${guildId}`);
+      this.say("info", "commands", `Server commands registered in ${guildId}`);
       return null;
     } catch (error) {
       this.report("registering server commands", error);
@@ -412,6 +431,7 @@ export class Bot {
     try {
       if (i.type === INTERACTION.COMMAND) {
         const name = i.data?.name ?? "";
+        this.say("info", "commands", `/${name} used by ${this.invoker(i).tag}`);
         return (
           (await moderationCommand(this, name, i)) ??
           (await ticketCommand(this, name, i)) ??
@@ -449,6 +469,7 @@ export class Bot {
   // Timers
 
   async tick(now = Date.now()) {
+    if (now - this.lastPrune > 3_600_000) this.store.pruneLines(now);
     if (!this.config.guildId) return;
     await Promise.all([reminderTick(this, now), giveawayTick(this, now)]).catch((e) =>
       this.report("timers", e),

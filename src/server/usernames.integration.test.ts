@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const hasDb = !!process.env.DATABASE_URL;
@@ -40,6 +40,7 @@ describe.skipIf(!hasDb)("changing your username", async () => {
   const { auditLog, profile, user } = await import("@/db/schema");
   const profiles = await import("./profiles");
   const { changeUsername } = await import("@/app/dashboard/settings/username-actions");
+  const { renameStatus } = await import("./usernames");
   const run = Date.now().toString(36);
   const me = { id: `test-rename-${run}`, username: `rn_${run}`, plan: "free" };
   const other = { id: `test-rename-o-${run}`, username: `rno_${run}` };
@@ -117,21 +118,49 @@ describe.skipIf(!hasDb)("changing your username", async () => {
     me.username = long;
   });
 
-  it("moves the page, frees the old name, and stops after 3 changes in 30 days", async () => {
+  // Moves earlier changes back in time, as if they were made `days` ago.
+  const age = (days: number) =>
+    db()
+      .update(auditLog)
+      .set({ createdAt: new Date(Date.now() - days * 86_400_000) })
+      .where(and(eq(auditLog.actorId, me.id), eq(auditLog.action, "account.rename_username")));
+
+  it("waits 7 days between changes, then moves the page and frees the old name", async () => {
     as();
     const a = `a${run}`.slice(0, 20);
-    const b = `b${run}`.slice(0, 20);
+    const res = await changeUsername(a);
+    expect(res).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/changed your username recently/),
+    });
+    await age(8);
+    expect(await renameStatus(me.id)).toEqual({ left: 2, nextAt: null });
     expect(await changeUsername(a)).toEqual({ ok: true });
     me.username = a;
     as();
     expect(await slugs()).toEqual([a]);
     expect(await profiles.isSlugTaken(`l${run}`.padEnd(45, "x"))).toBe(false);
-    expect(await changeUsername(a)).toMatchObject({ ok: false });
+    const status = await renameStatus(me.id);
+    expect(status.left).toBe(1);
+    expect(status.nextAt!.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+  });
+
+  it("stops after 3 changes in 30 days", async () => {
+    await age(8);
+    as();
+    const b = `b${run}`.slice(0, 20);
     expect(await changeUsername(b)).toEqual({ ok: true });
     me.username = b;
+    await age(8);
     as();
     const res = await changeUsername(`c${run}`.slice(0, 20));
-    expect(res).toMatchObject({ ok: false, error: expect.stringMatching(/3 times in 30 days/) });
+    expect(res).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/used your 3 username changes/),
+    });
     expect(await nameNow()).toBe(b);
+    // Once the oldest falls out of the 30 days, one is free again.
+    await age(31);
+    expect((await renameStatus(me.id)).left).toBe(3);
   });
 });

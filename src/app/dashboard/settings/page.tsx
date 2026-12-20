@@ -10,7 +10,7 @@ import { PageHeader } from "../page-header";
 import { billing } from "@/config/billing";
 import { USERNAME_MAX } from "@/lib/validation/username-length";
 import { billingActive } from "@/server/billing";
-import { usernameMax } from "@/server/usernames";
+import { RENAME_LIMIT, renameStatus, usernameMax } from "@/server/usernames";
 import { badgeFacts } from "@/server/profiles";
 import { ChangePasswordForm, ChangeUsernameForm, DeleteAccount, SignOutOthers } from "./forms";
 import { MessageSettings } from "./messages";
@@ -60,6 +60,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
     searchParams,
     badgeFacts(user.id),
   ]);
+  const renames = await renameStatus(user.id);
+  const renameNote = renames.nextAt
+    ? `You can change it again on ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(renames.nextAt)}.`
+    : `${renames.left} of ${RENAME_LIMIT.perWindow} changes left in ${RENAME_LIMIT.windowDays} days, at most one every ${RENAME_LIMIT.cooldownDays} days.`;
   const nameMax = usernameMax(user);
   return (
     <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
@@ -89,6 +93,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
           <ChangeUsernameForm
             current={user.username ?? ""}
             max={nameMax}
+            note={renameNote}
+            locked={!!renames.nextAt}
             upgrade={
               billingActive() && nameMax < USERNAME_MAX
                 ? `up to ${USERNAME_MAX} with ${billing.name}`

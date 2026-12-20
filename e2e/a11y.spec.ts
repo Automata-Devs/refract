@@ -6,6 +6,7 @@ import {
   latestEmailLink,
   saveChanges,
   signupUrl,
+  toastOf,
 } from "./helpers";
 
 // Pages that check for a session need the auth database; without it (CI without the secret) they
@@ -265,6 +266,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
       "/admin/audit",
       "/admin/waitlist",
       "/admin/invites",
+      "/admin/discord/console",
       me,
     ]) {
       await page.goto(path);
@@ -276,6 +278,21 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     }
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Badges are picked from a searchable dropdown.
+  await page.goto(me);
+  await page.getByRole("button", { name: "Choose badges" }).click();
+  await page.getByRole("combobox", { name: "Search badges" }).fill("verif");
+  await page
+    .getByRole("option", { name: /^Verified\b/ })
+    .first()
+    .click();
+  await expect(page.getByRole("button", { name: "Remove Verified", exact: true })).toBeVisible();
+  await expectAccessible(page, "badge picker open");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/badge-picker.png` });
+  await page.keyboard.press("Escape");
+  await saveChanges(page);
+  await expect(toastOf(page, "Badges saved.")).toBeVisible();
 
   // An admin can't suspend themselves; deleting the target needs its username typed out.
   await page.goto(me);

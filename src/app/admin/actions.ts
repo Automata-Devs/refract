@@ -97,6 +97,7 @@ export async function setProfileBadges(input: unknown) {
     if (!row) return { ok: false, error: "No page with that username" };
     await audit(me.id, "profile.badges", { type: "profile", id: row.id }, { badges });
     revalidatePath(`/${row.slug}`);
+    return { ok: true, message: "Badges saved." };
   });
 }
 

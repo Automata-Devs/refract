@@ -1,4 +1,4 @@
-import { friendly } from "../../src/lib/discord-bot/api";
+import { detail } from "../../src/lib/discord-bot/api";
 import { avatarUrl, COLOR, done, problem, tag } from "../../src/lib/discord-bot/format";
 import {
   bar,
@@ -24,7 +24,7 @@ async function applyRewards(bot: Bot, userId: string, level: number, current: st
     if (!has(r))
       await bot
         .api("PUT", `/guilds/${guildId}/members/${userId}/roles/${r}`, undefined, { reason })
-        .catch((e) => console.warn("discord level role failed", friendly(e)));
+        .catch((e) => bot.say("warn", "leveling", `Couldn't give a level role: ${detail(e)}`));
   for (const r of drop)
     if (current === null || has(r))
       await bot

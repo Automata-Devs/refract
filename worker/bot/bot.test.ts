@@ -246,6 +246,47 @@ describe("the Refract bot", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("keeps a console of what it did and what went wrong", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.saveSection("moderation", { logChannel: LOG, dmMembers: false, warnLimit: 0 });
+    await bot.interaction(
+      command(
+        "warn",
+        [
+          { name: "user", type: 6, value: USER.target },
+          { name: "reason", type: 3, value: "Spamming" },
+        ],
+        { resolved: targetResolved },
+      ) as never,
+    );
+    await settle();
+    bot.report("timers", new Error("boom"));
+    const lines = bot.store.lines();
+    const text = lines.map((l) => `${l.level} [${l.source}] ${l.message}`);
+    expect(text).toContain("error [timers] boom");
+    expect(text.some((t) => t.startsWith("info [commands] /warn used by"))).toBe(true);
+    expect(text.some((t) => /^info \[moderation\] Case #1: warn/.test(t))).toBe(true);
+    expect(text).toContain("info [settings] Saved the moderation settings");
+    expect(text.some((t) => t.startsWith("info [gateway] Connected to the server"))).toBe(true);
+    // Newest first; `after` and `before` page through them.
+    expect(lines[0].message).toBe("boom");
+    const mid = lines[2].id;
+    expect(bot.store.lines({ after: mid }).map((l) => l.id)).toEqual([lines[0].id, lines[1].id]);
+    expect(bot.store.lines({ before: mid }).every((l) => l.id < mid)).toBe(true);
+    // Old lines are pruned, and it can be cleared.
+    bot.store.addLine({
+      at: Date.now() - 15 * 86_400_000,
+      level: "info",
+      source: "x",
+      message: "old",
+    });
+    bot.store.pruneLines(Date.now());
+    expect(bot.store.lines().some((l) => l.message === "old")).toBe(false);
+    bot.store.clearLines();
+    expect(bot.store.lines()).toEqual([]);
+  });
+
   it("refuses to work in other servers", async () => {
     const { bot } = setup();
     await ready(bot);
