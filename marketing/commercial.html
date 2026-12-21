@@ -1,0 +1,280 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #050607; font-family: "Inter Display", Inter, sans-serif; color: #f5f4f0; }
+  .abs { position: absolute; }
+  #world { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .scene { position: absolute; inset: 0; display: none; }
+  /* kinetic type */
+  .cap { position: absolute; left: 60px; right: 60px; text-align: center; font-weight: 800; letter-spacing: -3px; line-height: 1.02; }
+  .line { display: block; overflow: hidden; padding: 6px 0 14px; }
+  .w { display: inline-block; will-change: transform; }
+  .lime { color: #d4ff4f; text-shadow: 0 0 40px rgba(212,255,79,.55); }
+  .glass { background: linear-gradient(145deg, rgba(255,255,255,.16), rgba(255,255,255,.04)); border: 2px solid rgba(255,255,255,.18); box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.22); overflow: hidden; }
+  .sheen { position: absolute; top: -50%; width: 35%; height: 200%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); transform: rotate(18deg); }
+  .pill { position: absolute; left: 200px; width: 680px; height: 130px; border-radius: 65px; background: #3a3d42; color: #8b9097; font: 500 46px Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+  .chip { position: absolute; padding: 28px 44px; border-radius: 70px; font-size: 46px; font-weight: 700; white-space: nowrap; backdrop-filter: blur(18px); }
+  #grain { position: absolute; inset: -100px; pointer-events: none; opacity: .09; mix-blend-mode: overlay; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.65) 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(140px); }
+</style></head>
+<body>
+<!-- living background -->
+<div id="bg" class="abs" style="inset:0">
+  <div id="b1" class="blob" style="width:900px;height:900px;background:rgba(212,255,79,.22)"></div>
+  <div id="b2" class="blob" style="width:1000px;height:1000px;background:rgba(123,108,255,.22)"></div>
+  <div id="b3" class="blob" style="width:700px;height:700px;background:rgba(79,224,160,.14)"></div>
+</div>
+
+<div id="world">
+  <!-- 1 boring page -->
+  <div id="s1" class="scene" style="background:#2a2c30">
+    <div id="s1page" class="abs" style="inset:0">
+      <div class="abs" style="top:600px;left:0;right:0;text-align:center;font:600 60px Arial;color:#9a9ea5">My links</div>
+      <div class="pill" style="top:760px">Link 1</div><div class="pill" style="top:930px">Link 2</div>
+      <div class="pill" style="top:1100px">Link 3</div><div class="pill" style="top:1270px">Link 4</div>
+    </div>
+    <div id="rgbR" class="abs" style="inset:0;mix-blend-mode:screen;opacity:0;background:rgba(255,0,60,.25)"></div>
+  </div>
+  <div id="shards" class="scene"></div>
+
+  <!-- 3 prism -->
+  <div id="s3" class="scene">
+    <svg class="abs" width="1080" height="1920" style="inset:0">
+      <defs>
+        <linearGradient id="rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d7a"/><stop offset=".28" stop-color="#ffb347"/><stop offset=".5" stop-color="#ffe45c"/><stop offset=".72" stop-color="#4fe0a0"/><stop offset="1" stop-color="#7b6cff"/></linearGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+      </defs>
+      <path id="fanglow" fill="url(#rb)" filter="url(#glow)" opacity=".8"/>
+      <path id="fan" fill="url(#rb)" opacity=".9"/>
+    </svg>
+    <div id="logo" class="abs" style="left:390px;top:810px;width:300px;height:300px;border-radius:84px;background:#d4ff4f;display:flex;align-items:center;justify-content:center;box-shadow:0 0 160px rgba(212,255,79,.55)">
+      <svg width="190" height="190" viewBox="0 0 48 48"><g fill="none" stroke="#0c0e11" stroke-linejoin="round" stroke-linecap="round"><path id="tri" d="M24 5 43 38H5Z" stroke-width="3.8" pathLength="1"/><path id="tri2" d="M24 5V27M5 38 24 27 43 38" stroke-width="2.6" pathLength="1"/></g></svg>
+    </div>
+    <div id="ring" class="abs" style="left:240px;top:660px;width:600px;height:600px;border-radius:50%;border:6px solid #d4ff4f"></div>
+  </div>
+
+  <!-- 4/5 phone -->
+  <div id="s4" class="scene">
+    <div id="phone" class="abs" style="left:190px;top:470px;width:700px;height:1400px;border-radius:92px;border:14px solid #1d2026;background:#000;overflow:hidden;box-shadow:0 80px 200px rgba(0,0,0,.85),0 0 0 2px rgba(255,255,255,.14), 0 0 120px rgba(212,255,79,.12)">
+      <img id="shot" src="assets/profile.png" class="abs" style="left:0;width:672px">
+      <div id="phsheen" class="sheen"></div>
+    </div>
+    <div id="chips"></div>
+  </div>
+
+  <!-- 6 badges -->
+  <div id="s6" class="scene"><div id="badges"></div></div>
+
+  <!-- 7 discord -->
+  <div id="s7" class="scene">
+    <div id="dc" class="abs" style="left:70px;right:70px;top:700px;border-radius:44px;background:#313338;padding:54px;box-shadow:0 50px 140px rgba(0,0,0,.7)">
+      <div style="display:flex;gap:30px;align-items:center">
+        <div style="width:110px;height:110px;border-radius:55px;background:#5865f2;display:flex;align-items:center;justify-content:center;font-size:56px">🎮</div>
+        <div><div style="font-size:42px;font-weight:700">you</div><div id="typed" style="font-size:54px;color:#dbdee1;margin-top:8px;font-family:'DejaVu Sans Mono',monospace;min-height:64px"></div></div>
+      </div>
+      <div id="card" style="margin-top:44px;border-left:10px solid #d4ff4f;background:#2b2d31;border-radius:18px;padding:40px 44px">
+        <div style="font-size:34px;color:#a9afb8;font-weight:600">Refract</div>
+        <div style="font-size:68px;font-weight:800;margin-top:8px">d3v_c</div>
+        <div id="cbadges" style="display:flex;gap:16px;margin-top:18px"></div>
+        <div style="font-size:38px;color:#b5bac1;margin-top:22px">Founder of Refract ❤️</div>
+        <div style="display:flex;gap:56px;margin-top:26px;font-size:34px;color:#949ba4"><span>UID #1</span><span>5 links</span><span>refractbio.cc/d3v_c</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8 lock -->
+  <div id="s8" class="scene">
+    <div id="glow8" class="abs" style="left:90px;top:560px;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(212,255,79,.6),transparent 62%)"></div>
+    <div id="lock" class="abs" style="left:390px;top:780px;width:300px;height:400px">
+      <div id="shackle" class="abs" style="left:55px;top:0;width:190px;height:220px;border:30px solid #e6e8ea;border-bottom:none;border-radius:95px 95px 0 0;transform-origin:100% 100%"></div>
+      <div class="glass abs" style="left:0;top:170px;width:300px;height:230px;border-radius:54px;display:flex;align-items:center;justify-content:center;background:rgba(40,44,50,.85)"><div style="width:40px;height:84px;border-radius:20px;background:#d4ff4f;box-shadow:0 0 30px #d4ff4f"></div><div id="lksheen" class="sheen"></div></div>
+    </div>
+    <div id="sparks"></div>
+  </div>
+
+  <!-- 9 CTA -->
+  <div id="s9" class="scene">
+    <div id="logo9" class="abs" style="left:445px;top:520px;width:190px;height:190px;border-radius:54px;background:#d4ff4f;display:flex;align-items:center;justify-content:center;box-shadow:0 0 120px rgba(212,255,79,.5)">
+      <svg width="120" height="120" viewBox="0 0 48 48"><g fill="none" stroke="#0c0e11" stroke-linejoin="round" stroke-linecap="round"><path d="M24 5 43 38H5Z" stroke-width="3.8"/><path d="M24 5V27M5 38 24 27 43 38" stroke-width="2.6"/></g></svg>
+    </div>
+    <div id="field" class="glass abs" style="left:90px;right:90px;top:1060px;height:170px;border-radius:85px;display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:600"><span style="color:#7c8490">refractbio.cc/</span><span id="name"></span><span id="caret" style="width:5px;height:66px;background:#d4ff4f;margin-left:6px"></span><div id="fsheen" class="sheen"></div></div>
+    <div id="btn" class="abs" style="left:270px;width:540px;top:1300px;height:160px;border-radius:80px;background:#d4ff4f;color:#07080a;font-size:60px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 0 80px rgba(212,255,79,.45)">claim yours →</div>
+  </div>
+
+  <!-- captions -->
+  <div id="caps"></div>
+</div>
+
+<!-- whip-pan streak + flash -->
+<div id="flash" class="abs" style="inset:0;background:#fff;opacity:0;pointer-events:none"></div>
+<div id="beam" class="abs" style="height:16px;border-radius:8px;background:linear-gradient(90deg,transparent,#f3ffd0,#d4ff4f);box-shadow:0 0 50px #d4ff4f,0 0 140px #d4ff4f;display:none"></div>
+<svg id="grain" width="1280" height="2120"><filter id="n"><feTurbulence id="turb" type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="1"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+<div id="vignette"></div>
+
+<script>
+const B = {}; fetch("assets/badges.json").then(r => r.json()).then(j => Object.assign(B, j)).then(() => { window.ready = true; });
+const $ = id => document.getElementById(id);
+const C = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const expo = x => (x = C(x)) === 1 ? 1 : 1 - Math.pow(2, -10 * x);          // easeOutExpo
+const expoIn = x => (x = C(x)) === 0 ? 0 : Math.pow(2, 10 * x - 10);
+const inOut = x => (x = C(x)) < .5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2; // quint in-out
+const back = (x, s = 1.9) => { x = C(x); return 1 + (s + 1) * (x - 1) ** 3 + s * (x - 1) ** 2; };
+const lerp = (a, b, k) => a + (b - a) * k;
+const svg = (n, s, k) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none">${B[n].replaceAll("b" + n, "b" + n + k)}</svg>`;
+
+// Scenes: [id, start, end]
+const SC = [["s1", 0, 2.75], ["shards", 2.35, 3.5], ["s3", 3.3, 5.35], ["s4", 5.0, 10.75], ["s6", 10.45, 12.75], ["s7", 12.45, 15.15], ["s8", 14.85, 17.25], ["s9", 16.95, 20.5]];
+// Captions: html lines, start, end, top, size
+const CAPS = [
+  [["your link", "in bio rn 😴"], 0.15, 2.3, 250, 120],
+  [["make it", "<span class=lime>refract.</span>"], 3.75, 5.2, 1260, 130],
+  [["one page for", "everything", "you make"], 5.35, 7.95, 110, 84],
+  [["effects that", "<span class=lime>actually</span> slap"], 8.05, 10.55, 110, 92],
+  [["collect", "<span class=lime>badges</span>"], 10.6, 12.6, 300, 120],
+  [["flex it in", "<span style='color:#8c96ff'>Discord</span>"], 12.6, 15.0, 300, 110],
+  [["invite-only", "<span class=lime>beta</span>"], 15.0, 17.1, 300, 120],
+  [["names are going fast"], 16.0, 17.1, 1330, 54],
+  [["refractbio.cc"], 18.6, 21, 1580, 84],
+];
+
+function build() {
+  let h = "";
+  for (let i = 0; i < 28; i++) {
+    const x = (i % 4) * 270, y = Math.floor(i / 4) * 275, r = () => (Math.random() * 18).toFixed(1);
+    h += `<div class="shard abs" style="left:${x}px;top:${y}px;width:270px;height:275px;background:linear-gradient(145deg,#3a3d42,#2a2c30);clip-path:polygon(${r()}% ${r()}%,${100 - r()}% ${r()}%,${100 - r()}% ${100 - r()}%,${r()}% ${100 - r()}%);box-shadow:inset 0 0 0 2px rgba(212,255,79,.5)"></div>`;
+  }
+  $("shards").innerHTML = h;
+  const chips = ["✦ cursor trails", "3D tilt", "❄ snow", "♫ music player", "Aa custom fonts"];
+  const pos = [[40, 600], [640, 790], [20, 1150], [540, 1420], [90, 1680]];
+  $("chips").innerHTML = chips.map((c, i) => `<div class="chip glass" id="chip${i}" style="left:${pos[i][0]}px;top:${pos[i][1]}px">${c}</div>`).join("");
+  const names = ["founder", "verified", "bughunter", "tester", "early", "staffpick"];
+  $("badges").innerHTML = names.map((n, i) => `<div id="bd${i}" class="glass abs" style="left:${105 + (i % 3) * 300}px;top:${720 + Math.floor(i / 3) * 330}px;width:270px;height:270px;border-radius:70px;display:flex;align-items:center;justify-content:center">${svg(n, 170, "g")}<div class="sheen" id="bs${i}"></div></div>`).join("");
+  $("cbadges").innerHTML = names.slice(0, 5).map((n, i) => `<span id="cb${i}" style="display:inline-block">${svg(n, 60, "c")}</span>`).join("");
+  $("sparks").innerHTML = Array.from({ length: 22 }, (_, i) => `<div class="abs spark" style="left:540px;top:960px;width:14px;height:14px;border-radius:7px;background:#d4ff4f;box-shadow:0 0 20px #d4ff4f"></div>`).join("");
+  $("caps").innerHTML = CAPS.map((c, i) => `<div class="cap" id="cap${i}" style="top:${c[3]}px;font-size:${c[4]}px">${c[0].map(l => `<span class="line"><span class="w">${l}</span></span>`).join("")}</div>`).join("");
+}
+let built = false;
+
+function caption(i, t) {
+  const [lines, a, b] = CAPS[i]; const el = $("cap" + i);
+  const vis = t > a - 0.01 && t < b + 0.5; el.style.display = vis ? "" : "none"; if (!vis) return;
+  el.querySelectorAll(".w").forEach((w, k) => {
+    const pin = expo((t - a - k * 0.07) / 0.55);          // masked slide up in
+    const pout = expoIn((t - (b - 0.3) - k * 0.04) / 0.35); // slide up out
+    const y = (1 - pin) * 115 - pout * 115;
+    const blur = (1 - pin) * 14 + pout * 14;
+    w.style.transform = `translateY(${y}%) skewY(${(1 - pin) * 6}deg)`;
+    w.style.filter = `blur(${blur.toFixed(1)}px)`;
+  });
+}
+
+window.render = function (t) {
+  if (!built) { build(); built = true; }
+  for (const [id, a, b] of SC) $(id).style.display = t >= a && t < b ? "block" : "none";
+
+  // background aurora drift
+  $("b1").style.transform = `translate(${-200 + Math.sin(t * .4) * 260}px, ${200 + Math.cos(t * .3) * 300}px)`;
+  $("b2").style.transform = `translate(${400 + Math.cos(t * .35) * 280}px, ${1100 + Math.sin(t * .45) * 260}px)`;
+  $("b3").style.transform = `translate(${300 + Math.sin(t * .6 + 1) * 300}px, ${700 + Math.cos(t * .5) * 400}px)`;
+  $("bg").style.opacity = t < 2.6 ? 0 : C((t - 2.6) / .6);
+  $("turb").setAttribute("seed", Math.floor(t * 24));
+  $("grain").style.transform = `translate(${(Math.floor(t * 24) * 37) % 100 - 50}px, ${(Math.floor(t * 24) * 53) % 100 - 50}px)`;
+
+  // global camera: slow push on every scene + whip pans
+  let cam = `scale(${1 + 0.035 * ((t % 2.5) / 2.5)})`;
+  const whips = [10.6, 12.6, 15.0, 17.1]; // scene changes with whip-pan
+  for (const w of whips) { const d = t - w; if (Math.abs(d) < 0.25) { const x = d < 0 ? -expoIn((d + 0.25) / 0.25) * 1100 : (1 - expo(d / 0.25)) * 1100; cam = `translateX(${x}px) ` + cam; } }
+  $("world").style.transform = cam;
+
+  // S1 boring + glitch
+  if (t < 2.75) {
+    const g = t > 1.9 ? Math.sin(t * 90) * (t - 1.9) * 30 : 0;
+    $("s1page").style.transform = `translateX(${g}px)`;
+    $("rgbR").style.opacity = t > 1.9 ? C((t - 1.9) * 2) * (Math.sin(t * 70) > 0 ? .9 : .2) : 0;
+    $("s1").style.filter = t > 2.2 ? `brightness(${1 + (t - 2.2) * 2})` : "";
+  }
+  // beam
+  const bm = $("beam");
+  if (t >= 1.95 && t < 2.6) { const p = expo((t - 1.95) / .4); bm.style.display = ""; bm.style.left = "0px"; bm.style.top = "952px"; bm.style.width = 540 * p + "px"; bm.style.opacity = 1; }
+  else if (t >= 3.45 && t < 5.2) { const p = expo((t - 3.45) / .45); bm.style.display = ""; bm.style.left = "0px"; bm.style.top = "952px"; bm.style.width = 470 * p + "px"; bm.style.opacity = 1 - C((t - 4.95) / .25); }
+  else bm.style.display = "none";
+  // flash on impact
+  $("flash").style.opacity = Math.max(t > 2.35 ? C(1 - (t - 2.35) / .25) * .9 : 0, t > 16.0 && t < 16.4 ? C(1 - (t - 16.0) / .4) * .35 : 0);
+  // shards explode toward camera
+  if (t >= 2.35 && t < 3.5) document.querySelectorAll(".shard").forEach((e, i) => {
+    const p = expo((t - 2.35) / 1.0), cx = (i % 4) - 1.5, cy = Math.floor(i / 4) - 3;
+    e.style.transform = `translate(${cx * 420 * p}px,${cy * 260 * p}px) rotate(${(i % 3 - 1) * 70 * p}deg) scale(${1 + p * .8})`;
+    e.style.opacity = 1 - C((t - 2.6) / .8);
+  });
+  // S3 prism
+  if (t >= 3.3 && t < 5.35) {
+    const p = back((t - 3.4) / .6), out = expoIn((t - 5.0) / .35);
+    $("logo").style.transform = `scale(${p * (1 - out) + out * 5}) rotate(${(1 - expo((t - 3.4) / .8)) * -45}deg)`;
+    $("logo").style.opacity = 1 - out;
+    $("tri").style.strokeDasharray = 1; $("tri").style.strokeDashoffset = 1 - expo((t - 3.6) / .6);
+    $("tri2").style.strokeDasharray = 1; $("tri2").style.strokeDashoffset = 1 - expo((t - 3.9) / .5);
+    const r = expo((t - 3.5) / .7); $("ring").style.transform = `scale(${.5 + r * 1.4})`; $("ring").style.opacity = 1 - r;
+    const f = expo((t - 3.85) / .55) * (1 - out);
+    const d = `M600 960 L${600 + 520 * f} ${960 - 420 * f} L${600 + 520 * f} ${960 + 420 * f} Z`;
+    $("fan").setAttribute("d", d); $("fanglow").setAttribute("d", d);
+  }
+  // S4/S5 phone
+  if (t >= 5.0 && t < 10.75) {
+    const rise = 1 - expo((t - 5.0) / .9);
+    const tl = t > 7.9 ? inOut((t - 7.9) / .8) : 0;
+    const sway = t > 8.7 ? Math.sin((t - 8.7) * 1.6) * 10 : 0;
+    const out = expoIn((t - 10.35) / .4);
+    $("phone").style.transform = `translateY(${rise * 1500 + out * -200}px) perspective(1800px) rotateX(${rise * 35 + tl * 8}deg) rotateY(${-tl * 22 + sway}deg) scale(${1 - tl * .16 - out * .2})`;
+    $("phone").style.opacity = 1 - out;
+    $("shot").style.top = -inOut((t - 5.9) / 2.0) * 420 + "px";
+    $("phsheen").style.left = (-60 + 220 * inOut((t - 7.9) / 1.0)) + "%";
+    for (let i = 0; i < 5; i++) {
+      const s = 8.35 + i * .18, p = back((t - s) / .5), o = expoIn((t - 10.3 - i * .03) / .3);
+      const e = $("chip" + i); e.style.opacity = C((t - s) / .15) * (1 - o);
+      e.style.transform = `scale(${p * (1 - o)}) translateY(${Math.sin(t * 2 + i) * 10}px) rotate(${(1 - p) * (i % 2 ? 12 : -12)}deg)`;
+    }
+  }
+  // S6 badges
+  if (t >= 10.45 && t < 12.75) for (let i = 0; i < 6; i++) {
+    const s = 10.75 + i * .1, p = back((t - s) / .55, 2.6);
+    const e = $("bd" + i); e.style.opacity = C((t - s) / .1);
+    e.style.transform = `scale(${p}) rotate(${(1 - expo((t - s) / .6)) * -30}deg) translateY(${Math.sin(t * 2.4 + i) * 8}px)`;
+    $("bs" + i).style.left = (-60 + 230 * inOut((t - 11.6 - i * .06) / .7)) + "%";
+  }
+  // S7 discord
+  if (t >= 12.45 && t < 15.15) {
+    const p = expo((t - 12.65) / .7);
+    $("dc").style.transform = `translateY(${(1 - p) * 300}px) scale(${.9 + .1 * p})`; $("dc").style.opacity = C((t - 12.65) / .2);
+    const cmd = "/profile d3v_c"; $("typed").textContent = cmd.slice(0, Math.floor(C((t - 12.9) / .7) * cmd.length)) + (t < 13.7 && Math.floor(t * 4) % 2 ? "▌" : "");
+    const c = expo((t - 13.75) / .6);
+    $("card").style.opacity = C((t - 13.75) / .15); $("card").style.transform = `translateY(${(1 - c) * 80}px)`; $("card").style.clipPath = `inset(0 0 ${(1 - c) * 100}% 0 round 18px)`;
+    for (let i = 0; i < 5; i++) $("cb" + i).style.transform = `scale(${back((t - 14.05 - i * .07) / .4, 3)})`;
+  }
+  // S8 lock
+  if (t >= 14.85 && t < 17.25) {
+    const p = back((t - 15.15) / .5);
+    $("lock").style.transform = `scale(${p}) rotate(${t > 15.75 && t < 16.0 ? Math.sin(t * 120) * 4 : 0}deg)`;
+    const u = back((t - 16.0) / .45, 2.2);
+    $("shackle").style.transform = `translateY(${-u * 80}px) rotate(${-u * 25}deg)`;
+    $("glow8").style.opacity = expo((t - 16.0) / .5) * (.85 + .15 * Math.sin(t * 6)); $("glow8").style.transform = `scale(${.6 + .5 * expo((t - 16.0) / .6)})`;
+    $("lksheen").style.left = (-60 + 220 * inOut((t - 15.4) / .6)) + "%";
+    document.querySelectorAll(".spark").forEach((e, i) => { const a = i / 22 * Math.PI * 2, d = expo((t - 16.0) / .9) * (380 + (i % 4) * 90); e.style.transform = `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(${1 - C((t - 16.3) / .8)})`; e.style.opacity = t > 16.0 ? 1 : 0; });
+  }
+  // S9 CTA
+  if (t >= 16.95) {
+    const l = back((t - 17.25) / .6);
+    $("logo9").style.transform = `scale(${l}) rotate(${(1 - expo((t - 17.25) / .7)) * 90}deg) translateY(${Math.sin(t * 2) * 8}px)`;
+    const f = expo((t - 17.55) / .6);
+    $("field").style.opacity = C((t - 17.55) / .2); $("field").style.transform = `translateY(${(1 - f) * 80}px) scaleX(${.6 + .4 * f})`;
+    const nm = "yourname"; $("name").textContent = nm.slice(0, Math.floor(C((t - 17.9) / .8) * nm.length));
+    $("caret").style.opacity = Math.floor(t * 3) % 2 ? 1 : .15;
+    $("fsheen").style.left = (-60 + 230 * inOut((t - 18.8) / .8)) + "%";
+    const bt = back((t - 18.35) / .5, 2.4), pulse = t > 19 ? 1 + .035 * Math.sin((t - 19) * 7) : 1;
+    $("btn").style.opacity = C((t - 18.35) / .1); $("btn").style.transform = `scale(${bt * pulse})`;
+    $("btn").style.boxShadow = `0 0 ${80 + 60 * Math.max(0, Math.sin((t - 19) * 7))}px rgba(212,255,79,.55)`;
+  }
+  for (let i = 0; i < CAPS.length; i++) caption(i, t);
+};
+</script></body></html>
