@@ -35,7 +35,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         : undefined;
   return (
     <AuthCard
-      title="Welcome back"
+      title="Log in to Refract"
+      subtitle="Use your Refract account. Discord login opens on discord.com, so never enter your Discord password here."
       footer={
         <>
           New here?{" "}
