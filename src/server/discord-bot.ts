@@ -42,6 +42,7 @@ type Stub = {
   registerServerCommands(): Promise<string | null>;
   testChannels(): Promise<ChannelTest[]>;
   interaction(i: unknown): Promise<{ type: number; data?: unknown }>;
+  notify(discordId: string, message: unknown): Promise<boolean>;
 };
 
 async function stub(): Promise<Stub | null> {
@@ -76,6 +77,12 @@ export const clearBotConsole = () => withBot((s) => s.clearConsole());
 export async function botInteraction(i: unknown) {
   const s = await stub();
   return s ? s.interaction(i) : null;
+}
+
+/** Sends someone a DM from the bot. False when it couldn't, or without a Worker binding. */
+export async function sendBotDm(discordId: string, message: unknown) {
+  const s = await stub();
+  return s ? s.notify(discordId, message) : false;
 }
 
 async function withBot<T>(run: (s: Stub) => Promise<T>): Promise<T> {

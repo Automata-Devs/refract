@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { COMMANDS } from "../src/lib/discord";
 import type { BotSection, BotState, BotStatus } from "../src/lib/discord-bot/config";
 import { friendly } from "../src/lib/discord-bot/api";
+import type { MessageData } from "../src/lib/discord-bot/format";
 import {
   afterClose,
   connectUrl,
@@ -135,6 +136,20 @@ export class DiscordGateway extends DurableObject<Env> {
 
   async registerServerCommands(): Promise<string | null> {
     return this.bot.syncServerCommands(true);
+  }
+
+  /** A DM from Refract itself, such as a moderation notice (src/server/discord-notice.ts). */
+  async notify(discordId: string, message: unknown): Promise<boolean> {
+    if (!/^\d{5,25}$/.test(discordId)) return false;
+    const sent = await this.bot.dm(discordId, message as MessageData);
+    this.bot.say(
+      sent ? "info" : "warn",
+      "notices",
+      sent
+        ? `Sent a Refract moderation notice to ${discordId}`
+        : `Couldn't DM ${discordId} a Refract moderation notice (DMs closed, or no shared server)`,
+    );
+    return sent;
   }
 
   async testChannels() {

@@ -87,7 +87,8 @@ export default function PrivacyPage() {
             </td>
             <td>
               Signing you in with that provider. For Discord, also answering the Refract app&apos;s
-              commands in Discord, and showing your Discord on your pages if you turn that on
+              commands in Discord, sending you moderation notices there by direct message, and
+              showing your Discord on your pages if you turn that on
             </td>
             <td>Contract</td>
             <td>Until you unlink it or delete your account</td>
@@ -246,10 +247,11 @@ export default function PrivacyPage() {
         <li>
           <strong>Google and Discord</strong>, only if you choose to sign in with them or link them.
           When you use the Refract app in Discord, Discord sends us your Discord user ID and the
-          command, and we answer with public page details only. In the Refract Discord server, the
-          bot receives the server&apos;s events from Discord (messages, joins, role changes) to
-          moderate and run it. If the AI check is on, the text of messages there is also checked by
-          Cloudflare Workers AI.
+          command, and we answer with public page details only. If you linked your Discord, our bot
+          also sends you a direct message when we make a moderation decision about your account. In
+          the Refract Discord server, the bot receives the server&apos;s events from Discord
+          (messages, joins, role changes) to moderate and run it. If the AI check is on, the text of
+          messages there is also checked by Cloudflare Workers AI.
         </li>
         {billing.onSale ? (
           <li>

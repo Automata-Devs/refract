@@ -26,7 +26,9 @@ import {
 } from "@/lib/moderation";
 import { isOwner } from "@/lib/roles";
 import { REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
+import { plain } from "@/lib/discord-notice";
 import { escapeHtml, layout } from "./auth-emails";
+import { tellOnDiscord } from "./discord-notice";
 import { sendEmail } from "./email";
 
 /*
@@ -371,7 +373,7 @@ export async function reduce(actorId: string, actionId: string, to: AccountActio
 }
 
 // ---------------------------------------------------------------------------------------------
-// Email
+// Telling the person: by email, and by Discord DM if they linked it
 
 async function notify(email: string, r: Row) {
   const title = actionTitle(r);
@@ -387,7 +389,7 @@ async function notify(email: string, r: Row) {
             : r.endsAt
               ? `Your account is banned until ${r.endsAt.toUTCString()}.`
               : "Your account is permanently banned.";
-  await sendEmail({
+  const sent = sendEmail({
     to: email,
     subject: `${site.name}: ${title}`,
     ...layout(
@@ -398,13 +400,23 @@ async function notify(email: string, r: Row) {
       "You're getting this because of a moderation decision on your Refract account.",
     ),
   });
+  const dm = tellOnDiscord(r.userId, {
+    title,
+    body: what,
+    rule: `${REPORT_REASONS[r.rule]}. ${RULE_TEXT[r.rule]}`,
+    reason: r.reason,
+    tone: r.kind === "ban" ? "bad" : "warn",
+    button: { label: "See details and appeal", path: "/moderation" },
+  });
+  // One failing doesn't stop the other; the caller logs a failed email.
+  await Promise.all([sent, dm]);
 }
 
-/** Email for a changed decision (review or appeal). */
+/** Email and DM for a changed decision (review or appeal). */
 export async function notifyOutcome(userId: string, title: string, body: string) {
   const [u] = await db().select({ email: user.email }).from(user).where(eq(user.id, userId));
   if (!u) return;
-  await sendEmail({
+  const email = sendEmail({
     to: u.email,
     subject: `${site.name}: ${title}`,
     ...layout(
@@ -415,6 +427,15 @@ export async function notifyOutcome(userId: string, title: string, body: string)
       "You're getting this because of a moderation decision on your Refract account.",
     ),
   }).catch((e) => console.error("enforcement email", e));
+  await Promise.all([
+    email,
+    tellOnDiscord(userId, {
+      title,
+      body: plain(body),
+      tone: "info",
+      button: { label: "Open your moderation history", path: "/moderation" },
+    }),
+  ]);
 }
 
 /** Message ids for evidence: the text of a reported message as it was. */

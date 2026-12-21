@@ -1,4 +1,5 @@
 import "server-only";
+import { tellOnDiscord } from "./discord-notice";
 import { EnforcementError, issueAction, notifyOutcome, reverse, syncBan } from "./enforcement";
 import { applyFix } from "./fixes";
 import { actionTitle, type AccountAction, type FixAction } from "@/lib/moderation";
@@ -400,6 +401,13 @@ export async function unbanUser(adminId: string, userId: string, note: string) {
   // Older bans made before account actions existed have no record: clear the flag directly.
   await syncBan(userId);
   await run([log(adminId, "admin.unban", "user", userId, { note })]);
+  if (bans.length)
+    await tellOnDiscord(userId, {
+      title: "Your ban was lifted",
+      body: "Your account works as normal again.",
+      tone: "info",
+      button: { label: "Open your dashboard", path: "/dashboard" },
+    });
 }
 
 export async function revokeSessions(actor: Actor, userId: string): Promise<Guard> {
@@ -652,6 +660,13 @@ export async function suspendPage(
     staffDecision(adminId, { profileId, statement }),
     log(adminId, "admin.suspend_page", "profile", profileId, { reason: statement }),
   ]);
+  await tellOnDiscord(p.userId, {
+    title: "Page hidden",
+    body: "Refract staff hid one of your pages, so visitors can't see it.",
+    reason: statement,
+    tone: "bad",
+    button: { label: "Open your dashboard", path: "/dashboard" },
+  });
   return { ok: true };
 }
 
@@ -710,8 +725,9 @@ export async function setLinkSafety(
   statement: string,
 ) {
   const [b] = await db()
-    .select({ profileId: block.profileId, url: block.url })
+    .select({ profileId: block.profileId, url: block.url, userId: profile.userId })
     .from(block)
+    .innerJoin(profile, eq(profile.id, block.profileId))
     .where(eq(block.id, blockId));
   if (!b) return false;
   await run([
@@ -726,6 +742,14 @@ export async function setLinkSafety(
       url: b.url,
     }),
   ]);
+  if (safety === "flagged")
+    await tellOnDiscord(b.userId, {
+      title: "Link disabled",
+      body: "Refract staff disabled a link on your page. The rest of your page works as normal.",
+      reason: statement,
+      tone: "warn",
+      button: { label: "Open your dashboard", path: "/dashboard" },
+    });
   return true;
 }
 
@@ -790,6 +814,14 @@ export async function removeMedia(adminId: string, key: string, reason: string) 
     }
   }
   await run(ops);
+  if (up?.userId)
+    await tellOnDiscord(up.userId, {
+      title: "Upload removed",
+      body: "Refract staff removed a file you uploaded.",
+      reason,
+      tone: "warn",
+      button: { label: "Open your dashboard", path: "/dashboard" },
+    });
 }
 
 // ---------------------------------------------------------------------------------------------

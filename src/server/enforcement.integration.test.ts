@@ -310,6 +310,62 @@ describe.skipIf(!hasDb)("auto-mod and enforcement", { timeout: 20_000 }, async (
     expect(await admin.banUser(boss.id, founder.id, warn)).toMatchObject({ ok: false });
   });
 
+  it("tells people on Discord too, only when it's linked, and never fails without it", async () => {
+    const { account } = await import("@/db/schema");
+    const { useDmForTests } = await import("./discord-notice");
+    const sent: { to: string; text: string }[] = [];
+    let broken = false;
+    useDmForTests(async (to, message) => {
+      if (broken) throw new Error("Discord is down");
+      sent.push({ to, text: JSON.stringify(message) });
+      return true;
+    });
+    try {
+      const u = friends[3]!;
+      const act = (action: "warning" | "ban_1d") =>
+        enforcement.issueAction({
+          userId: u.id,
+          action,
+          rule: "spam",
+          reason: "Same link everywhere",
+          source: "staff",
+          createdBy: boss.id,
+        });
+      await act("warning");
+      expect(sent).toHaveLength(0);
+
+      await db()
+        .insert(account)
+        .values({
+          id: `acc-${u.id}`,
+          userId: u.id,
+          providerId: "discord",
+          accountId: "123456789012345678",
+        });
+      const ban = (await act("ban_1d"))!;
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.to).toBe("123456789012345678");
+      expect(sent[0]!.text).toContain("Banned for 1 day");
+      expect(sent[0]!.text).toContain("Same link everywhere");
+
+      expect(await admin.removeAction({ id: boss.id, role: "admin" }, ban, "Our mistake")).toEqual({
+        ok: true,
+      });
+      expect(sent).toHaveLength(2);
+      expect(sent[1]!.text).toContain("Our mistake");
+
+      await act("ban_1d");
+      await admin.unbanUser(boss.id, u.id, "Fine now");
+      expect(sent).toHaveLength(4);
+      expect(sent[3]!.text).toContain("Your ban was lifted");
+
+      broken = true;
+      expect(await act("warning")).toEqual(expect.any(String));
+    } finally {
+      useDmForTests(null);
+    }
+  });
+
   it("still deletes an account that has a page and auto-mod reports about it", async () => {
     const mine = await db()
       .select({ id: report.id })
