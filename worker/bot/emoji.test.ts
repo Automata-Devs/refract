@@ -68,6 +68,12 @@ describe("the bot's emoji in Discord", () => {
     expect(f.calls()).toBe(1);
   });
 
+  it("copes with a record that only says to check again", async () => {
+    const f = fakeBot(handAdded(2), new Map([["emoji", { done: false }]]));
+    await syncEmoji(f.bot);
+    expect(f.emoji.map((e) => e.name).sort()).toEqual(names);
+  });
+
   it("keeps what the bot uploaded before a run was cut short, instead of uploading twice", async () => {
     const uploaded = names.map((name, i) => ({ id: String(100 + i), name, user: { id: "bot" } }));
     const f = fakeBot([...uploaded, ...handAdded(3)]);

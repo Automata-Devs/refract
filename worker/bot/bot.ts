@@ -33,7 +33,7 @@ import {
   utilityModal,
 } from "./utility";
 import { INTERACTION, REPLY, type Guild, type Interaction, type Option, type Reply } from "./types";
-import { emojiPending, loadEmoji, syncEmoji } from "./emoji";
+import { emojiPending, loadEmoji, recheckEmoji, syncEmoji } from "./emoji";
 import { icon } from "../../src/lib/discord-bot/emoji";
 
 export type BotEnv = { DISCORD_BOT_TOKEN?: string; AI?: Ai };
@@ -260,10 +260,7 @@ export class Bot {
     this.selfId = userId;
     this.appId = appId;
     // The emoji are brought up to date by the next run of the timer (tick), never twice at once.
-    await this.ctx.storage.put("emoji", {
-      ...(await this.ctx.storage.get<object>("emoji")),
-      done: false,
-    });
+    await recheckEmoji(this);
   }
 
   async onDispatch(t: string, d: unknown) {

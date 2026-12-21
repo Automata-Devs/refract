@@ -22,8 +22,15 @@ const version = async (png: string) =>
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-const read = async (bot: Bot): Promise<Saved> =>
-  (await bot.ctx.storage.get<Saved>("emoji")) ?? { ids: {}, versions: {} };
+const read = async (bot: Bot): Promise<Saved> => {
+  const s = await bot.ctx.storage.get<Partial<Saved>>("emoji");
+  return { ids: s?.ids ?? {}, versions: s?.versions ?? {}, done: s?.done };
+};
+
+/** After a fresh login: check the emoji again on the next run of the timer. */
+export async function recheckEmoji(bot: Bot) {
+  await bot.ctx.storage.put("emoji", { ...(await read(bot)), done: false });
+}
 
 /** Loads the saved ids, so messages use the bot's emoji straight after a restart. */
 export async function loadEmoji(bot: Bot) {
