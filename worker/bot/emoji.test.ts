@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { icon } from "../../src/lib/discord-bot/emoji";
-import { syncEmoji } from "./emoji";
+import { icon, ICONS } from "../../src/lib/discord-bot/emoji";
+import { emojiPending, syncEmoji } from "./emoji";
+
+type E = { id: string; name: string; user?: { id: string } };
 
 /** A bot with only what syncEmoji uses, and an application that starts with `start` emoji. */
-function fakeBot(start: { id: string; name: string }[]) {
+function fakeBot(start: E[], store = new Map<string, unknown>()) {
   const emoji = [...start];
-  const calls: string[] = [];
-  const store = new Map<string, unknown>();
-  let next = 1000;
+  let calls = 0;
+  let next = 5000;
   const bot = {
     appId: "app",
+    selfId: "bot",
     ctx: {
       storage: {
-        get: async (k: string) => store.get(k),
+        get: async (k: string) => structuredClone(store.get(k)),
         put: async (k: string, v: unknown) => void store.set(k, structuredClone(v)),
       },
     },
@@ -21,54 +23,57 @@ function fakeBot(start: { id: string; name: string }[]) {
       throw e;
     },
     api: async (method: string, path: string, body?: { name: string; image: string }) => {
-      calls.push(`${method} ${path}`);
-      if (method === "GET") return { items: [...emoji] };
+      calls++;
+      if (method === "GET") return { items: structuredClone(emoji) };
       if (method === "POST") {
         expect(body!.image).toMatch(/^data:image\/png;base64,/);
-        const made = { id: String(next++), name: body!.name };
+        const made = { id: String(next++), name: body!.name, user: { id: "bot" } };
         emoji.push(made);
         return made;
       }
       const id = path.split("/").pop();
-      if (!emoji.some((e) => e.id === id)) throw new Error(`404 Unknown Emoji ${id}`);
-      emoji.splice(
-        emoji.findIndex((e) => e.id === id),
-        1,
-      );
+      const at = emoji.findIndex((e) => e.id === id);
+      if (at < 0) throw new Error(`404 Unknown Emoji ${id}`);
+      emoji.splice(at, 1);
     },
   };
-  return { bot: bot as never, emoji, calls };
+  return { bot: bot as never, emoji, store, calls: () => calls, reset: () => (calls = 0) };
 }
 
+const names = Object.keys(ICONS).sort();
+const handAdded = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: String(i + 1),
+    name: `old${i}`,
+    user: { id: "you" },
+  }));
+
 describe("the bot's emoji in Discord", () => {
-  it("replaces hand-added emoji with its own set, then leaves it alone", async () => {
-    const { bot, emoji, calls } = fakeBot([
-      { id: "1", name: "check" },
-      { id: "2", name: "rf_lock" },
-    ]);
-    await syncEmoji(bot);
-    expect(emoji.map((e) => e.name).sort()).toEqual(
-      [
-        "rf_add",
-        "rf_alarm",
-        "rf_check",
-        "rf_first",
-        "rf_lock",
-        "rf_party",
-        "rf_remove",
-        "rf_second",
-        "rf_third",
-        "rf_ticket",
-        "rf_unlock",
-        "rf_warning",
-      ].sort(),
-    );
-    // An rf_ one we didn't upload is replaced, since it may be a different drawing.
-    expect(emoji.some((e) => e.id === "1" || e.id === "2")).toBe(false);
+  it("swaps a big hand-made set in steps that each fit a Worker's request limit", async () => {
+    const f = fakeBot([...handAdded(60), { id: "999", name: "rf_lock", user: { id: "you" } }]);
+    let runs = 0;
+    while (await emojiPending(f.bot)) {
+      f.reset();
+      await syncEmoji(f.bot);
+      expect(f.calls()).toBeLessThanOrEqual(35);
+      if (++runs > 10) throw new Error("never finished");
+    }
+    expect(runs).toBeGreaterThan(1);
+    expect(f.emoji.map((e) => e.name).sort()).toEqual(names);
+    expect(f.emoji.some((e) => e.id === "999")).toBe(false);
     expect(icon("rf_check")).toMatch(/^<:rf_check:\d+>$/);
 
-    calls.length = 0;
-    await syncEmoji(bot);
-    expect(calls).toEqual(["GET /applications/app/emojis"]);
+    f.reset();
+    await syncEmoji(f.bot);
+    expect(f.calls()).toBe(1);
+  });
+
+  it("keeps what the bot uploaded before a run was cut short, instead of uploading twice", async () => {
+    const uploaded = names.map((name, i) => ({ id: String(100 + i), name, user: { id: "bot" } }));
+    const f = fakeBot([...uploaded, ...handAdded(3)]);
+    await syncEmoji(f.bot);
+    expect(f.calls()).toBe(1 + 3);
+    expect(f.emoji.map((e) => e.id).sort()).toEqual(uploaded.map((e) => e.id).sort());
+    expect(await emojiPending(f.bot)).toBe(false);
   });
 });

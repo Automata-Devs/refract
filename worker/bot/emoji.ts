@@ -2,11 +2,19 @@ import { ICONS, setIconIds, type IconName } from "../../src/lib/discord-bot/emoj
 import type { Bot } from "./bot";
 import { EMOJI_IMAGES } from "./emoji-images";
 
-type AppEmoji = { id: string; name: string };
+type AppEmoji = { id: string; name: string; user?: { id: string } };
 type Saved = {
   ids: Partial<Record<IconName, string>>;
   versions: Partial<Record<IconName, string>>;
+  /** Every emoji is in place and nothing else is left. */
+  done?: boolean;
 };
+
+/**
+ * Discord requests one run may make. A Worker invocation is allowed 50 on the Free plan, and the
+ * bot's other work needs a few, so a big clean-up is spread over several runs of the timer.
+ */
+const BUDGET = 35;
 
 const version = async (png: string) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(png)))]
@@ -14,57 +22,86 @@ const version = async (png: string) =>
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
+const read = async (bot: Bot): Promise<Saved> =>
+  (await bot.ctx.storage.get<Saved>("emoji")) ?? { ids: {}, versions: {} };
+
 /** Loads the saved ids, so messages use the bot's emoji straight after a restart. */
 export async function loadEmoji(bot: Bot) {
-  const saved = await bot.ctx.storage.get<Saved>("emoji");
-  setIconIds(saved?.ids ?? {});
+  setIconIds((await read(bot)).ids);
+}
+
+/** Whether the timer should carry on with syncEmoji. */
+export async function emojiPending(bot: Bot) {
+  return !(await read(bot)).done;
 }
 
 /**
  * Makes the application's emoji exactly the bot's own set: uploads any that are missing or were
- * redrawn and removes every other one. The first time, that clears out emoji added by hand.
+ * redrawn, then removes every other one (the first time, the emoji added by hand). Saves after
+ * each step and stops at BUDGET requests; the next run carries on.
  */
 export async function syncEmoji(bot: Bot) {
   if (!bot.appId) return;
   const base = `/applications/${bot.appId}/emojis`;
+  const saved = await read(bot);
+  const save = async (done = false) => {
+    await bot.ctx.storage.put("emoji", { ...saved, done });
+    setIconIds(saved.ids);
+  };
+  let calls = 0;
+  const call = async <T>(method: string, path: string, body?: unknown) => {
+    calls++;
+    return bot.api<T>(method, path, body);
+  };
   try {
-    const saved = (await bot.ctx.storage.get<Saved>("emoji")) ?? { ids: {}, versions: {} };
-    const { items } = await bot.api<{ items: AppEmoji[] }>("GET", base);
-    const next: Saved = { ids: {}, versions: {} };
-    const keep = new Set<string>();
-    const gone = new Set<string>();
+    const { items } = await call<{ items: AppEmoji[] }>("GET", base);
+    const ours = new Set<string>();
     for (const name of Object.keys(ICONS) as IconName[]) {
       const png = EMOJI_IMAGES[name];
       const v = await version(png);
       const have = items.find((e) => e.name === name);
-      if (have && saved.versions[name] === v) {
-        keep.add(have.id);
-        next.ids[name] = have.id;
-        next.versions[name] = v;
+      // Already this drawing, or uploaded by the bot itself before a run was cut short.
+      if (
+        have &&
+        (saved.versions[name] === v || (!saved.versions[name] && have.user?.id === bot.selfId))
+      ) {
+        ours.add(have.id);
+        if (saved.ids[name] !== have.id || saved.versions[name] !== v) {
+          saved.ids[name] = have.id;
+          saved.versions[name] = v;
+          await save();
+        }
         continue;
       }
+      if (calls + 2 > BUDGET) return;
       if (have) {
-        await bot.api("DELETE", `${base}/${have.id}`);
-        gone.add(have.id);
+        await call("DELETE", `${base}/${have.id}`);
+        delete saved.ids[name];
+        await save();
       }
-      const made = await bot.api<AppEmoji>("POST", base, {
+      const made = await call<AppEmoji>("POST", base, {
         name,
         image: `data:image/png;base64,${png}`,
       });
-      keep.add(made.id);
-      next.ids[name] = made.id;
-      next.versions[name] = v;
+      ours.add(made.id);
+      saved.ids[name] = made.id;
+      saved.versions[name] = v;
+      await save();
       bot.say("info", "emoji", `Uploaded :${name}:`);
     }
-    for (const e of items) {
-      if (keep.has(e.id) || gone.has(e.id)) continue;
-      await bot.api("DELETE", `${base}/${e.id}`);
+    const others = items.filter((e) => !ours.has(e.id) && !Object.keys(ICONS).includes(e.name));
+    for (const e of others) {
+      if (calls + 1 > BUDGET) {
+        bot.say("info", "emoji", `Removing old emoji: ${others.length - others.indexOf(e)} to go`);
+        return;
+      }
+      await call("DELETE", `${base}/${e.id}`);
       bot.say("info", "emoji", `Removed :${e.name}: (not one of the bot's own)`);
     }
-    await bot.ctx.storage.put("emoji", next);
-    setIconIds(next.ids);
+    await save(true);
+    bot.say("info", "emoji", "The bot's emoji are all in place");
   } catch (error) {
-    // Messages keep using ordinary emoji until the next try.
+    // Messages use ordinary emoji for any not uploaded yet; the timer tries again.
     bot.report("updating the bot's emoji", error);
   }
 }

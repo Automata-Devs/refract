@@ -33,7 +33,7 @@ import {
   utilityModal,
 } from "./utility";
 import { INTERACTION, REPLY, type Guild, type Interaction, type Option, type Reply } from "./types";
-import { loadEmoji, syncEmoji } from "./emoji";
+import { emojiPending, loadEmoji, syncEmoji } from "./emoji";
 import { icon } from "../../src/lib/discord-bot/emoji";
 
 export type BotEnv = { DISCORD_BOT_TOKEN?: string; AI?: Ai };
@@ -259,7 +259,11 @@ export class Bot {
   async onReady(userId: string, appId: string) {
     this.selfId = userId;
     this.appId = appId;
-    this.ctx.waitUntil(syncEmoji(this));
+    // The emoji are brought up to date by the next run of the timer (tick), never twice at once.
+    await this.ctx.storage.put("emoji", {
+      ...(await this.ctx.storage.get<object>("emoji")),
+      done: false,
+    });
   }
 
   async onDispatch(t: string, d: unknown) {
@@ -474,6 +478,8 @@ export class Bot {
 
   async tick(now = Date.now()) {
     if (now - this.lastPrune > 3_600_000) this.store.pruneLines(now);
+    // A big clean-up of the application's emoji goes on in steps, one per run.
+    if (this.appId && (await emojiPending(this))) await syncEmoji(this);
     if (!this.config.guildId) return;
     await Promise.all([reminderTick(this, now), giveawayTick(this, now)]).catch((e) =>
       this.report("timers", e),
