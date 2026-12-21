@@ -1,4 +1,5 @@
 import { formatDuration, stamp } from "./time";
+import { icon } from "./emoji";
 
 /** Embeds and messages the bot posts, kept pure so they can be tested. */
 
@@ -74,8 +75,8 @@ export const say = (content: string, embeds?: Embed[]): MessageData => ({
   allowed_mentions: { parse: [] },
 });
 
-export const problem = (content: string): MessageData => say(`⚠️ ${content}`);
-export const done = (content: string): MessageData => say(`✅ ${content}`);
+export const problem = (content: string): MessageData => say(`${icon("rf_warning")} ${content}`);
+export const done = (content: string): MessageData => say(`${icon("rf_check")} ${content}`);
 
 export type CaseKind = "ban" | "unban" | "kick" | "timeout" | "untimeout" | "warn" | "automod";
 

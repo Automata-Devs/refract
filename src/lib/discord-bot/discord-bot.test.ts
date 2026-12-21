@@ -241,3 +241,30 @@ describe("commands", () => {
     }
   });
 });
+
+describe("the bot's own emoji", async () => {
+  const { ICONS, icon, buttonIcon, setIconIds } = await import("./emoji");
+  const { EMOJI_IMAGES } = await import("../../../worker/bot/emoji-images");
+
+  it("has a drawing for every emoji, small enough for Discord", () => {
+    expect(Object.keys(EMOJI_IMAGES).sort()).toEqual(Object.keys(ICONS).sort());
+    for (const [name, png] of Object.entries(EMOJI_IMAGES)) {
+      expect(name).toMatch(/^rf_[a-z]{2,30}$/);
+      const bytes = Buffer.from(png, "base64");
+      expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([128, 128]);
+      expect(bytes.length).toBeLessThan(256 * 1024);
+    }
+  });
+
+  it("uses the uploaded emoji once there are ids, and ordinary ones until then", () => {
+    setIconIds({});
+    expect(icon("rf_check")).toBe("✅");
+    expect(buttonIcon("rf_ticket")).toEqual({ name: "🎫" });
+    setIconIds({ rf_check: "111", rf_ticket: "222" });
+    expect(icon("rf_check")).toBe("<:rf_check:111>");
+    expect(buttonIcon("rf_ticket")).toEqual({ id: "222", name: "rf_ticket" });
+    expect(icon("rf_lock")).toBe("🔒");
+    setIconIds({});
+  });
+});

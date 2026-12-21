@@ -20,12 +20,13 @@ import {
 } from "../../src/lib/discord-bot/time";
 import { privately, readOptions, reply, type Bot } from "./bot";
 import { REPLY, type Interaction, type Reply } from "./types";
+import { buttonIcon, icon } from "../../src/lib/discord-bot/emoji";
 
 const MAX_REMINDER_MS = 365 * 86_400_000;
 const MAX_GIVEAWAY_MS = 60 * 86_400_000;
 const REMINDERS_PER_PERSON = 25;
 
-// Giveaways
+// Giveaways (embed titles show only ordinary emoji, so the title keeps 🎉)
 
 function giveawayEmbed(
   g: { prize: string; winners: number; ends: number; hostId: string },
@@ -49,7 +50,7 @@ const enterButton = (disabled = false) => [
         type: 2,
         style: 1,
         label: disabled ? "Ended" : "Enter",
-        emoji: { name: "🎉" },
+        emoji: buttonIcon("rf_party"),
         custom_id: "giveaway:enter",
         disabled,
       },
@@ -85,7 +86,7 @@ async function finishGiveaway(bot: Bot, messageId: string, reroll = false) {
   });
   await bot.post(g.channelId, {
     content: winners.length
-      ? `🎉 ${reroll ? "New winner" : "Congratulations"}${winners.length === 1 ? "" : "s"} ${winners.map((w) => `<@${w}>`).join(", ")}! You won **${clip(g.prize, 200)}**.`
+      ? `${icon("rf_party")} ${reroll ? "New winner" : "Congratulations"}${winners.length === 1 ? "" : "s"} ${winners.map((w) => `<@${w}>`).join(", ")}! You won **${clip(g.prize, 200)}**.`
       : `The giveaway for **${clip(g.prize, 200)}** ended with no entries.`,
     allowed_mentions: { users: winners },
     message_reference: { message_id: messageId, fail_if_not_exists: false },
@@ -108,7 +109,7 @@ export async function giveawayTick(bot: Bot, now: number) {
 export async function reminderTick(bot: Bot, now: number) {
   for (const r of bot.store.takeDueReminders(now)) {
     const data: MessageData = {
-      content: `⏰ <@${r.userId}>, you asked me ${stamp(r.created, "R")} to remind you:\n> ${clip(r.text, 1500).replace(/\n/g, "\n> ")}`,
+      content: `${icon("rf_alarm")} <@${r.userId}>, you asked me ${stamp(r.created, "R")} to remind you:\n> ${clip(r.text, 1500).replace(/\n/g, "\n> ")}`,
       allowed_mentions: { users: [r.userId] },
     };
     const sent = await bot.post(r.channelId, data);

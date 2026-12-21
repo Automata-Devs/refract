@@ -14,6 +14,7 @@ import { hasPerm, PERM } from "../../src/lib/discord-bot/permissions";
 import { stamp } from "../../src/lib/discord-bot/time";
 import { privately, readOptions, type Bot } from "./bot";
 import { REPLY, type Interaction, type Message, type Reply } from "./types";
+import { buttonIcon, icon } from "../../src/lib/discord-bot/emoji";
 
 /** What members and staff may do in a ticket. */
 const MEMBER_ALLOW = (
@@ -42,7 +43,7 @@ export function ticketPanel(bot: Bot): MessageData {
             type: 2,
             style: 1,
             label: "Open a ticket",
-            emoji: { name: "🎫" },
+            emoji: buttonIcon("rf_ticket"),
             custom_id: "ticket:open",
           },
         ],
@@ -92,7 +93,13 @@ async function openTicket(bot: Bot, i: Interaction, subject: string, details: st
       {
         type: 1,
         components: [
-          { type: 2, style: 4, label: "Close", emoji: { name: "🔒" }, custom_id: "ticket:close" },
+          {
+            type: 2,
+            style: 4,
+            label: "Close",
+            emoji: buttonIcon("rf_lock"),
+            custom_id: "ticket:close",
+          },
         ],
       },
     ],
@@ -172,14 +179,14 @@ function startClose(bot: Bot, i: Interaction, reason: string | null): Reply {
   bot.ctx.waitUntil(
     closeTicket(bot, ticket.channelId, me, reason).catch((error) =>
       bot.post(ticket.channelId, {
-        content: `⚠️ The ticket couldn't be closed: ${friendly(error)}`,
+        content: `${icon("rf_warning")} The ticket couldn't be closed: ${friendly(error)}`,
       }),
     ),
   );
   return {
     type: REPLY.MESSAGE,
     data: {
-      content: `🔒 Closing ticket… a transcript is being saved.`,
+      content: `${icon("rf_lock")} Closing ticket… a transcript is being saved.`,
       allowed_mentions: { parse: [] },
     },
   };
@@ -207,7 +214,7 @@ export async function ticketCommand(bot: Bot, name: string, i: Interaction): Pro
     return {
       type: REPLY.MESSAGE,
       data: {
-        content: `➕ <@${target.id}> was added to the ticket.`,
+        content: `${icon("rf_add")} <@${target.id}> was added to the ticket.`,
         allowed_mentions: { users: [target.id] },
       },
     };
@@ -219,7 +226,7 @@ export async function ticketCommand(bot: Bot, name: string, i: Interaction): Pro
     return {
       type: REPLY.MESSAGE,
       data: {
-        content: `➖ <@${target.id}> was removed from the ticket.`,
+        content: `${icon("rf_remove")} <@${target.id}> was removed from the ticket.`,
         allowed_mentions: { parse: [] },
       },
     };

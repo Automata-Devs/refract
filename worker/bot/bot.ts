@@ -33,6 +33,8 @@ import {
   utilityModal,
 } from "./utility";
 import { INTERACTION, REPLY, type Guild, type Interaction, type Option, type Reply } from "./types";
+import { loadEmoji, syncEmoji } from "./emoji";
+import { icon } from "../../src/lib/discord-bot/emoji";
 
 export type BotEnv = { DISCORD_BOT_TOKEN?: string; AI?: Ai };
 
@@ -139,6 +141,7 @@ export class Bot {
 
   async load() {
     this.config = readConfig(await this.ctx.storage.get("config"));
+    await loadEmoji(this);
   }
 
   async saveConfig(next: BotConfig) {
@@ -256,6 +259,7 @@ export class Bot {
   async onReady(userId: string, appId: string) {
     this.selfId = userId;
     this.appId = appId;
+    this.ctx.waitUntil(syncEmoji(this));
   }
 
   async onDispatch(t: string, d: unknown) {
@@ -393,7 +397,7 @@ export class Bot {
     for (const [name, id] of channels) {
       try {
         await this.send(id, {
-          content: `✅ Refract test: ${name.toLowerCase()} messages arrive here.`,
+          content: `${icon("rf_check")} Refract test: ${name.toLowerCase()} messages arrive here.`,
         });
         out.push({ name, ok: true, error: null });
       } catch (error) {

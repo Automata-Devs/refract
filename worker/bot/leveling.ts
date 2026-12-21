@@ -11,6 +11,7 @@ import {
 } from "../../src/lib/discord-bot/levels";
 import { privately, readOptions, reply, type Bot } from "./bot";
 import type { Interaction, Message, Reply } from "./types";
+import { icon } from "../../src/lib/discord-bot/emoji";
 
 /** Gives and takes reward roles to match a member's level. */
 async function applyRewards(bot: Bot, userId: string, level: number, current: string[] | null) {
@@ -101,7 +102,7 @@ export async function levelCommand(bot: Bot, name: string, i: Interaction): Prom
       if (!bot.config.leveling.enabled)
         return privately(problem("Leveling is switched off in this server."));
       const top = bot.store.top(10);
-      const medal = ["🥇", "🥈", "🥉"];
+      const medal = [icon("rf_first"), icon("rf_second"), icon("rf_third")];
       return reply({
         embeds: [
           {

@@ -11,6 +11,7 @@ import {
 import { formatDuration, snowflakeTime, stamp } from "../../src/lib/discord-bot/time";
 import type { Bot } from "./bot";
 import type { Channel, Member, Message, Role, User } from "./types";
+import { icon } from "../../src/lib/discord-bot/emoji";
 
 /** Accounts younger than this get a warning sign in the join log. */
 const NEW_ACCOUNT_MS = 7 * 86_400_000;
@@ -65,8 +66,8 @@ function roleDiff(bot: Bot, before: string[] | undefined, after: string[]) {
   const removed = before.filter((r) => !after.includes(r));
   if (!added.length && !removed.length) return null;
   return [
-    ...added.map((r) => `➕ <@&${r}>`),
-    ...removed.map((r) => `➖ <@&${r}> (${bot.guild?.roleName(r)})`),
+    ...added.map((r) => `${icon("rf_add")} <@&${r}>`),
+    ...removed.map((r) => `${icon("rf_remove")} <@&${r}> (${bot.guild?.roleName(r)})`),
   ].join("\n");
 }
 
@@ -152,7 +153,7 @@ export async function onLogEvent(bot: Bot, t: string, d: unknown) {
         fields: [
           {
             name: "Account created",
-            value: `${stamp(snowflakeTime(m.user.id), "D")} (${formatDuration(age)} ago)${age < NEW_ACCOUNT_MS ? " ⚠️ new account" : ""}`,
+            value: `${stamp(snowflakeTime(m.user.id), "D")} (${formatDuration(age)} ago)${age < NEW_ACCOUNT_MS ? ` ${icon("rf_warning")} new account` : ""}`,
           },
         ],
         footer: { text: `Member ID ${m.user.id}` },

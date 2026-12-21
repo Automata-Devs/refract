@@ -13,6 +13,7 @@ import { outranks, PERM } from "../../src/lib/discord-bot/permissions";
 import { formatDuration, parseDuration } from "../../src/lib/discord-bot/time";
 import { privately, readOptions, type Bot } from "./bot";
 import type { Interaction, Member, Overwrite, Reply, User } from "./types";
+import { icon } from "../../src/lib/discord-bot/emoji";
 
 const MAX_TIMEOUT_MS = 28 * 86_400_000;
 const LOCK_BITS = PERM.SEND_MESSAGES | PERM.SEND_MESSAGES_IN_THREADS | PERM.CREATE_PUBLIC_THREADS;
@@ -170,8 +171,8 @@ async function setLock(bot: Bot, i: Interaction, lock: boolean): Promise<Message
     embeds: [
       {
         description: lock
-          ? `🔒 **This channel is locked.**${reason ? `\n${reason}` : ""}`
-          : "🔓 **This channel is unlocked.**",
+          ? `${icon("rf_lock")} **This channel is locked.**${reason ? `\n${reason}` : ""}`
+          : `${icon("rf_unlock")} **This channel is unlocked.**`,
         color: lock ? COLOR.orange : COLOR.green,
       },
     ],
@@ -370,7 +371,7 @@ export async function moderationCommand(
               title: `${tag(target.user)}'s history`,
               description: cases.length
                 ? cases.map(caseLine).join("\n\n").slice(0, 4000)
-                : "No moderation history. 🎉",
+                : `No moderation history. ${icon("rf_party")}`,
               color: COLOR.brand,
               footer: {
                 text: `${active} active warning${active === 1 ? "" : "s"} · ID ${target.id}`,
