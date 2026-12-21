@@ -684,6 +684,7 @@ export async function listLinks({
         title: block.title,
         url: block.url,
         safety: block.safety,
+        checkedAt: block.safetyCheckedAt,
         visible: block.visible,
         updatedAt: block.updatedAt,
         profileId: profile.id,
@@ -709,7 +710,7 @@ export async function setLinkSafety(
   statement: string,
 ) {
   const [b] = await db()
-    .select({ profileId: block.profileId })
+    .select({ profileId: block.profileId, url: block.url })
     .from(block)
     .where(eq(block.id, blockId));
   if (!b) return false;
@@ -721,6 +722,8 @@ export async function setLinkSafety(
     log(adminId, safety === "flagged" ? "admin.flag_link" : "admin.clear_link", "block", blockId, {
       reason: statement,
       profileId: b.profileId,
+      // The scanner leaves an address alone once staff have cleared it.
+      url: b.url,
     }),
   ]);
   return true;

@@ -3,7 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, report } from "@/db/schema";
-import { checkUrl, urlsIn } from "@/lib/automod/links";
+import { checkUrl, isOfficialHost, urlsIn } from "@/lib/automod/links";
 import { readGuard } from "@/lib/automod/guard";
 import {
   IMAGE_MODEL,
@@ -96,7 +96,11 @@ export async function check(data: unknown, opts: { role?: string | null } = {}):
     }
   }
   for (const [u, field] of urls) hits.push(...checkUrl(u, field));
-  hits.push(...(await safeBrowsing([...urls.entries()])));
+  const listed = await Promise.all([
+    safeBrowsing([...urls.entries()]),
+    threatList([...urls.entries()]),
+  ]);
+  hits.push(...listed.flat());
   return {
     block: hits.find((h) => h.severity === "block") ?? null,
     flags: hits.filter((h) => h.severity === "flag"),
@@ -169,6 +173,63 @@ const sbHit = (u: string, field: string): Hit => ({
   match: u,
   field,
 });
+
+// ---------------------------------------------------------------------------------------------
+// Cloudflare's threat list, through its public malware-blocking DNS (1.1.1.2). Free, no key: a
+// domain on the list answers 0.0.0.0 with "Censored". Only the domain is sent. Answers are cached.
+
+/** Tests and local runs make no outside requests. */
+const offline = () => process.env.KV_FS_FALLBACK === "1" || !!process.env.VITEST;
+
+/** Whether an answer from the filtering DNS means "on the threat list". */
+export function isListed(answer: unknown): boolean {
+  const a = answer as { Answer?: { data?: string }[]; Comment?: string[] | string } | null;
+  return (
+    /EDE\(16\)/.test([a?.Comment ?? []].flat().join(" ")) &&
+    !!a?.Answer?.some((r) => r.data === "0.0.0.0")
+  );
+}
+
+async function hostListed(host: string): Promise<boolean> {
+  const cache = await kv("CACHE").catch(() => null);
+  const key = `td:${host}`;
+  const seen = await cache?.get(key, "text").catch(() => null);
+  if (seen) return seen === "bad";
+  const res = await fetch(
+    `https://security.cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=A`,
+    { headers: { Accept: "application/dns-json" }, signal: AbortSignal.timeout(2000) },
+  );
+  if (!res.ok) return false;
+  const bad = isListed(await res.json());
+  await cache?.put(key, bad ? "bad" : "ok", { expirationTtl: 6 * 3600 }).catch(() => undefined);
+  return bad;
+}
+
+export async function threatList(urls: [string, string][]): Promise<Hit[]> {
+  if (offline()) return [];
+  const hosts = new Map<string, [string, string]>();
+  for (const [u, field] of urls) {
+    if (!URL.canParse(u)) continue;
+    const { hostname, protocol } = new URL(u);
+    if (/^https?:$/.test(protocol) && hostname.includes(".") && !isOfficialHost(hostname))
+      hosts.set(hostname, [u, field]);
+  }
+  const found = await Promise.all(
+    [...hosts].slice(0, 10).map(async ([host, [match, field]]): Promise<Hit | null> => {
+      // If the list can't be reached the other checks still count. Don't hold up the save.
+      if (!(await hostListed(host).catch(() => false))) return null;
+      return {
+        id: "link.threat_list",
+        rule: "phishing",
+        severity: "block",
+        message: `${host} is on Cloudflare's list of phishing and malware sites.`,
+        match,
+        field,
+      };
+    }),
+  );
+  return found.filter((h) => h !== null);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Recording

@@ -4,6 +4,7 @@ import { default as nextHandler } from "../.open-next/worker.js";
 import { ChatHub } from "./chat-hub";
 import { DiscordGateway } from "./discord-gateway";
 import { MailQueue } from "./mail-queue";
+import { signCron } from "../src/lib/cron";
 
 export { ChatHub, DiscordGateway, MailQueue };
 
@@ -12,6 +13,7 @@ type Env = {
   DISCORD_GATEWAY: DurableObjectNamespace<DiscordGateway>;
   DISCORD_BOT_TOKEN?: string;
   BETTER_AUTH_SECRET: string;
+  NEXT_PUBLIC_APP_URL: string;
 };
 
 const enc = new TextEncoder();
@@ -48,6 +50,19 @@ async function ticketUser(ticket: string | null, secret: string): Promise<string
   }
 }
 
+/** Proves to the app that a request comes from this worker's own schedule (see lib/cron.ts). */
+async function runLinkScan(env: Env, ctx: ExecutionContext) {
+  const res: Response = await nextHandler.fetch(
+    new Request(new URL("/api/cron/links", env.NEXT_PUBLIC_APP_URL), {
+      method: "POST",
+      headers: { "X-Refract-Cron": await signCron(env.BETTER_AUTH_SECRET, Date.now()) },
+    }),
+    env,
+    ctx,
+  );
+  if (!res.ok) console.error("link scan", res.status);
+}
+
 /**
  * The deployed worker: the Next.js app, plus /api/chat/socket, the live chat connection. Sockets
  * are answered here because the Next.js handler can't upgrade a request to a WebSocket.
@@ -69,8 +84,13 @@ export default {
     return nextHandler.fetch(request, env, ctx);
   },
 
-  /** Every few minutes: make sure the Discord app is connected (it also watches itself). */
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  /**
+   * Every few minutes: make sure the Discord app is connected (it also watches itself). Once an
+   * hour: scan links that are new or due. Not more often, so the database can sleep in between.
+   */
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (new Date(controller.scheduledTime).getUTCMinutes() < 5)
+      ctx.waitUntil(runLinkScan(env, ctx).catch((e) => console.error("link scan", e)));
     if (!env.DISCORD_BOT_TOKEN) return;
     ctx.waitUntil(
       env.DISCORD_GATEWAY.getByName("main")

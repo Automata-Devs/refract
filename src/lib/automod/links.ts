@@ -40,10 +40,21 @@ const BRANDS: Record<string, string[]> = {
   google: ["google.com", "google.nl", "google.de", "google.co.uk"],
   microsoft: ["microsoft.com"],
   apple: ["apple.com"],
+  onlyfans: ["onlyfans.com"],
   refract: ["refractbio.cc", "www.refractbio.cc", "refract.owengjaltema2.workers.dev"],
 };
 
 const OFFICIAL = new Set(Object.values(BRANDS).flat());
+
+export const BRAND_NAMES = Object.keys(BRANDS);
+
+/** A brand's own site or a subdomain of it. */
+export const isOfficialHost = (host: string) =>
+  OFFICIAL.has(host) || [...OFFICIAL].some((d) => host.endsWith(`.${d}`));
+
+/** google.fr and amazon.it are real; free endings anyone can register aren't trusted. */
+const isCountrySite = (domain: string) =>
+  /^(google|amazon)\.(?!(?:tk|ml|ga|cf|gq|cc)$)[a-z]{2}$/.test(domain);
 
 /** Words that turn "brand-something.com" from a fan site into an obvious scam. */
 const SCAM_WORDS =
@@ -158,7 +169,7 @@ export function checkUrl(raw: string, field?: string): Hit[] {
   const host = url.hostname.toLowerCase();
   const hit = (h: Omit<Hit, "match" | "field">): Hit[] => [{ ...h, match: raw, field }];
 
-  if (OFFICIAL.has(host) || [...OFFICIAL].some((d) => host.endsWith(`.${d}`))) return [];
+  if (isOfficialHost(host) || isCountrySite(registrable(host).domain)) return [];
   if (IP_LOGGERS.has(registrable(host).domain))
     return hit({
       id: "link.ip_logger",

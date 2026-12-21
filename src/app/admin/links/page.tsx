@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LINK_FILTERS, listLinks, PAGE_SIZE, type LinkFilter } from "@/server/admin";
-import { clearLink, flagLink } from "../actions";
+import { clearLink, flagLink, scanLink } from "../actions";
 import { ConfirmAction } from "../forms";
 import {
   ago,
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Links" };
 
 const LABELS: Record<LinkFilter, string> = {
   flagged: "Disabled",
-  unchecked: "Not scanned yet",
+  unchecked: "Not cleared yet",
   all: "All links",
 };
 
@@ -36,7 +36,7 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
     <>
       <PageHeader
         title="Links"
-        description="Outbound links on every page. Search a domain to find all links to it."
+        description="Outbound links on every page. New links are scanned right away and all of them again about once a day: dangerous ones are disabled, doubtful ones go to Reports."
       />
       <FilterBar
         base="/admin/links"
@@ -64,6 +64,8 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                     <Pill tone="bad">Disabled</Pill>
                   ) : l.safety === "safe" ? (
                     <Pill tone="good">Checked</Pill>
+                  ) : l.checkedAt ? (
+                    <Pill tone="warn">Needs a look</Pill>
                   ) : (
                     <Pill tone="warn">Unscanned</Pill>
                   )}
@@ -76,6 +78,7 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                     /{l.slug}
                   </Link>{" "}
                   · {num.format(l.clicks)} clicks · updated {ago(l.updatedAt)}
+                  {l.checkedAt ? <> · scanned {ago(l.checkedAt)}</> : null}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -89,20 +92,29 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                     reason={{ label: "Note (optional)", required: false }}
                   />
                 ) : (
-                  <ConfirmAction
-                    label="Disable"
-                    title="Disable this link?"
-                    description="It disappears from the page, the redirect stops working and the owner can't edit it. They see your reason and can appeal."
-                    action={flagLink}
-                    payload={{ blockId: l.id }}
-                    reason={{
-                      label: "Statement of reasons",
-                      hint: "For example: phishing page imitating a bank login.",
-                      required: true,
-                    }}
-                    danger
-                    variant="ghost"
-                  />
+                  <>
+                    <ConfirmAction
+                      label="Scan now"
+                      title="Scan this link?"
+                      description="Opens the link from our server, follows its redirects and checks every stop. A dangerous link is disabled and its owner is told why."
+                      action={scanLink}
+                      payload={{ blockId: l.id }}
+                    />
+                    <ConfirmAction
+                      label="Disable"
+                      title="Disable this link?"
+                      description="It disappears from the page, the redirect stops working and the owner can't edit it. They see your reason and can appeal."
+                      action={flagLink}
+                      payload={{ blockId: l.id }}
+                      reason={{
+                        label: "Statement of reasons",
+                        hint: "For example: phishing page imitating a bank login.",
+                        required: true,
+                      }}
+                      danger
+                      variant="ghost"
+                    />
+                  </>
                 )}
               </div>
             </li>

@@ -266,6 +266,12 @@ export default function PrivacyPage() {
           doesn&apos;t receive who added them.
         </li>
         <li>
+          <strong>Cloudflare&apos;s threat list</strong> receives the domain names in links you add
+          or send, to check them against known phishing and malware sites. Our server also opens the
+          links on public pages to see where they lead; those sites see a visit from Refract, not
+          from you.
+        </li>
+        <li>
           <strong>Cloudflare Workers AI</strong> checks text and uploaded images for content that
           breaks our <Link href="/rules">community rules</Link>. The models run on Cloudflare&apos;s
           network and Cloudflare doesn&apos;t keep or train on what they see.

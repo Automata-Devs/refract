@@ -1,6 +1,7 @@
 import "server-only";
 import { bannedNow, notBanned } from "./bans";
 import { limitReached, publicLinkData, readLinkAccess } from "@/lib/validation/link-access";
+import { after } from "next/server";
 import { and, asc, eq, gt, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { toBlockRow } from "@/lib/validation/blocks";
@@ -430,7 +431,22 @@ async function insertBlock(
     .insert(block)
     .values({ profileId, ...values, position: (top ?? -1) + 1 })
     .returning({ id: block.id });
+  if (values.url) scan([row.id]);
   return { ok: true as const, id: row.id };
+}
+
+/** Has the link scanner look at new or changed links once the save is done. */
+function scan(ids: string[]) {
+  if (!ids.length) return;
+  // Loaded when used: the scanner's own imports lead back to this file.
+  const task = async () => {
+    await (await import("./link-scan")).scanAll(ids);
+  };
+  try {
+    after(task);
+  } catch {
+    void task().catch((e) => console.error("link scan", e));
+  }
 }
 
 /**
@@ -449,7 +465,7 @@ export async function addImported(
     .where(eq(block.profileId, page.profileId));
   const take = rows.slice(0, Math.max(0, maxBlocks - count));
   if (take.length) {
-    await db()
+    const added = await db()
       .insert(block)
       .values(
         take.map((r, i) => ({
@@ -459,7 +475,10 @@ export async function addImported(
           url: r.url,
           position: (top ?? -1) + 1 + i,
         })),
-      );
+      )
+      .returning({ id: block.id });
+    // The hourly scan picks up the rest of a big import.
+    scan(added.slice(0, 5).map((b) => b.id));
   }
   return take.length;
 }
@@ -503,6 +522,7 @@ export async function updateContent(
     })
     .where(and(ownsBlock(userId, blockId), eq(block.type, row.type), ne(block.safety, "flagged")))
     .returning({ id: block.id });
+  if (row.url) scan(rows.map((r) => r.id));
   return rows.length > 0;
 }
 
@@ -524,6 +544,7 @@ export async function updateLink(
     .set({ ...data, safety: "unchecked", safetyCheckedAt: null })
     .where(and(ownsBlock(userId, blockId), ne(block.safety, "flagged")))
     .returning({ id: block.id });
+  scan(rows.map((r) => r.id));
   return rows.length > 0;
 }
 

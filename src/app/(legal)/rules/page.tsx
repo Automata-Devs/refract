@@ -54,9 +54,12 @@ export default function RulesPage() {
         decision.
       </p>
       <p>
-        Links are compared with Google Safe Browsing. Text and images can be checked by an AI model
-        run by Cloudflare that doesn&apos;t keep what it sees. Read more in our{" "}
-        <Link href="/privacy#moderation">privacy policy</Link>.
+        Links are compared with lists of known phishing and malware sites from Cloudflare and
+        Google. We also open the links on pages from our own server, when they&apos;re added and
+        about once a day, to see where they lead. A link that turns out to be dangerous is switched
+        off and you&apos;re told why; that isn&apos;t a strike, and you can appeal. Text and images
+        can be checked by an AI model run by Cloudflare that doesn&apos;t keep what it sees. Read
+        more in our <Link href="/privacy#moderation">privacy policy</Link>.
       </p>
 
       <h2 id="ai-moderator">Our AI moderator</h2>

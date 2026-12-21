@@ -100,6 +100,17 @@ describe("checkUrl", () => {
       expect(ids(checkUrl(u)), u).toEqual(["link.lookalike:block"]);
   });
 
+  it("knows a brand's country sites, but not free endings", () => {
+    expect(checkUrl("https://www.google.fr/maps")).toEqual([]);
+    expect(checkUrl("https://amazon.it/dp/1")).toEqual([]);
+    expect(ids(checkUrl("https://google.tk"))).toEqual(["link.lookalike:block"]);
+  });
+
+  it("blocks fake OnlyFans links", () => {
+    expect(ids(checkUrl("https://onlyfans.wtf/uid1"))).toEqual(["link.lookalike:block"]);
+    expect(checkUrl("https://onlyfans.com/someone")).toEqual([]);
+  });
+
   it("blocks brand names with scam words, flags the rest", () => {
     expect(ids(checkUrl("https://discord-nitro.com/claim"))).toEqual(["link.brand_scam:block"]);
     expect(ids(checkUrl("https://free-discordgift.ru"))).toEqual(["link.brand_scam:block"]);

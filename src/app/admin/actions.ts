@@ -318,6 +318,16 @@ export async function clearLink(input: unknown) {
   });
 }
 
+/** Runs the link scanner on one link now. */
+export async function scanLink(input: unknown) {
+  return staff(z.object({ blockId: idSchema }), input, async (_me, d) => {
+    const { scanBlock, SCAN_RESULT } = await import("@/server/link-scan");
+    const result = await scanBlock(d.blockId);
+    revalidatePath("/admin/links");
+    return { ok: true, message: SCAN_RESULT[result] };
+  });
+}
+
 export async function removeMedia(input: unknown) {
   return staff(z.object({ key: z.string().regex(MEDIA_KEY), reason }), input, async (me, d) => {
     await admin.removeMedia(me.id, d.key, d.reason);
