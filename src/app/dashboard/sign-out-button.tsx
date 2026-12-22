@@ -3,6 +3,7 @@
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { buttonClass } from "@/components/ui/button";
+import { holdBack } from "@/components/ui/unsaved-bar";
 import { authClient } from "@/lib/auth-client";
 
 export function SignOutButton() {
@@ -12,6 +13,7 @@ export function SignOutButton() {
       type="button"
       className={buttonClass({ variant: "ghost", size: "sm" })}
       onClick={async () => {
+        if (holdBack(null)) return;
         await authClient.signOut();
         router.push("/");
         router.refresh();

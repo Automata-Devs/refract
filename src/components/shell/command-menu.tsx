@@ -3,6 +3,7 @@
 import { CornerDownLeft, Search } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { holdBack } from "@/components/ui/unsaved-bar";
 import { cn } from "@/lib/cn";
 import { search, type SearchEntry } from "./search";
 
@@ -125,6 +126,7 @@ export function CommandMenu({
   const go = (entry: SearchEntry | undefined) => {
     if (!entry) return;
     dialog.current?.close();
+    if (entry.href !== path && holdBack(entry.href)) return;
     if (entry.href !== path) router.push(entry.href);
     if (entry.find) reveal(entry.href, entry.find);
     else if (entry.href === path) window.scrollTo({ top: 0 });

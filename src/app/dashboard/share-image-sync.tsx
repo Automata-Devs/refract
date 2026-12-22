@@ -48,7 +48,7 @@ export function ShareImageSync({
           form.set("page", pageId);
           await uploadShareImage(form).catch(() => undefined);
         }
-        // Edits save by themselves, so in the background it waits for a pause.
+        // Several saves can follow each other, so in the background it waits for a pause.
       },
       display ? 300 : 4000,
     );

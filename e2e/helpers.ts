@@ -117,21 +117,18 @@ export function totp(key: string, now = Date.now()) {
   return ((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
 
-/** The page editor saves by itself: leaves the field being typed in, then waits for "Saved". */
-export async function autosaved(page: Page) {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await expect(page.locator("header").getByRole("status")).toHaveText("Saved");
-}
-
 /** Opens one of the things that can be added besides a link. */
 export async function addElse(page: Page, what: string) {
   await page.getByRole("button", { name: /add something else|start with something else/i }).click();
   await page.getByRole("button", { name: new RegExp(`^${what}`) }).click();
 }
 
+/** The bar that shows while there are unsaved changes. */
+export const unsaved = (page: Page) => page.getByRole("region", { name: "Unsaved changes" });
+
 /** Saves from the unsaved-changes bar and waits for it to go away. */
 export async function saveChanges(page: Page) {
-  const bar = page.getByRole("region", { name: "Unsaved changes" });
+  const bar = unsaved(page);
   await bar.getByRole("button", { name: "Save changes" }).click();
   await expect(bar).toBeHidden();
 }

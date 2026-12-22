@@ -4,6 +4,7 @@ import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { holdBack } from "@/components/ui/unsaved-bar";
 import { cn } from "@/lib/cn";
 import { switchPage } from "./pages/actions";
 
@@ -93,7 +94,10 @@ export function PageSwitcher({ pages, current }: { pages: SwitcherPage[]; curren
           <ul aria-label="Your pages" className="grid gap-0.5">
             {pages.map((p) => (
               <li key={p.id}>
-                <form action={switchPage.bind(null, p.id, path)}>
+                <form
+                  action={switchPage.bind(null, p.id, path)}
+                  onSubmit={(e) => holdBack(null) && e.preventDefault()}
+                >
                   <button
                     type="submit"
                     aria-current={p.id === active.id ? "true" : undefined}

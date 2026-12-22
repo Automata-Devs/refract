@@ -16,7 +16,6 @@ import { addLink, setPublished } from "@/app/dashboard/actions";
 import { AvatarUpload } from "@/app/dashboard/avatar-upload";
 import { RowMark, titleFor } from "@/app/dashboard/blocks-editor";
 import { CopyLink } from "@/app/dashboard/copy-link";
-import { Status } from "@/app/dashboard/editor";
 import type { EditorData } from "@/app/dashboard/editor-data";
 import { ImportLinks } from "@/app/dashboard/import-links";
 import { usePageId } from "@/app/dashboard/page-context";
@@ -34,6 +33,7 @@ import { toast } from "@/components/ui/toast";
 import { siteHost } from "@/config/site";
 import { cn } from "@/lib/cn";
 import type { Audience } from "@/lib/themes";
+import { Status } from "./save-status";
 
 const STEPS = ["You", "Links", "Look", "Publish"] as const;
 
@@ -45,11 +45,12 @@ export function Setup({
   card: Pick<ComponentProps<typeof ShareImageSync>, "input" | "hash" | "storedHash">;
 }) {
   const pageId = usePageId();
-  const { draft, edit, status, errors, onBlur, retry } = useDraft(
+  const { draft, edit, status, errors, onBlur, save } = useDraft(
     { details: page.details, extras: page.extras, theme: page.theme },
     pageId,
     page.plus,
     page.blocks,
+    { auto: true },
   );
   const { details, theme } = draft;
   const { content, shown, remove } = useBlocks(page, draft.order);
@@ -105,7 +106,7 @@ export function Setup({
         <header className="flex h-16 items-center justify-between gap-4">
           <Logo />
           <div className="flex items-center gap-3">
-            <Status status={status} live={false} onRetry={retry} />
+            <Status status={status} onRetry={() => void save()} />
             {live ? null : (
               <Link
                 href="/dashboard"

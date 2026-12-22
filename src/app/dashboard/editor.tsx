@@ -1,14 +1,10 @@
 "use client";
 
 import {
-  Check,
-  CircleAlert,
   Link2,
-  LoaderCircle,
   Maximize2,
   Monitor,
   Palette,
-  PencilLine,
   Redo2,
   ScanEye,
   Smartphone,
@@ -20,6 +16,8 @@ import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
+import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { cn } from "@/lib/cn";
 import type { Theme } from "@/lib/validation/theme";
 import { AppearanceEditor, type AppearanceTab } from "./appearance-editor";
@@ -35,13 +33,16 @@ import { ProfileDetailsForm } from "./profile-details-form";
 import { PublishToggle } from "./publish-toggle";
 import { SocialsEditor } from "./socials-editor";
 import { useBlocks } from "./use-blocks";
-import { useDraft, type SaveStatus } from "./use-draft";
+import { useDraft } from "./use-draft";
 
 const SCREENS: { id: Screen; label: string; icon: typeof Link2 }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "links", label: "Links", icon: Link2 },
   { id: "appearance", label: "Appearance", icon: Palette },
 ];
+
+/** The three screens share one draft: going between them loses nothing. */
+const EDITOR_PATHS = /^\/dashboard\/(profile|links|appearance)$/;
 
 /** The field a part of the preview opens, for the parts that live on the Profile screen. */
 const FIELDS: Record<string, string> = {
@@ -56,7 +57,7 @@ export function Editor(props: EditorData) {
   const pageId = usePageId();
   const router = useRouter();
   const screen = (useSelectedLayoutSegment() ?? "profile") as Screen;
-  const { draft, edit, undo, redo, status, errors, onBlur, retry } = useDraft(
+  const { draft, edit, undo, redo, dirty, saving, errors, save, discard } = useDraft(
     { details: props.details, extras: props.extras, theme: props.theme },
     pageId,
     props.plus,
@@ -131,17 +132,13 @@ export function Editor(props: EditorData) {
   };
 
   return (
-    <div
-      onBlur={onBlur}
-      className="grid grid-cols-[minmax(0,1fr)] gap-x-10 pb-24 lg:grid-cols-[minmax(0,1fr)_17rem] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:gap-x-14"
-    >
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 pb-24 lg:grid-cols-[minmax(0,1fr)_17rem] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:gap-x-14">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:max-w-3xl">
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <h1 className="font-display text-4xl leading-none tracking-tight">
             {SCREENS.find((s) => s.id === screen)?.label}
           </h1>
           <div className="flex items-center gap-1">
-            <Status status={status} live={props.published} onRetry={retry} />
             <BarButton label="Undo" onClick={undo}>
               <Undo2 />
             </BarButton>
@@ -149,7 +146,7 @@ export function Editor(props: EditorData) {
               <Redo2 />
             </BarButton>
             <span className="ml-2">
-              <PublishToggle published={props.published} slug={props.slug} />
+              <PublishToggle published={props.published} slug={props.slug} first={save} />
             </span>
           </div>
         </header>
@@ -241,6 +238,17 @@ export function Editor(props: EditorData) {
             onTab={setTab}
           />
         ) : null}
+        <UnsavedBar
+          aboveNav
+          keeps={EDITOR_PATHS}
+          dirty={dirty}
+          saving={saving}
+          onReset={discard}
+          onSave={async () => {
+            if (await save())
+              toast.success(props.published ? "Saved. Your page is up to date." : "Changes saved.");
+          }}
+        />
       </div>
 
       <aside className="hidden lg:block" aria-label="Preview">
@@ -369,52 +377,5 @@ function BarButton({
     >
       {children}
     </button>
-  );
-}
-
-/** Where the changes are: on their way, safe, or stuck. */
-export function Status({
-  status,
-  live,
-  onRetry,
-}: {
-  status: SaveStatus;
-  live: boolean;
-  onRetry: () => void;
-}) {
-  const [Icon, text] = {
-    saved: [Check, "Saved"] as const,
-    typing: [PencilLine, "Editing"] as const,
-    saving: [LoaderCircle, "Saving"] as const,
-    failed: [CircleAlert, "Not saved"] as const,
-  }[status];
-  return (
-    <p className="mr-1 flex min-h-10 items-center gap-1.5 text-sm text-ink-300">
-      <span
-        role="status"
-        className="flex items-center gap-1.5"
-        title={status === "saved" && live ? "Saved, and live on your page" : undefined}
-      >
-        <Icon
-          aria-hidden
-          className={cn(
-            "size-4",
-            status === "saved" && "text-success",
-            status === "saving" && "motion-safe:animate-spin",
-            status === "failed" && "text-danger",
-          )}
-        />
-        {text}
-      </span>
-      {status === "failed" ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded font-medium text-ink-100 underline underline-offset-4"
-        >
-          Try again
-        </button>
-      ) : null}
-    </p>
   );
 }

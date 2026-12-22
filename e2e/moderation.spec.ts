@@ -5,7 +5,7 @@ import {
   expectAccessible,
   latestEmailLink,
   verifyByCode,
-  autosaved,
+  saveChanges,
   signupUrl,
 } from "./helpers";
 
@@ -18,13 +18,14 @@ test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
 const sql = () => neon(process.env.DATABASE_URL!);
 
 async function signUp(browser: Browser, username: string): Promise<Page> {
-  await sql().query(`delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`);
   const page = await (await browser.newContext()).newPage();
   const email = `${username}@example.test`;
   await page.goto(signupUrl(username));
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct horse battery staple");
   await page.getByRole("checkbox").check();
+  // Last, so tests running beside this one can't use the limit up in between.
+  await sql().query(`delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await verifyByCode(page, email);
@@ -55,10 +56,10 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
     // Auto-mod refuses a clear rule break, on the field, with the reason.
     await me.goto("/dashboard/profile");
     await me.getByLabel("Bio").fill("haters can kys");
-    await me.getByLabel("Bio").blur();
+    await me.getByRole("button", { name: "Save changes" }).click();
     await expect(me.getByText(/aren't allowed|isn't allowed|not allowed/i).first()).toBeVisible();
     await me.getByLabel("Bio").fill("I make music.");
-    await autosaved(me);
+    await saveChanges(me);
 
     // Someone reports the page; a moderator claims it and bans for 3 days.
     await mod2.goto(`/contact?profile=${name}`);

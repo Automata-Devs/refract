@@ -17,13 +17,14 @@ test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
 const sql = () => neon(process.env.DATABASE_URL!);
 
 async function signUp(browser: Browser, username: string): Promise<Page> {
-  await sql().query(`delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`);
   const page = await (await browser.newContext()).newPage();
   const email = `${username}@example.test`;
   await page.goto(signupUrl(username));
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct horse battery staple");
   await page.getByRole("checkbox").check();
+  // Last, so tests running beside this one can't use the limit up in between.
+  await sql().query(`delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await verifyByCode(page, email);

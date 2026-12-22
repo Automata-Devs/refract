@@ -51,9 +51,12 @@ function changed(a: object, b: object, path = "", depth = 0): string {
 }
 
 /**
- * The page being edited: one draft for all three editor screens, with undo and redo, saving
- * itself. Looks and switches save a moment after the last change. Text saves once the field is
- * left, because half-typed words would be checked by moderation as if they were meant.
+ * The page being edited: one draft for all three editor screens, with undo and redo. Nothing is
+ * saved until `save` is called.
+ *
+ * Guided setup has no save button, so there (`auto`) it saves itself: looks and switches a moment
+ * after the last change, text once the field is left, because half-typed words would be checked by
+ * moderation as if they were meant.
  */
 export function useDraft(
   initial: Omit<Draft, "order">,
@@ -61,6 +64,7 @@ export function useDraft(
   plus: boolean,
   /** The page's blocks as the server has them now, links added since the editor opened included. */
   stored: { id: string; type: string }[],
+  { auto = false } = {},
 ) {
   const listed = stored.filter((b) => b.type !== "social");
   const [history, setHistory] = useState({
@@ -116,8 +120,17 @@ export function useDraft(
     });
   }, []);
 
+  /** Back to what's saved. It's a step like any other, so Undo returns the changes. */
+  const discard = () => {
+    step.current = { key: "", at: 0 };
+    setTyping(false);
+    setErrors({});
+    setHistory((h) => ({ past: [...h.past, h.now].slice(-HISTORY), now: saved, future: [] }));
+  };
+
+  /** True once everything is saved. */
   const save = useCallback(async () => {
-    if (!pending.length) return;
+    if (!pending.length) return true;
     const draft = savable(now);
     const send: Record<Part, () => Promise<ActionResult>> = {
       details: () => saveProfileDetails(pageId, draft.details),
@@ -145,7 +158,9 @@ export function useDraft(
       if (res.ok) Object.assign(done, { [pending[i]]: draft[pending[i]] });
       else {
         Object.assign(fields, res.fields);
-        problem = res.fields ? "Check the highlighted fields." : res.error;
+        problem = res.fields
+          ? `Check the highlighted fields${auto ? "" : " on Profile"}.`
+          : res.error;
       }
     });
     setSaved((s) => ({ ...s, ...done }));
@@ -153,7 +168,8 @@ export function useDraft(
     setFailed(problem ? now : null);
     setSaving(false);
     if (problem) toast.error(problem);
-  }, [now, pageId, pending, savable, listed]);
+    return !problem;
+  }, [auto, now, pageId, pending, savable, listed]);
 
   // The newest save, for the timers and page events below.
   const latest = useRef({ save, dirty });
@@ -162,13 +178,14 @@ export function useDraft(
   });
 
   useEffect(() => {
-    if (!dirty || typing || saving || failed === now) return;
+    if (!auto || !dirty || typing || saving || failed === now) return;
     const timer = setTimeout(() => void latest.current.save(), SAVE_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [now, dirty, typing, saving, failed]);
+  }, [auto, now, dirty, typing, saving, failed]);
 
   // Leaving takes what's left with it: another screen, another tab, or closing this one.
   useEffect(() => {
+    if (!auto) return;
     const flush = () => {
       if (document.visibilityState === "hidden" && latest.current.dirty) void latest.current.save();
     };
@@ -182,7 +199,7 @@ export function useDraft(
       window.removeEventListener("beforeunload", warn);
       if (latest.current.dirty) void latest.current.save();
     };
-  }, []);
+  }, [auto]);
 
   // Undo from the keyboard, except while typing: there it belongs to the field.
   useEffect(() => {
@@ -213,9 +230,12 @@ export function useDraft(
     undo: history.past.length ? () => move(true) : null,
     redo: history.future.length ? () => move(false) : null,
     status,
+    dirty,
+    saving,
     errors,
     /** For the editor's `onBlur`: leaving a text field finishes it. */
     onBlur: () => setTyping(false),
-    retry: () => void save(),
+    save,
+    discard,
   };
 }

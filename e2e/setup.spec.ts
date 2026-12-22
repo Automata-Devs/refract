@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test } from "@playwright/test";
-import { autosaved, signupUrl, verifyByCode } from "./helpers";
+import { saveChanges, signupUrl, verifyByCode } from "./helpers";
 
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 test.skip(({ isMobile }) => !isMobile, "the desktop journey skips setup; this one is for phones");
@@ -52,7 +52,7 @@ test("on a phone: sign up, guided setup, publish, then edit from the preview", a
   const name = page.getByLabel("Display name");
   await expect(name).toBeFocused();
   await name.fill("Noor H.");
-  await autosaved(page);
+  await saveChanges(page);
   await expect
     .poll(async () => (await page.request.get(`/${username}`)).text())
     .toContain("Noor H.");

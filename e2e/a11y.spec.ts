@@ -5,7 +5,6 @@ import {
   expectAccessible,
   latestEmailLink,
   verifyByCode,
-  autosaved,
   saveChanges,
   addElse,
   signupUrl,
@@ -155,7 +154,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await expect(trail).toBeInViewport();
   await expect(trail).toBeFocused();
   await trail.selectOption("Comet");
-  await autosaved(page);
+  await saveChanges(page);
   await page.keyboard.press("Control+k");
   await box.fill("nothing like this");
   await expect(palette).toContainText("Nothing matches");
@@ -209,7 +208,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByText("View count, UID, 18+ and branding").click();
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
-  await autosaved(page);
+  await saveChanges(page);
   await page.goto(`/${username}`);
   await expect(page.getByRole("dialog", { name: "Sensitive content" })).toBeVisible();
   await expectAccessible(page, "sensitive content screen");

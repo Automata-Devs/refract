@@ -7,9 +7,9 @@ import {
   latestEmailLink,
   verifyByCode,
   signupUrl,
-  autosaved,
   addElse,
   saveChanges,
+  unsaved,
   toastOf,
   totp,
 } from "./helpers";
@@ -113,13 +113,13 @@ test("register → verify → build page → publish → visit → click → del
   await extras.getByLabel("Pronouns").fill("they/them");
   await extras.getByRole("button", { name: "Use 🎧" }).click();
   await extras.getByLabel("Status text").fill("Testing things");
-  await autosaved(page);
+  await saveChanges(page);
   // Undo takes the last change back, and redo returns it.
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(extras.getByLabel("Status text")).not.toHaveValue("Testing things");
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(extras.getByLabel("Status text")).toHaveValue("Testing things");
-  await autosaved(page);
+  await expect(unsaved(page)).toBeHidden(); // back at what was saved
 
   await go(page, "Links");
   // Add two links back to back without waiting: the second must not be lost to the first's refresh.
@@ -157,7 +157,7 @@ test("register → verify → build page → publish → visit → click → del
     page.getByRole("list", { name: "Your links" }).getByRole("listitem").first(),
   ).toContainText("First link");
   await page.getByRole("button", { name: "Redo" }).click();
-  await autosaved(page);
+  await saveChanges(page);
 
   // Section header, then feature a link.
   await addElse(page, "Section title");
@@ -207,7 +207,7 @@ test("register → verify → build page → publish → visit → click → del
   const themes = page.getByRole("region", { name: "Themes" });
   await themes.getByRole("radio", { name: "All", exact: true }).click();
   await themes.getByRole("button", { name: "Paper", exact: true }).click();
-  await autosaved(page);
+  await saveChanges(page);
 
   // Keep the look as a named theme, switch away, then bring it back.
   await themes.getByRole("radio", { name: /My themes/ }).click();
@@ -220,7 +220,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(neonLook).toHaveAttribute("aria-pressed", "true");
   await themes.getByRole("radio", { name: /My themes/ }).click();
   await themes.getByRole("button", { name: "Apply Paper days" }).click();
-  await autosaved(page);
+  await expect(unsaved(page)).toBeHidden(); // back at what was saved
 
   // The Share screen shows the share card and a QR code.
   await go(page, "Share");
@@ -457,7 +457,7 @@ test("register → verify → build page → publish → visit → click → del
   await enter.dispatchEvent("click");
   await expect(enter).toBeChecked();
   await page.getByRole("textbox", { name: "Text", exact: true }).fill("Come on in");
-  await autosaved(page);
+  await saveChanges(page);
   const guest = await browser.newPage();
   await guest.goto(`/${username}`);
   await expect(guest.locator("[data-layout=bento]")).toBeVisible();
@@ -486,7 +486,7 @@ test("register → verify → build page → publish → visit → click → del
   const details = page.getByRole("region", { name: "Details and live status" });
   await details.getByText("View count, UID, 18+ and branding").click();
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
-  await autosaved(page);
+  await saveChanges(page);
   const adult = await browser.newPage();
   await adult.goto(`/${username}`);
   const warning = adult.getByRole("dialog", { name: "Sensitive content" });
@@ -529,6 +529,11 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
+  // The report filed above would outlive the account and fill the queue other tests look through.
+  await neon(process.env.DATABASE_URL!).query(
+    `delete from report where profile_id in (select id from profile where slug = $1)`,
+    [username],
+  );
   await page.goto("/dashboard/settings");
   await page.getByLabel(`Type ${username} to confirm`).fill(username);
   await page.getByRole("textbox", { name: "Password", exact: true }).fill(password);

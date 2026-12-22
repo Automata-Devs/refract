@@ -11,11 +11,14 @@ export function PublishToggle({
   published,
   slug,
   bare = false,
+  first,
 }: {
   published: boolean;
   slug: string;
   /** Just the button, where the page's state is already written out. */
   bare?: boolean;
+  /** Runs before publishing, like saving what has changed. False stops it. */
+  first?: () => Promise<boolean>;
 }) {
   const pageId = usePageId();
   const [pending, start] = useTransition();
@@ -41,6 +44,7 @@ export function PublishToggle({
         disabled={pending}
         onClick={() =>
           start(async () => {
+            if (!published && first && !(await first())) return;
             const res = await setPublished(pageId, !published);
             setError(res.ok ? null : res.error);
           })
