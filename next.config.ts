@@ -1,44 +1,6 @@
 import type { NextConfig } from "next";
 
-const dev = process.env.NODE_ENV === "development";
-
-/*
- * Nothing third-party runs, loads or connects except the click-to-load embed hosts and
- * Cloudflare's bot check (Turnstile), which only sign-up pages load. It's allowed everywhere because
- * moving to sign-up inside the app keeps the first page's policy. Inline
- * scripts stay allowed for Next.js's bootstrap: per-request nonces would make every page dynamic,
- * including the static landing and legal pages.
- */
-import { EMBED_FRAME_HOSTS } from "./src/lib/embed-hosts";
-
-const TURNSTILE = "https://challenges.cloudflare.com";
-
-function wsOrigin() {
-  try {
-    const app = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "");
-    return ` ${app.protocol === "https:" ? "wss:" : "ws:"}//${app.host}`;
-  } catch {
-    return "";
-  }
-}
-
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${TURNSTILE}${dev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  // The live chat socket is same-origin; older Safari doesn't count wss: as 'self', so name it.
-  `connect-src 'self'${wsOrigin()}`,
-  `frame-src ${TURNSTILE} ${EMBED_FRAME_HOSTS.join(" ")}`,
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  // No upgrade-insecure-requests: HSTS already forces https in production, and Firefox and Safari
-  // would apply it to http://localhost too, breaking local and CI runs.
-].join("; ");
-
+// The Content-Security-Policy is set per page: see src/lib/csp.ts.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -61,14 +23,7 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [
-      { source: "/:path*", headers: securityHeaders },
-      // Uploaded media set their own, stricter policy (sandbox) in the route.
-      {
-        source: "/:path((?!media/).*)",
-        headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }],
-      },
-    ];
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
 

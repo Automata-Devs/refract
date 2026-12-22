@@ -1,5 +1,9 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
+import { devPolicy, isPrebuilt, noncePolicy, prebuiltFallback } from "@/lib/csp";
+
+/** Files people uploaded: their routes set a stricter policy (sandbox). */
+const OWN_POLICY = /^\/(media|admin\/applications\/file)\//;
 
 const PROTECTED = /^\/(dashboard(\/|$)|onboarding(\/|$)|admin(\/|$))/;
 
@@ -12,7 +16,7 @@ const canonical = (() => {
   }
 })();
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const host = request.headers.get("host");
   // Old and alternative addresses move to the real one, keeping the path. APIs are left alone
   // so webhooks and Discord keep working at the address they were given.
@@ -32,7 +36,24 @@ export function proxy(request: NextRequest) {
     url.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+  return withPolicy(request);
+}
+
+/** Next.js reads the nonce from the request's policy and puts it on the scripts it writes. */
+async function withPolicy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (OWN_POLICY.test(path)) return NextResponse.next();
+  const csp =
+    process.env.NODE_ENV === "development"
+      ? devPolicy()
+      : isPrebuilt(path)
+        ? prebuiltFallback()
+        : await noncePolicy(btoa(crypto.randomUUID()));
+  const headers = new Headers(request.headers);
+  headers.set("Content-Security-Policy", csp);
+  const res = NextResponse.next({ request: { headers } });
+  res.headers.set("Content-Security-Policy", csp);
+  return res;
 }
 
 // Everything but Next's own files and static assets.

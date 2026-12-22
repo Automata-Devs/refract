@@ -36,6 +36,18 @@ test("security headers are set", async ({ request }) => {
   expect(headers["x-powered-by"]).toBeUndefined();
 });
 
+test("inline scripts need this visit's nonce", async ({ request }) => {
+  const nonceOf = async () => {
+    const res = await request.get("/login");
+    const scripts = res.headers()["content-security-policy"].match(/script-src [^;]*/)![0];
+    expect(scripts).not.toContain("unsafe-inline");
+    const nonce = scripts.match(/'nonce-([^']+)'/)![1];
+    expect(await res.text()).toContain(`nonce="${nonce}"`);
+    return nonce;
+  };
+  expect(await nonceOf()).not.toBe(await nonceOf());
+});
+
 test("design system page is hidden in production", async ({ request }) => {
   expect((await request.get("/design")).status()).toBe(404);
 });

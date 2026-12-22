@@ -41,5 +41,5 @@ scripts/          tooling helpers
 - Every input is validated on the server with the shared Zod schemas (`src/lib/validation`).
 - User links go through `normalizeUrl`: http(s)/mailto/tel only, no embedded credentials, no private hosts or custom ports.
 - Usernames: ASCII-only (no homoglyphs), reserved route and impersonation names, leetspeak-aware.
-- Security headers and a Content-Security-Policy are set globally in `next.config.ts`. Scripts load only from our origin; inline scripts are allowed for Next.js's bootstrap (nonces would make every page dynamic). Uploaded media get their own `sandbox` policy.
+- Security headers are set in `next.config.ts`. The Content-Security-Policy (`src/lib/csp.ts`) never allows inline scripts in general: pages rendered on request get a nonce (`src/proxy.ts`), and prebuilt, cached pages get the hashes of their own inline scripts and styles from the worker (`worker/csp.ts`). Style attributes stay allowed on rendered pages, because people's themes use them. A new prebuilt page has to be added to `PREBUILT`. Uploaded media get their own `sandbox` policy.
 - Auth: password length ≥ 10, email verification required, per-route rate limits, secure cookies in production.
