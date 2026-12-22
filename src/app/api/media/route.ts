@@ -48,9 +48,15 @@ export async function POST(req: Request) {
   }
 
   let bytes = new Uint8Array(await file.arrayBuffer());
-  const format = sniff(bytes);
+  const found = sniff(bytes);
+  // Many phones and apps save M4A audio under MP4's general name.
+  const format = kind === "au" && found === "mp4" ? "m4a" : found;
   if (!format || !(spec.formats as readonly string[]).includes(format)) {
-    return fail(`That file type isn't supported for a ${spec.label}.`);
+    return fail(
+      kind === "au"
+        ? "That file can't be used as music. Try an MP3, OGG or M4A."
+        : `That file type isn't supported for a ${spec.label}.`,
+    );
   }
   if (!plus && isPlusMedia(`${kind}-.${format}`)) {
     return fail(`GIF and video backgrounds are part of ${billing.name}. Pictures are free.`, 403);

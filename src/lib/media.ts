@@ -53,7 +53,9 @@ export function acceptFor(kind: MediaKind, stills = false) {
     f.includes("webp") ? "image/jpeg,image/png,image/webp,image/avif" : "",
     f.includes("gif") ? "image/gif" : "",
     f.includes("mp4") ? "video/mp4,video/webm" : "",
-    f.includes("mp3") ? "audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,.m4a" : "",
+    // Any audio: phones name the same MP3 audio/mp3, audio/x-mpeg and more, and grey out a file whose
+    // name for it isn't listed. What's really in it is checked after the upload starts.
+    f.includes("mp3") ? "audio/*,.mp3,.ogg,.m4a" : "",
   ]
     .filter(Boolean)
     .join(",");
@@ -75,7 +77,8 @@ export function sniff(b: Uint8Array): MediaFormat | null {
   }
   if (ascii(b, 0, 4) === "OggS") return "ogg";
   if (ascii(b, 0, 3) === "ID3") return "mp3";
-  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return "mp3"; // MPEG audio frame sync
+  // MPEG audio frame sync. Without a layer (the 0x06 bits) it would be raw AAC, not an MP3.
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && b[1] & 0x06) return "mp3";
   return null;
 }
 

@@ -17,6 +17,7 @@ describe("sniff", () => {
     expect(sniff(bytes("OggS"))).toBe("ogg");
     expect(sniff(bytes("ID3", [4, 0, 0]))).toBe("mp3");
     expect(sniff(bytes([0xff, 0xfb, 0x90]))).toBe("mp3");
+    expect(sniff(bytes([0xff, 0xf1, 0x50]))).toBeNull(); // raw AAC
   });
 
   it("rejects anything else, whatever the file is called", () => {
@@ -52,6 +53,7 @@ it("recognises a PNG and reads its size", () => {
 
 it("offers pictures only where moving backgrounds aren't included", () => {
   expect(acceptFor("bg")).toContain("video/mp4");
+  expect(acceptFor("au")).toMatch(/^audio\/\*,/); // not a list of names: phones differ
   expect(acceptFor("bg", true)).toBe("image/jpeg,image/png,image/webp,image/avif");
   expect(acceptFor("cu")).toBe("image/jpeg,image/png,image/webp,image/avif");
 });
