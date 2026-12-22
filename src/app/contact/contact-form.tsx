@@ -198,6 +198,7 @@ export function ContactForm({
         </label>
       ) : null}
       {errors.form ? <Alert>{errors.form}</Alert> : null}
+      {gate.check}
       <div>
         <Button type="submit" disabled={pending}>
           {pending ? "Sending…" : profile ? "Send report" : "Send message"}
