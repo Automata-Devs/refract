@@ -249,7 +249,7 @@ describe("the bot's own emoji", async () => {
   it("has a drawing for every emoji, small enough for Discord", () => {
     expect(Object.keys(EMOJI_IMAGES).sort()).toEqual(Object.keys(ICONS).sort());
     for (const [name, png] of Object.entries(EMOJI_IMAGES)) {
-      expect(name).toMatch(/^rf_[a-z]{2,30}$/);
+      expect(name).toMatch(/^(?!rf)[a-z]{2,30}$/);
       const bytes = Buffer.from(png, "base64");
       expect(bytes.subarray(1, 4).toString()).toBe("PNG");
       expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([128, 128]);
@@ -259,12 +259,12 @@ describe("the bot's own emoji", async () => {
 
   it("uses the uploaded emoji once there are ids, and never an ordinary one", () => {
     setIconIds({});
-    expect(icon("rf_check")).toBe("");
-    expect(buttonIcon("rf_ticket")).toEqual({});
-    setIconIds({ rf_check: "111", rf_ticket: "222" });
-    expect(icon("rf_check")).toBe("<:rf_check:111>");
-    expect(buttonIcon("rf_ticket")).toEqual({ emoji: { id: "222", name: "rf_ticket" } });
-    expect(icon("rf_lock")).toBe("");
+    expect(icon("check")).toBe("");
+    expect(buttonIcon("ticket")).toEqual({});
+    setIconIds({ check: "111", ticket: "222" });
+    expect(icon("check")).toBe("<:check:111>");
+    expect(buttonIcon("ticket")).toEqual({ emoji: { id: "222", name: "ticket" } });
+    expect(icon("lock")).toBe("");
     setIconIds({});
   });
 });

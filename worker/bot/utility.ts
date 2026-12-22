@@ -37,7 +37,7 @@ function giveawayEmbed(
     title: clip(g.prize, 200),
     description: ended
       ? `${result.length ? `**Winner${result.length === 1 ? "" : "s"}:** ${result.map((w) => `<@${w}>`).join(", ")}` : "Nobody entered, so there's no winner."}\nEnded ${stamp(g.ends, "R")} · hosted by <@${g.hostId}>`
-      : `${icon("rf_gift")} Press **Enter** to join!\n**Winners:** ${g.winners}\n**Ends:** ${stamp(g.ends, "R")} (${stamp(g.ends)})\nHosted by <@${g.hostId}>`,
+      : `${icon("gift")} Press **Enter** to join!\n**Winners:** ${g.winners}\n**Ends:** ${stamp(g.ends, "R")} (${stamp(g.ends)})\nHosted by <@${g.hostId}>`,
     color: ended ? COLOR.gray : COLOR.brand,
   };
 }
@@ -50,7 +50,7 @@ const enterButton = (disabled = false) => [
         type: 2,
         style: 1,
         label: disabled ? "Ended" : "Enter",
-        ...buttonIcon("rf_gift"),
+        ...buttonIcon("gift"),
         custom_id: "giveaway:enter",
         disabled,
       },
@@ -86,7 +86,7 @@ async function finishGiveaway(bot: Bot, messageId: string, reroll = false) {
   });
   await bot.post(g.channelId, {
     content: winners.length
-      ? `${icon("rf_party")} ${reroll ? "New winner" : "Congratulations"}${winners.length === 1 ? "" : "s"} ${winners.map((w) => `<@${w}>`).join(", ")}! You won **${clip(g.prize, 200)}**.`
+      ? `${icon("party")} ${reroll ? "New winner" : "Congratulations"}${winners.length === 1 ? "" : "s"} ${winners.map((w) => `<@${w}>`).join(", ")}! You won **${clip(g.prize, 200)}**.`
       : `The giveaway for **${clip(g.prize, 200)}** ended with no entries.`,
     allowed_mentions: { users: winners },
     message_reference: { message_id: messageId, fail_if_not_exists: false },
@@ -109,7 +109,7 @@ export async function giveawayTick(bot: Bot, now: number) {
 export async function reminderTick(bot: Bot, now: number) {
   for (const r of bot.store.takeDueReminders(now)) {
     const data: MessageData = {
-      content: `${icon("rf_alarm")} <@${r.userId}>, you asked me ${stamp(r.created, "R")} to remind you:\n> ${clip(r.text, 1500).replace(/\n/g, "\n> ")}`,
+      content: `${icon("alarm")} <@${r.userId}>, you asked me ${stamp(r.created, "R")} to remind you:\n> ${clip(r.text, 1500).replace(/\n/g, "\n> ")}`,
       allowed_mentions: { users: [r.userId] },
     };
     const sent = await bot.post(r.channelId, data);

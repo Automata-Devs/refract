@@ -66,8 +66,8 @@ function roleDiff(bot: Bot, before: string[] | undefined, after: string[]) {
   const removed = before.filter((r) => !after.includes(r));
   if (!added.length && !removed.length) return null;
   return [
-    ...added.map((r) => `${icon("rf_add")} <@&${r}>`),
-    ...removed.map((r) => `${icon("rf_remove")} <@&${r}> (${bot.guild?.roleName(r)})`),
+    ...added.map((r) => `${icon("add")} <@&${r}>`),
+    ...removed.map((r) => `${icon("remove")} <@&${r}> (${bot.guild?.roleName(r)})`),
   ].join("\n");
 }
 
@@ -148,12 +148,12 @@ export async function onLogEvent(bot: Bot, t: string, d: unknown) {
       const age = Date.now() - snowflakeTime(m.user.id);
       return logEvent(bot, "members", {
         author: { name: `${tag(m.user)} joined`, icon_url: avatarUrl(m.user, 64) },
-        description: `${icon("rf_join")} <@${m.user.id}>${g.memberCount ? ` · member #${g.memberCount}` : ""}`,
+        description: `${icon("join")} <@${m.user.id}>${g.memberCount ? ` · member #${g.memberCount}` : ""}`,
         color: COLOR.green,
         fields: [
           {
             name: "Account created",
-            value: `${stamp(snowflakeTime(m.user.id), "D")} (${formatDuration(age)} ago)${age < NEW_ACCOUNT_MS ? ` ${icon("rf_warning")} new account` : ""}`,
+            value: `${stamp(snowflakeTime(m.user.id), "D")} (${formatDuration(age)} ago)${age < NEW_ACCOUNT_MS ? ` ${icon("warning")} new account` : ""}`,
           },
         ],
         footer: { text: `Member ID ${m.user.id}` },
@@ -168,7 +168,7 @@ export async function onLogEvent(bot: Bot, t: string, d: unknown) {
       const roles = known?.roles.filter((r) => r !== g.id) ?? [];
       return logEvent(bot, "members", {
         author: { name: `${tag(m.user)} left`, icon_url: avatarUrl(m.user, 64) },
-        description: `${icon("rf_leave")} <@${m.user.id}>${known?.joined ? ` · joined ${stamp(Date.parse(known.joined), "R")}` : ""}`,
+        description: `${icon("leave")} <@${m.user.id}>${known?.joined ? ` · joined ${stamp(Date.parse(known.joined), "R")}` : ""}`,
         color: COLOR.gray,
         fields: roles.length
           ? [{ name: "Roles", value: clip(roles.map((r) => `<@&${r}>`).join(" "), 1000) }]

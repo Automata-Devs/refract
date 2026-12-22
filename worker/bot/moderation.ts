@@ -173,8 +173,8 @@ async function setLock(bot: Bot, i: Interaction, lock: boolean): Promise<Message
     embeds: [
       {
         description: lock
-          ? `${icon("rf_lock")} **This channel is locked.**${reason ? `\n${reason}` : ""}`
-          : `${icon("rf_unlock")} **This channel is unlocked.**`,
+          ? `${icon("lock")} **This channel is locked.**${reason ? `\n${reason}` : ""}`
+          : `${icon("unlock")} **This channel is unlocked.**`,
         color: lock ? COLOR.orange : COLOR.green,
       },
     ],
@@ -234,9 +234,7 @@ async function purge(bot: Bot, i: Interaction): Promise<MessageData> {
       },
     ],
   });
-  return say(
-    `${icon("rf_trash")} Deleted ${picked.length} message${picked.length === 1 ? "" : "s"}.`,
-  );
+  return say(`${icon("trash")} Deleted ${picked.length} message${picked.length === 1 ? "" : "s"}.`);
 }
 
 /** /ban, /kick, /timeout and the rest. Null for commands that aren't moderation. */
@@ -375,7 +373,7 @@ export async function moderationCommand(
               title: `${tag(target.user)}'s history`,
               description: cases.length
                 ? cases.map(caseLine).join("\n\n").slice(0, 4000)
-                : `No moderation history. ${icon("rf_party")}`,
+                : `No moderation history. ${icon("party")}`,
               color: COLOR.brand,
               footer: {
                 text: `${active} active warning${active === 1 ? "" : "s"} · ID ${target.id}`,

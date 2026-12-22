@@ -398,7 +398,7 @@ export class Bot {
     for (const [name, id] of channels) {
       try {
         await this.send(id, {
-          content: `${icon("rf_check")} Refract test: ${name.toLowerCase()} messages arrive here.`,
+          content: `${icon("check")} Refract test: ${name.toLowerCase()} messages arrive here.`,
         });
         out.push({ name, ok: true, error: null });
       } catch (error) {

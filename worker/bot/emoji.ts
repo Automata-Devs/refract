@@ -22,9 +22,13 @@ const version = async (png: string) =>
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
+/** Only the names still in the set: a renamed emoji's old id is of no use. */
+const current = (saved: Partial<Record<IconName, string>> = {}) =>
+  Object.fromEntries(Object.entries(saved).filter(([name]) => name in ICONS)) as typeof saved;
+
 const read = async (bot: Bot): Promise<Saved> => {
   const s = await bot.ctx.storage.get<Partial<Saved>>("emoji");
-  return { ids: s?.ids ?? {}, versions: s?.versions ?? {}, done: s?.done };
+  return { ids: current(s?.ids), versions: current(s?.versions), done: s?.done };
 };
 
 /** After a fresh login: check the emoji again on the next run of the timer. */
@@ -109,7 +113,7 @@ export async function syncEmoji(bot: Bot) {
     await save(true);
     bot.say("info", "emoji", `The bot's emoji are all in place (${iconCount()} in use)`);
   } catch (error) {
-    // Messages use ordinary emoji for any not uploaded yet; the timer tries again.
+    // Messages leave out any not uploaded yet; the timer tries again.
     bot.report("updating the bot's emoji", error);
   }
 }

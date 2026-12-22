@@ -51,7 +51,7 @@ export async function onLevelMessage(bot: Bot, m: Message) {
   if (l.announce !== "off") {
     const channel = l.announce === "channel" && l.channel ? l.channel : m.channel_id;
     await bot.post(channel, {
-      content: `${icon("rf_levelup")} ${levelMessage(
+      content: `${icon("levelup")} ${levelMessage(
         l.message,
         m.author.id,
         m.member?.nick ?? m.author.global_name ?? m.author.username,
@@ -102,7 +102,7 @@ export async function levelCommand(bot: Bot, name: string, i: Interaction): Prom
       if (!bot.config.leveling.enabled)
         return privately(problem("Leveling is switched off in this server."));
       const top = bot.store.top(10);
-      const medal = [icon("rf_first"), icon("rf_second"), icon("rf_third")];
+      const medal = [icon("first"), icon("second"), icon("third")];
       return reply({
         embeds: [
           {

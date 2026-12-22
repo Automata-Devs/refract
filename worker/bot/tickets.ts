@@ -43,7 +43,7 @@ export function ticketPanel(bot: Bot): MessageData {
             type: 2,
             style: 1,
             label: "Open a ticket",
-            ...buttonIcon("rf_ticket"),
+            ...buttonIcon("ticket"),
             custom_id: "ticket:open",
           },
         ],
@@ -97,7 +97,7 @@ async function openTicket(bot: Bot, i: Interaction, subject: string, details: st
             type: 2,
             style: 4,
             label: "Close",
-            ...buttonIcon("rf_lock"),
+            ...buttonIcon("lock"),
             custom_id: "ticket:close",
           },
         ],
@@ -179,14 +179,14 @@ function startClose(bot: Bot, i: Interaction, reason: string | null): Reply {
   bot.ctx.waitUntil(
     closeTicket(bot, ticket.channelId, me, reason).catch((error) =>
       bot.post(ticket.channelId, {
-        content: `${icon("rf_cross")} The ticket couldn't be closed: ${friendly(error)}`,
+        content: `${icon("cross")} The ticket couldn't be closed: ${friendly(error)}`,
       }),
     ),
   );
   return {
     type: REPLY.MESSAGE,
     data: {
-      content: `${icon("rf_lock")} Closing ticket… a transcript is being saved.`,
+      content: `${icon("lock")} Closing ticket… a transcript is being saved.`,
       allowed_mentions: { parse: [] },
     },
   };
@@ -214,7 +214,7 @@ export async function ticketCommand(bot: Bot, name: string, i: Interaction): Pro
     return {
       type: REPLY.MESSAGE,
       data: {
-        content: `${icon("rf_add")} <@${target.id}> was added to the ticket.`,
+        content: `${icon("add")} <@${target.id}> was added to the ticket.`,
         allowed_mentions: { users: [target.id] },
       },
     };
@@ -226,7 +226,7 @@ export async function ticketCommand(bot: Bot, name: string, i: Interaction): Pro
     return {
       type: REPLY.MESSAGE,
       data: {
-        content: `${icon("rf_remove")} <@${target.id}> was removed from the ticket.`,
+        content: `${icon("remove")} <@${target.id}> was removed from the ticket.`,
         allowed_mentions: { parse: [] },
       },
     };

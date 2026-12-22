@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { icon, ICONS } from "../../src/lib/discord-bot/emoji";
-import { emojiPending, syncEmoji } from "./emoji";
+import { icon, iconCount, ICONS } from "../../src/lib/discord-bot/emoji";
+import { emojiPending, loadEmoji, syncEmoji } from "./emoji";
 
 type E = { id: string; name: string; user?: { id: string } };
 
@@ -50,7 +50,7 @@ const handAdded = (n: number) =>
 
 describe("the bot's emoji in Discord", () => {
   it("swaps a big hand-made set in steps that each fit a Worker's request limit", async () => {
-    const f = fakeBot([...handAdded(60), { id: "999", name: "rf_lock", user: { id: "you" } }]);
+    const f = fakeBot([...handAdded(60), { id: "999", name: "lock", user: { id: "you" } }]);
     let runs = 0;
     while (await emojiPending(f.bot)) {
       f.reset();
@@ -61,7 +61,7 @@ describe("the bot's emoji in Discord", () => {
     expect(runs).toBeGreaterThan(1);
     expect(f.emoji.map((e) => e.name).sort()).toEqual(names);
     expect(f.emoji.some((e) => e.id === "999")).toBe(false);
-    expect(icon("rf_check")).toMatch(/^<:rf_check:\d+>$/);
+    expect(icon("check")).toMatch(/^<:check:\d+>$/);
 
     f.reset();
     await syncEmoji(f.bot);
@@ -72,6 +72,37 @@ describe("the bot's emoji in Discord", () => {
     const f = fakeBot(handAdded(2), new Map([["emoji", { done: false }]]));
     await syncEmoji(f.bot);
     expect(f.emoji.map((e) => e.name).sort()).toEqual(names);
+  });
+
+  it("swaps the set for the renamed one and forgets the old names", async () => {
+    const old = names.map((n, i) => ({
+      id: String(100 + i),
+      name: `rf_${n}`,
+      user: { id: "bot" },
+    }));
+    const f = fakeBot(
+      old,
+      new Map([
+        [
+          "emoji",
+          {
+            ids: Object.fromEntries(old.map((e) => [e.name, e.id])),
+            versions: Object.fromEntries(old.map((e) => [e.name, "v"])),
+            done: false,
+          },
+        ],
+      ]),
+    );
+    await loadEmoji(f.bot);
+    expect(iconCount()).toBe(0);
+    for (let i = 0; i < 10 && (await emojiPending(f.bot)); i++) {
+      f.reset();
+      await syncEmoji(f.bot);
+      expect(f.calls()).toBeLessThanOrEqual(35);
+    }
+    expect(f.emoji.map((e) => e.name).sort()).toEqual(names);
+    expect(iconCount()).toBe(names.length);
+    expect(Object.keys((f.store.get("emoji") as { ids: object }).ids).sort()).toEqual(names);
   });
 
   it("keeps what the bot uploaded before a run was cut short, instead of uploading twice", async () => {

@@ -75,8 +75,8 @@ export const say = (content: string, embeds?: Embed[]): MessageData => ({
   allowed_mentions: { parse: [] },
 });
 
-export const problem = (content: string): MessageData => say(`${icon("rf_warning")} ${content}`);
-export const done = (content: string): MessageData => say(`${icon("rf_check")} ${content}`);
+export const problem = (content: string): MessageData => say(`${icon("warning")} ${content}`);
+export const done = (content: string): MessageData => say(`${icon("check")} ${content}`);
 
 export type CaseKind = "ban" | "unban" | "kick" | "timeout" | "untimeout" | "warn" | "automod";
 
@@ -104,13 +104,13 @@ const CASE_STYLE: Record<CaseKind, { label: string; color: number; verb: string 
 };
 
 const CASE_ICON: Record<CaseKind, IconName> = {
-  ban: "rf_ban",
-  unban: "rf_unlock",
-  kick: "rf_kick",
-  timeout: "rf_timeout",
-  untimeout: "rf_check",
-  warn: "rf_warning",
-  automod: "rf_shield",
+  ban: "ban",
+  unban: "unlock",
+  kick: "kick",
+  timeout: "timeout",
+  untimeout: "check",
+  warn: "warning",
+  automod: "shield",
 };
 
 /** The bot's emoji for a kind of case. */
