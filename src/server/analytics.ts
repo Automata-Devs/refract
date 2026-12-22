@@ -141,6 +141,40 @@ export async function purgeExpired() {
   await purgeApplications();
 }
 
+/**
+ * Everything for the analytics download: one row per day (visitors counted per day, as on the
+ * screen) and every link that was clicked. `profileId` must come from the session.
+ */
+export async function getExport(profileId: string, days: number) {
+  const since = sql`(date_trunc('day', now() at time zone 'utc') - ${days - 1}::int * interval '1 day')`;
+  const [daily, links] = await Promise.all([
+    db().execute<{ day: string; views: number; visitors: number; clicks: number }>(sql`
+      select to_char(d, 'YYYY-MM-DD') as day,
+        count(e.id) filter (where e.type = 'view')::int as views,
+        count(distinct e.visitor_hash) filter (where e.type = 'view')::int as visitors,
+        count(e.id) filter (where e.type = 'click')::int as clicks
+      from generate_series(${since}, date_trunc('day', now() at time zone 'utc'), interval '1 day') d
+      left join event e on e.profile_id = ${profileId}
+        and e.created_at >= ${since} at time zone 'utc'
+        and date_trunc('day', e.created_at at time zone 'utc') = d
+      group by d order by d`),
+    db()
+      .select({ title: block.title, url: block.url, n: count() })
+      .from(event)
+      .leftJoin(block, eq(block.id, event.blockId))
+      .where(
+        and(
+          eq(event.profileId, profileId),
+          eq(event.type, "click"),
+          gte(event.createdAt, sql`${since} at time zone 'utc'`),
+        ),
+      )
+      .groupBy(event.blockId, block.title, block.url)
+      .orderBy(desc(count())),
+  ]);
+  return { daily: daily.rows, links };
+}
+
 export type Stats = Awaited<ReturnType<typeof getStats>>;
 
 /**

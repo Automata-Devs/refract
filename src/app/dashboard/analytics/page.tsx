@@ -1,7 +1,10 @@
-import { ShieldCheck } from "lucide-react";
+import { Download, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { limit } from "@/config/plans";
+import { billing } from "@/config/billing";
+import { can, historyLabel, limit } from "@/config/plans";
+import { PlusTag } from "@/components/plus-tag";
+import { buttonClass } from "@/components/ui/button";
 import { planOf } from "@/server/billing";
 import { RANGES, type Range } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
@@ -66,7 +69,9 @@ function Figure({
 export default async function AnalyticsPage({ searchParams }: PageProps<"/dashboard/analytics">) {
   const user = await requireUser();
   const profile = (await getCurrentProfile(user.id))!;
-  const maxDays = limit(planOf(user), "analyticsDays");
+  const plan = planOf(user);
+  const maxDays = limit(plan, "analyticsDays");
+  const exportable = can(plan, "analyticsExport");
   // Only periods the plan keeps events for.
   const ranges = RANGES.filter((r) => r <= maxDays);
   const requested = Number((await searchParams).range) as Range;
@@ -186,6 +191,43 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
           }))}
         />
       </div>
+
+      <section aria-labelledby="download" className="grid gap-3 border-t border-white/[0.09] pt-6">
+        <h2 id="download" className="flex items-center gap-2 font-medium">
+          Download
+          {exportable ? null : <PlusTag />}
+        </h2>
+        {exportable ? (
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["daily", "Views and clicks per day"],
+                ["links", "Clicks per link"],
+              ] as const
+            ).map(([sheet, label]) => (
+              <a
+                key={sheet}
+                href={`/dashboard/analytics/export?range=${range}&sheet=${sheet}`}
+                download
+                className={buttonClass({ variant: "glass", size: "sm" })}
+              >
+                <Download className="size-4" aria-hidden />
+                {label}
+              </a>
+            ))}
+          </div>
+        ) : null}
+        <p className="text-sm text-ink-300">
+          {exportable
+            ? `The ${RANGE_LABELS[range]} shown above, as a CSV file for Excel, Numbers or Google Sheets.`
+            : `With ${billing.name}, download your analytics as a spreadsheet and keep ${historyLabel("plus")} of history instead of ${historyLabel("free")}.`}{" "}
+          {exportable ? null : (
+            <Link href="/dashboard/billing" className="text-ink-100 underline underline-offset-2">
+              See {billing.name}
+            </Link>
+          )}
+        </p>
+      </section>
 
       <p className="flex items-start gap-2 text-sm text-ink-400">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />

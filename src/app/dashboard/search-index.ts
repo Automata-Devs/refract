@@ -38,6 +38,21 @@ const groups: Group[] = [
         keywords: ["lanyard", "online", "activity", "playing"],
       },
       {
+        title: "Keep out of search engines",
+        find: "Keep out of search engines",
+        keywords: ["google", "noindex", "hide", "private", "seo"],
+      },
+      {
+        title: "Share preview",
+        find: "Share title",
+        keywords: ["og", "open graph", "social", "preview", "embed", "card"],
+      },
+      {
+        title: "Page password",
+        find: "Sharing and search",
+        keywords: ["lock", "private", "protect", "password"],
+      },
+      {
         title: "Last.fm now playing",
         find: "Details and live status",
         keywords: ["music", "scrobble", "listening", "lastfm"],

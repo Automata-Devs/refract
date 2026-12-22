@@ -30,6 +30,7 @@ import {
   profile,
   report,
   session,
+  subscription,
   twoFactor,
   user,
 } from "@/db/schema";
@@ -119,10 +120,34 @@ export async function overview() {
   };
 }
 
+/**
+ * Refract Prism at a glance: who has it, and the purchases mirrored from Polar. Counts only:
+ * amounts, fees and tax live in Polar, so nothing here pretends to be revenue.
+ */
+export async function prismNumbers() {
+  const [[owners], [orders]] = await db().batch([
+    db()
+      .select({
+        total: sql<number>`count(*) filter (where ${user.plan} = 'plus')::int`,
+        gifted: sql<number>`count(*) filter (where ${user.planGift})::int`,
+      })
+      .from(user),
+    db()
+      .select({
+        paid: sql<number>`count(*) filter (where ${subscription.status} in ('paid', 'partially_refunded', 'active', 'trialing', 'past_due'))::int`,
+        month: sql<number>`count(*) filter (where ${subscription.status} in ('paid', 'partially_refunded', 'active', 'trialing', 'past_due') and ${subscription.createdAt} > now() - interval '30 days')::int`,
+        refunded: sql<number>`count(*) filter (where ${subscription.status} = 'refunded')::int`,
+        partly: sql<number>`count(*) filter (where ${subscription.status} = 'partially_refunded')::int`,
+      })
+      .from(subscription),
+  ]);
+  return { owners, orders };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Users
 
-export const USER_FILTERS = ["all", "new", "unverified", "banned", "staff"] as const;
+export const USER_FILTERS = ["all", "new", "prism", "unverified", "banned", "staff"] as const;
 export type UserFilter = (typeof USER_FILTERS)[number];
 
 export async function listUsers({
@@ -149,6 +174,7 @@ export async function listUsers({
     filter === "new" ? sql`${user.createdAt} > now() - interval '7 days'` : undefined,
     filter === "unverified" ? eq(user.emailVerified, false) : undefined,
     filter === "banned" ? eq(user.banned, true) : undefined,
+    filter === "prism" ? eq(user.plan, "plus") : undefined,
     filter === "staff" ? inArray(user.role, ["support", "moderator", "admin", "owner"]) : undefined,
   );
   const [rows, [{ total }]] = await db().batch([
@@ -163,6 +189,8 @@ export async function listUsers({
         banned: user.banned,
         createdAt: user.createdAt,
         uid: user.uid,
+        plan: user.plan,
+        planGift: user.planGift,
         slug: profile.slug,
         published: profile.published,
         suspended: isNotNull(profile.suspendedAt),

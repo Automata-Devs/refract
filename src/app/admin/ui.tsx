@@ -173,49 +173,6 @@ export function Pagination({
   );
 }
 
-export function Stat({
-  label,
-  value,
-  detail,
-  href: to,
-  tone,
-}: {
-  label: string;
-  value: number | string;
-  detail?: ReactNode;
-  href?: string;
-  tone?: "warn";
-}) {
-  const body = (
-    <>
-      <p className="text-sm text-ink-300">{label}</p>
-      <p
-        className={cn(
-          "mt-1 font-display text-3xl tracking-tight tabular-nums",
-          tone === "warn" && Number(value) > 0 && "text-[#ffb84f]",
-        )}
-      >
-        {typeof value === "number" ? num.format(value) : value}
-      </p>
-      {detail ? <p className="mt-1 text-xs text-ink-400">{detail}</p> : null}
-    </>
-  );
-  return (
-    <Glass as="div" role="group" aria-label={label} className="p-4">
-      {to ? (
-        <Link
-          href={to}
-          className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-(--accent)"
-        >
-          {body}
-        </Link>
-      ) : (
-        body
-      )}
-    </Glass>
-  );
-}
-
 const pillTones = {
   neutral: "border-white/10 bg-white/[0.04] text-ink-300",
   good: "border-success/30 bg-success/10 text-[#b6f5c8]",

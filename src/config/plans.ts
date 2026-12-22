@@ -4,7 +4,8 @@
  *
  * Free keeps everything Refract is about: the page, links, themes, layouts and analytics.
  * Refract Prism adds the premium look (effects, extra fonts, uploaded background, banner and music),
- * more pages and hiding the Refract badge. See lib/plus.ts for exactly which theme options.
+ * more pages, a year of analytics with a download, its own share preview, password-locked pages
+ * and hiding the Refract badge. See lib/plus.ts for exactly which theme options.
  */
 export const PLANS = ["free", "plus"] as const;
 export type Plan = (typeof PLANS)[number];
@@ -18,14 +19,23 @@ const entitlements = {
     analyticsDays: 30,
     removeBranding: false,
     plusLook: false,
+    /** Download the analytics as a spreadsheet (CSV). */
+    analyticsExport: false,
+    /** A share title, description and picture of your own for each page. */
+    sharePreview: false,
+    /** Lock a whole page behind a password. */
+    pageLock: false,
   },
   plus: {
     profiles: 5,
     usernameLength: 50,
     blocks: 50,
-    analyticsDays: 30,
+    analyticsDays: 365,
     removeBranding: true,
     plusLook: true,
+    analyticsExport: true,
+    sharePreview: true,
+    pageLock: true,
   },
 } as const satisfies Record<Plan, Record<string, number | boolean>>;
 
@@ -37,6 +47,12 @@ type Limit = Exclude<keyof Entitlements, Flag>;
 
 export const can = (plan: Plan, flag: Flag): boolean => entitlements[plan][flag];
 export const limit = (plan: Plan, key: Limit): number => entitlements[plan][key];
+
+/** "30 days", "1 year": a plan's analytics history in words. */
+export const historyLabel = (plan: Plan) => {
+  const days = limit(plan, "analyticsDays");
+  return days % 365 === 0 ? (days === 365 ? "1 year" : `${days / 365} years`) : `${days} days`;
+};
 
 /** A stored plan value; anything unknown (older "pro" rows included) reads as free. */
 export const readPlan = (value: unknown): Plan => (value === "plus" ? "plus" : "free");

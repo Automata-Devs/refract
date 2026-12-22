@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import { buttonClass } from "@/components/ui/button";
 import { billing, formatPrice } from "@/config/billing";
 import { inClosedBeta } from "@/config/early-access";
-import { can, limit } from "@/config/plans";
+import { can, historyLabel, limit } from "@/config/plans";
 import { site } from "@/config/site";
 import { FREE_FONTS, plusFeaturesIn } from "@/lib/plus";
 import { TEMPLATES } from "@/lib/themes";
@@ -31,7 +31,15 @@ const ROWS: [string, Cell, Cell][] = [
   ["Templates", TEMPLATES.filter((t) => !plusFeaturesIn(t.full).length).length, TEMPLATES.length],
   ["Fonts", FREE_FONTS.length, FONTS.length],
   ["Passwords, schedules and click limits on links", true, true],
-  ["Analytics", `${limit("free", "analyticsDays")} days`, `${limit("plus", "analyticsDays")} days`],
+  ["Analytics history", historyLabel("free"), historyLabel("plus")],
+  ["Download your analytics", can("free", "analyticsExport"), can("plus", "analyticsExport")],
+  ["Keep a page out of search engines", true, true],
+  [
+    "Your own share title, text and picture",
+    can("free", "sharePreview"),
+    can("plus", "sharePreview"),
+  ],
+  ["Lock a whole page with a password", can("free", "pageLock"), can("plus", "pageLock")],
   ["QR code and share picture", true, true],
   ["Cursors, trails, particles and name effects", can("free", "plusLook"), can("plus", "plusLook")],
   ["Your own background, banner and music", can("free", "plusLook"), can("plus", "plusLook")],

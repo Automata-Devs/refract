@@ -83,7 +83,8 @@ export async function profileCard(slug: string): Promise<ProfileCard | null> {
     url: `${appUrl()}/${page.slug}`,
     slug: page.slug,
     displayName: page.displayName,
-    bio: page.bio,
+    // A locked page shows only its name and picture outside Refract.
+    bio: page.locked ? "" : page.bio,
     avatarUrl:
       page.avatarKey && !isVideo(page.avatarKey) ? `${appUrl()}/media/${page.avatarKey}` : null,
     badges: shownBadges({
@@ -93,7 +94,7 @@ export async function profileCard(slug: string): Promise<ProfileCard | null> {
       viewCount: page.viewCount,
       joinedAt: page.joinedAt,
     }).map((b) => BADGES[b].label),
-    links: page.blocks.filter((b) => b.type === "link").length,
+    links: page.locked ? 0 : page.blocks.filter((b) => b.type === "link").length,
     views: x.showViews ? page.viewCount : null,
     joinedAt: new Date(page.joinedAt),
     uid: x.showUid ? page.uid : null,

@@ -4,7 +4,9 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { can, limit } from "@/config/plans";
-import { withoutPlus } from "@/lib/plus";
+import { billing } from "@/config/billing";
+import { withoutPlus, withoutPlusExtras } from "@/lib/plus";
+import { setPageLock } from "@/server/page-lock";
 import { planOf } from "@/server/billing";
 import { fromZodError, type ActionResult } from "@/lib/action-result";
 import {
@@ -101,8 +103,24 @@ export async function saveExtras(pageId: unknown, input: unknown): Promise<Actio
   if (!parsed.success) return fromZodError(parsed.error);
   const blocked = await screen(user, parsed.data, { profileId: page.profileId });
   if (blocked) return blocked;
-  const hideBranding = parsed.data.hideBranding && can(planOf(user), "removeBranding");
-  await profiles.updateExtras(page, { ...parsed.data, hideBranding });
+  // Prism extras from a free account are stored as off, like the look's Prism parts.
+  const plus = can(planOf(user), "removeBranding") && can(planOf(user), "sharePreview");
+  await profiles.updateExtras(page, plus ? parsed.data : withoutPlusExtras(parsed.data));
+  return done(slug);
+}
+
+/** Refract Prism: sets the page password, or removes it with null. Saved straight away. */
+export async function savePagePassword(pageId: unknown, password: unknown): Promise<ActionResult> {
+  const { page, slug, plan } = await ownerOf(pageId);
+  if (password === null) {
+    await setPageLock(page, null);
+    return done(slug);
+  }
+  if (!can(plan, "pageLock"))
+    return { ok: false, error: `Page passwords come with ${billing.name}.` };
+  const parsed = z.string().min(4, "Use at least 4 characters").max(128).safeParse(password);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  await setPageLock(page, parsed.data);
   return done(slug);
 }
 

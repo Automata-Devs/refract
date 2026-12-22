@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/lib/action-result";
 import { inOrder } from "@/lib/in-order";
-import { withoutPlus } from "@/lib/plus";
+import { withoutPlus, withoutPlusExtras } from "@/lib/plus";
 import type { ProfileExtras } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { toast } from "@/components/ui/toast";
@@ -79,9 +79,7 @@ export function useDraft(
   /** Free accounts can try Refract Prism looks in the preview; those parts aren't saved. */
   const savable = useCallback(
     (d: Draft): Draft =>
-      plus
-        ? d
-        : { ...d, theme: withoutPlus(d.theme), extras: { ...d.extras, hideBranding: false } },
+      plus ? d : { ...d, theme: withoutPlus(d.theme), extras: withoutPlusExtras(d.extras) },
     [plus],
   );
   const pending = PARTS.filter((p) => !same(savable(now)[p], savable(saved)[p]));

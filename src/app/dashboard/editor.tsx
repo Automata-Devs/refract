@@ -27,6 +27,7 @@ import { AvatarUpload } from "./avatar-upload";
 import { BlocksEditor } from "./blocks-editor";
 import type { EditorData } from "./editor-data";
 import { ExtrasForm } from "./extras-form";
+import { SharingForm } from "./sharing-form";
 import { usePageId } from "./page-context";
 import { pageData } from "./page-data";
 import { fadeLook, Preview, screenOf, type Screen } from "@/components/profile/preview";
@@ -201,6 +202,16 @@ export function Editor(props: EditorData) {
               published={props.published}
               plus={props.plus}
               uid={props.uid}
+            />
+            <SharingForm
+              pageId={props.id}
+              values={extras}
+              onChange={(x) => edit({ extras: x })}
+              errors={errors}
+              prism={props.prismPage}
+              locked={props.pageLocked}
+              hasAvatar={!!props.avatarKey}
+              hasBanner={!!theme.banner}
             />
           </>
         ) : null}

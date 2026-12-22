@@ -3,6 +3,8 @@ import { cn } from "@/lib/cn";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/cookie-consent";
+import { Lock } from "lucide-react";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { cache } from "react";
@@ -17,12 +19,15 @@ import { ViewBeacon } from "@/components/profile/view-beacon";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { ProfileEffects } from "@/components/profile/profile-effects";
 import { site } from "@/config/site";
+import { isVideo, mediaUrl } from "@/lib/media";
 import { SHARE_IMAGE, shareImageHash } from "@/lib/share-image";
 import { themeVars } from "@/lib/themes";
 import { readTheme } from "@/lib/validation/theme";
 import { usernameSchema } from "@/lib/validation/username";
 import { refreshStaleCards } from "@/server/cards";
+import { getPageLock, lockCookie, unlocked } from "@/server/page-lock";
 import { getPublicProfile } from "@/server/profiles";
+import { UnlockPageForm } from "./unlock/unlock-page-form";
 
 // The default font of members' pages. Called here as well as in the root layout so it's preloaded
 // on these pages only; the rest of the site doesn't use it.
@@ -36,27 +41,54 @@ const load = cache(async (raw: string) => {
 export async function generateMetadata({ params }: PageProps<"/[username]">): Promise<Metadata> {
   const p = await load((await params).username);
   if (!p) return { title: "Page not found", robots: { index: false } };
-  const description = p.bio || `${p.displayName} on ${site.name}`;
-  const v = shareImageHash({ ...p, theme: readTheme(p.theme) });
-  const image = {
-    url: `/${p.slug}/share.jpg?v=${v}`,
-    width: SHARE_IMAGE.width,
-    height: SHARE_IMAGE.height,
-    alt: `${p.displayName} on ${site.name}`,
-  };
+  const x = p.extras;
+  const theme = readTheme(p.theme);
+  // A locked page shares nothing but its name: no bio, no picture of what's behind the lock.
+  const locked = p.locked;
+  const name = x.shareTitle || p.displayName;
+  const description = locked
+    ? `${p.displayName} on ${site.name}. This page needs a password.`
+    : x.shareText || p.bio || `${p.displayName} on ${site.name}`;
+  const own =
+    locked || x.shareImage === "card"
+      ? null
+      : x.shareImage === "banner"
+        ? theme.banner && !isVideo(theme.banner.key)
+          ? theme.banner.key
+          : null
+        : p.avatarKey && !isVideo(p.avatarKey)
+          ? p.avatarKey
+          : null;
+  const image = own
+    ? { url: mediaUrl(own), alt: name }
+    : locked
+      ? { url: "/og.jpg", width: SHARE_IMAGE.width, height: SHARE_IMAGE.height, alt: site.name }
+      : {
+          url: `/${p.slug}/share.jpg?v=${shareImageHash({ ...p, theme })}`,
+          width: SHARE_IMAGE.width,
+          height: SHARE_IMAGE.height,
+          alt: `${p.displayName} on ${site.name}`,
+        };
   return {
-    title: `${p.displayName} (@${p.slug})`,
+    title: x.shareTitle || `${p.displayName} (@${p.slug})`,
     description,
     alternates: { canonical: `/${p.slug}` },
+    // The owner asked search engines to leave it out, or it's behind a password.
+    ...(x.hideFromSearch || locked ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       type: "profile",
-      title: p.displayName,
+      title: name,
       description,
       url: `/${p.slug}`,
       username: p.slug,
       images: [image],
     },
-    twitter: { card: "summary_large_image", title: p.displayName, description, images: [image] },
+    twitter: {
+      card: own === p.avatarKey && own ? "summary" : "summary_large_image",
+      title: name,
+      description,
+      images: [image],
+    },
     // Lets SafeSearch and similar filters know the owner marked the page as adult content.
     ...(p.extras.sensitive ? { other: { rating: "adult" } } : {}),
   };
@@ -66,6 +98,32 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
   const p = await load((await params).username);
   if (!p) notFound();
   const theme = readTheme(p.theme);
+  if (p.locked) {
+    const lock = await getPageLock(p.id);
+    const cookie = (await cookies()).get(lockCookie(p.id))?.value;
+    if (lock && !(await unlocked(p.id, lock, cookie))) {
+      return (
+        <div style={themeVars(theme)} className={`${geist.variable} flex flex-1 flex-col`}>
+          <ProfileBackground theme={theme} />
+          <main className="flex flex-1 items-center justify-center px-5 py-16">
+            <div className="w-full max-w-sm rounded-(--p-radius) border border-(--p-border) bg-(--p-surface) p-6 text-(--p-text) backdrop-blur-md">
+              <Lock className="size-5 text-(--p-muted)" aria-hidden />
+              <h1
+                style={{ fontFamily: "var(--p-heading)" }}
+                className="mt-4 text-2xl leading-tight font-semibold break-words"
+              >
+                {p.displayName}
+              </h1>
+              <p className="mt-1.5 mb-6 text-sm text-(--p-muted)">
+                This page needs a password. Ask the owner for it.
+              </p>
+              <UnlockPageForm slug={p.slug} />
+            </div>
+          </main>
+        </div>
+      );
+    }
+  }
   if (p.blocks.some((b) => b.type === "card")) {
     after(() => refreshStaleCards(p.blocks).catch((e) => console.error("card refresh", e)));
   }

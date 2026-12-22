@@ -6,6 +6,7 @@ import { BIO_MAX, DISPLAY_NAME_MAX } from "@/lib/validation/profile";
 import { readBadges, readExtras } from "@/lib/validation/details";
 import { readTheme } from "@/lib/validation/theme";
 import { getCurrentProfile } from "@/server/current-page";
+import { readLock } from "@/server/page-lock";
 import { badgeFacts } from "@/server/profiles";
 import { listSavedThemes } from "@/server/themes";
 import type { EditorBlock } from "./blocks-editor";
@@ -39,6 +40,10 @@ export async function loadEditor(
       id: profile.id,
       slug: profile.slug,
       extras: readExtras(profile.details),
+      /** Whether a page password is set. The password itself never leaves the server. */
+      pageLocked: !!readLock(profile.details),
+      /** Refract Prism page options: share preview and page password. */
+      prismPage: can(planOf(user), "sharePreview"),
       badges: readBadges(profile.badges),
       viewCount: profile.viewCount,
       joinedAt: facts.joinedAt,

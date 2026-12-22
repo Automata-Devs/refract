@@ -1,3 +1,4 @@
+import type { ProfileExtras } from "@/lib/validation/details";
 import { defaultTheme, type Theme } from "@/lib/validation/theme";
 
 /**
@@ -75,3 +76,13 @@ export function listFeatures(items: string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
+
+/** The page extras with the Refract Prism ones (badge hiding, share preview) set back to free. */
+export const withoutPlusExtras = <T extends Pick<ProfileExtras, PlusExtra>>(extras: T): T => ({
+  ...extras,
+  hideBranding: false,
+  shareTitle: "",
+  shareText: "",
+  shareImage: "card",
+});
+type PlusExtra = "hideBranding" | "shareTitle" | "shareText" | "shareImage";

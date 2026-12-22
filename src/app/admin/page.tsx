@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
-import { Glass } from "@/components/ui/glass";
-import { listAudit, listUsers, overview } from "@/server/admin";
+import { ChevronRight } from "lucide-react";
+import { billing, formatPrice } from "@/config/billing";
+import { cn } from "@/lib/cn";
+import { listAudit, listUsers, overview, prismNumbers } from "@/server/admin";
+import { pendingAppealCount, unreviewedCount } from "@/server/appeals";
+import { pendingApplicationCount } from "@/server/applications";
+import { billingActive } from "@/server/billing";
+import { waitlistCounts } from "@/server/invites";
 import { heardFromLabel } from "@/config/heard-from";
 import { heardFromTotals } from "@/server/heard-from";
 import { BarChart } from "./bar-chart";
-import { ago, num, PageHeader, Pill, Stat } from "./ui";
+import { ago, num, PageHeader, Pill } from "./ui";
 import { redirect } from "next/navigation";
 import { isAdmin, isModerator } from "@/lib/roles";
 import { requireStaff } from "@/server/session";
@@ -22,105 +28,188 @@ export default async function AdminOverview() {
   if (!isModerator(me.role)) redirect("/admin/reports");
   // The audit log is for admins; moderators don't see other staff members' actions.
   const admin = isAdmin(me.role);
-  const [o, recentUsers, heardFrom, recentActions] = await Promise.all([
+  const [o, prism, recentUsers, heardFrom, recentActions, queues] = await Promise.all([
     overview(),
+    admin ? prismNumbers() : null,
     listUsers({ q: "", filter: "all", page: 0 }),
     heardFromTotals(),
     admin ? listAudit({ action: "admin.", actor: "", page: 0 }) : null,
+    Promise.all([
+      pendingAppealCount(),
+      unreviewedCount(),
+      admin ? pendingApplicationCount() : 0,
+      admin ? waitlistCounts() : null,
+    ]),
   ]);
+  const [appeals, unreviewed, applications, waitlist] = queues;
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
+
+  // What staff can act on, most urgent first. Admin-only queues are left out for moderators.
+  const todo: Todo[] = [
+    {
+      n: o.reports.open,
+      label: "Open reports",
+      detail: `${num.format(o.reports.week)} came in this week`,
+      href: "/admin/reports",
+      urgent: true,
+    },
+    { n: appeals, label: "Appeals waiting", href: "/admin/appeals", urgent: true },
+    {
+      n: unreviewed.all,
+      label: "Decisions to review",
+      detail: `${num.format(unreviewed.auto)} made by auto-mod`,
+      href: "/admin/decisions",
+    },
+    ...(admin
+      ? [
+          { n: applications as number, label: "Applications", href: "/admin/applications" },
+          {
+            n: waitlist?.waiting ?? 0,
+            label: "On the waitlist",
+            detail: `${num.format(waitlist?.invited ?? 0)} invited so far`,
+            href: "/admin/waitlist",
+          },
+        ]
+      : []),
+    {
+      n: o.links.unchecked,
+      label: "Links not yet scanned",
+      detail: `${num.format(o.links.flagged)} disabled by the scanner`,
+      href: "/admin/links",
+    },
+  ];
+  const waiting = todo.filter((t) => t.n > 0);
+
   return (
-    <>
-      <PageHeader title="Overview" description="How Refract is doing, and what needs attention." />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
+      <PageHeader
+        title="Overview"
+        description="What needs doing first, then how Refract is doing."
+      />
+
+      <section aria-labelledby="todo" className="grid gap-3">
+        <h2 id="todo" className="font-display text-2xl tracking-tight">
+          {waiting.length ? "Needs attention" : "All clear"}
+        </h2>
+        {waiting.length === 0 ? (
+          <p className="text-sm text-ink-300">
+            No reports, appeals or other queues are waiting. Nice.
+          </p>
+        ) : null}
+        <ul className="divide-y divide-white/[0.07] border-y border-white/[0.07]">
+          {[...waiting, ...todo.filter((t) => t.n === 0)].map((t) => (
+            <li key={t.href}>
+              <Link
+                href={t.href}
+                className="group grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-baseline gap-4 py-3.5 transition-colors hover:bg-white/[0.025] sm:grid-cols-[6rem_minmax(0,1fr)_auto]"
+              >
+                <span
+                  className={cn(
+                    "font-display text-3xl leading-none tabular-nums",
+                    t.n === 0 ? "text-ink-500" : t.urgent ? "text-[#ffc46b]" : "text-ink-50",
+                  )}
+                >
+                  {num.format(t.n)}
+                </span>
+                <span className="min-w-0">
+                  <span className={t.n === 0 ? "text-ink-400" : "text-ink-100"}>{t.label}</span>
+                  {t.detail ? <span className="block text-xs text-ink-400">{t.detail}</span> : null}
+                </span>
+                <ChevronRight
+                  className="size-4 text-ink-500 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-200"
+                  aria-hidden
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="numbers" className="grid gap-5">
+        <h2 id="numbers" className="font-display text-2xl tracking-tight">
+          How it&apos;s going
+        </h2>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-7 lg:grid-cols-4">
+          <Figure
+            label="Accounts"
+            value={o.users.total}
+            href="/admin/users"
+            detail={`${num.format(o.users.week)} new this week, ${num.format(o.users.day)} today`}
+          />
+          <Figure
+            label="Live pages"
+            value={o.pages.published}
+            href="/admin/pages?filter=published"
+            detail={`${pct(o.pages.published, o.pages.total)} of ${num.format(o.pages.total)} pages`}
+          />
+          <Figure
+            label="Views, 7 days"
+            value={o.events.views}
+            detail={`${num.format(o.pages.views)} all time`}
+          />
+          <Figure
+            label="Clicks, 7 days"
+            value={o.events.clicks}
+            detail={`${pct(o.events.clicks, o.events.views)} of views`}
+          />
+        </dl>
+        <p className="text-sm text-ink-400">
+          {pct(o.users.verified, o.users.total)} of accounts confirmed their email
+          {o.users.total - o.users.verified ? (
+            <>
+              {" "}
+              (
+              <Link
+                href="/admin/users?filter=unverified"
+                className="underline underline-offset-2 hover:text-ink-200"
+              >
+                {num.format(o.users.total - o.users.verified)} haven&apos;t
+              </Link>
+              )
+            </>
+          ) : null}
+          . {num.format(o.uploads.week)} uploads this week,{" "}
+          <Link
+            href="/admin/users?filter=staff"
+            className="underline underline-offset-2 hover:text-ink-200"
+          >
+            {num.format(o.users.staff)} staff
+          </Link>
+          , {num.format(o.pages.suspended)} hidden pages and {num.format(o.users.banned)} suspended
+          accounts.
+        </p>
+      </section>
+
+      {prism ? <PrismSection p={prism} /> : null}
 
       <section
-        aria-label="Needs attention"
-        className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3"
+        aria-label="Trends"
+        className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 border-t border-white/[0.07] pt-8 lg:grid-cols-2"
       >
-        <Stat
-          label="Open reports"
-          value={o.reports.open}
-          tone="warn"
-          href="/admin/reports"
-          detail={`${o.reports.week} new this week`}
+        <BarChart
+          label="Signups per day"
+          unit="signups"
+          data={o.series.map((d) => ({ day: d.day, value: d.signups }))}
         />
-        <Stat
-          label="Disabled links"
-          value={o.links.flagged}
-          href="/admin/links"
-          detail={`${num.format(o.links.unchecked)} not yet scanned`}
+        <BarChart
+          label="Page views per day"
+          unit="views"
+          data={o.series.map((d) => ({ day: d.day, value: d.views }))}
         />
-        <Stat
-          label="Suspended"
-          value={o.pages.suspended + o.users.banned}
-          href="/admin/pages?filter=suspended"
-          detail={`${o.pages.suspended} pages · ${o.users.banned} accounts`}
-        />
-      </section>
-
-      <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label="Users"
-          value={o.users.total}
-          href="/admin/users"
-          detail={`+${o.users.day} today · +${o.users.week} this week`}
-        />
-        <Stat
-          label="Published pages"
-          value={o.pages.published}
-          href="/admin/pages?filter=published"
-          detail={`${pct(o.pages.published, o.pages.total)} of ${num.format(o.pages.total)} pages`}
-        />
-        <Stat
-          label="Views, last 7 days"
-          value={o.events.views}
-          detail={`${num.format(o.pages.views)} all time`}
-        />
-        <Stat
-          label="Clicks, last 7 days"
-          value={o.events.clicks}
-          detail={`${pct(o.events.clicks, o.events.views)} of views`}
-        />
-        <Stat
-          label="Verified emails"
-          value={pct(o.users.verified, o.users.total)}
-          href="/admin/users?filter=unverified"
-          detail={`${num.format(o.users.total - o.users.verified)} unverified`}
-        />
-        <Stat label="Signups, 30 days" value={o.users.month} href="/admin/users?filter=new" />
-        <Stat label="Uploads, 7 days" value={o.uploads.week} href="/admin/media" />
-        <Stat label="Staff" value={o.users.staff} href="/admin/users?filter=staff" />
-      </section>
-
-      <section aria-label="Trends" className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
-        <Glass as="div" className="p-5">
-          <BarChart
-            label="Signups per day"
-            unit="signups"
-            data={o.series.map((d) => ({ day: d.day, value: d.signups }))}
-          />
-        </Glass>
-        <Glass as="div" className="p-5">
-          <BarChart
-            label="Page views per day"
-            unit="views"
-            data={o.series.map((d) => ({ day: d.day, value: d.views }))}
-          />
-        </Glass>
       </section>
 
       <HeardFromCard rows={heardFrom} />
 
       <div
-        className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${recentActions ? "lg:grid-cols-2" : ""}`}
+        className={`grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-12 ${recentActions ? "lg:grid-cols-2" : ""}`}
       >
-        <Glass as="section" aria-labelledby="new-users" className="p-5">
+        <section aria-labelledby="new-users" className="border-t border-white/[0.07] pt-6">
           <div className="flex items-center justify-between">
             <h2 id="new-users" className="font-medium">
-              Newest users
+              Newest accounts
             </h2>
             <Link href="/admin/users" className="text-sm text-ink-300 hover:text-ink-100">
-              All users →
+              All users
             </Link>
           </div>
           <ul className="mt-3 divide-y divide-white/[0.06]">
@@ -138,9 +227,9 @@ export default async function AdminOverview() {
               </li>
             ))}
           </ul>
-        </Glass>
+        </section>
         {recentActions ? (
-          <Glass as="section" aria-labelledby="staff-actions" className="p-5">
+          <section aria-labelledby="staff-actions" className="border-t border-white/[0.07] pt-6">
             <div className="flex items-center justify-between">
               <h2 id="staff-actions" className="font-medium">
                 Recent staff actions
@@ -149,7 +238,7 @@ export default async function AdminOverview() {
                 href="/admin/audit?action=admin."
                 className="text-sm text-ink-300 hover:text-ink-100"
               >
-                Audit log →
+                Audit log
               </Link>
             </div>
             {recentActions.rows.length === 0 ? (
@@ -167,11 +256,83 @@ export default async function AdminOverview() {
                 ))}
               </ul>
             )}
-          </Glass>
+          </section>
         ) : null}
       </div>
       {admin ? <DiscordAppCard gateway={await gatewayStatus()} /> : null}
-    </>
+    </div>
+  );
+}
+
+type Todo = { n: number; label: string; detail?: string; href: string; urgent?: boolean };
+
+/** One headline number: no card, a label, the figure and a line of context. */
+function Figure({
+  label,
+  value,
+  detail,
+  href,
+}: {
+  label: string;
+  value: number;
+  detail?: string;
+  href?: string;
+}) {
+  const figure = (
+    <dd className="text-ink-50 mt-1.5 font-display text-4xl leading-none tracking-tight tabular-nums">
+      {num.format(value)}
+    </dd>
+  );
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-ink-300">
+        {href ? (
+          <Link href={href} className="hover:text-ink-100 hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      {figure}
+      {detail ? <dd className="mt-2 text-xs text-ink-400">{detail}</dd> : null}
+    </div>
+  );
+}
+
+/** Refract Prism: owners and purchases. Counts only, amounts are in Polar. */
+function PrismSection({ p }: { p: Awaited<ReturnType<typeof prismNumbers>> }) {
+  const bought = p.owners.total - p.owners.gifted;
+  return (
+    <section aria-labelledby="prism" className="grid gap-5 border-t border-white/[0.07] pt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="prism" className="font-display text-2xl tracking-tight">
+          {billing.name}
+        </h2>
+        <Link href="/admin/users?filter=prism" className="text-sm text-ink-300 hover:text-ink-100">
+          See who has it
+        </Link>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-7 lg:grid-cols-4">
+        <Figure
+          label="Accounts with it"
+          value={p.owners.total}
+          detail={`${num.format(Math.max(bought, 0))} bought, ${num.format(p.owners.gifted)} gifted by staff`}
+        />
+        <Figure label="Purchases" value={p.orders.paid} detail="Paid orders that still count" />
+        <Figure label="Purchases, 30 days" value={p.orders.month} />
+        <Figure
+          label="Refunded"
+          value={p.orders.refunded}
+          detail={`${num.format(p.orders.partly)} partly refunded`}
+        />
+      </dl>
+      <p className="text-sm text-ink-400">
+        {billingActive()
+          ? `Sold for ${formatPrice(billing.price)} through Polar. Amounts, fees and tax are in the Polar dashboard.`
+          : `Sales are switched off, so every account gets everything for now.`}
+      </p>
+    </section>
   );
 }
 
@@ -180,7 +341,7 @@ function HeardFromCard({ rows }: { rows: { source: string; n: number }[] }) {
   const total = rows.reduce((n, r) => n + r.n, 0);
   const max = rows[0]?.n ?? 1;
   return (
-    <Glass as="section" aria-labelledby="heard-from" className="p-5">
+    <section aria-labelledby="heard-from" className="border-t border-white/[0.07] pt-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="heard-from" className="font-medium">
           How people found Refract
@@ -215,7 +376,7 @@ function HeardFromCard({ rows }: { rows: { source: string; n: number }[] }) {
           ))}
         </ul>
       )}
-    </Glass>
+    </section>
   );
 }
 
@@ -229,7 +390,7 @@ function DiscordAppCard({ gateway }: { gateway: Awaited<ReturnType<typeof gatewa
     </li>
   );
   return (
-    <Glass as="section" aria-labelledby="discord-app" className="grid gap-3 p-5">
+    <section aria-labelledby="discord-app" className="grid gap-3 border-t border-white/[0.07] pt-6">
       <h2 id="discord-app" className="font-medium">
         Discord app
       </h2>
@@ -276,6 +437,6 @@ function DiscordAppCard({ gateway }: { gateway: Awaited<ReturnType<typeof gatewa
           />
         </div>
       ) : null}
-    </Glass>
+    </section>
   );
 }

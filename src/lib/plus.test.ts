@@ -1,6 +1,8 @@
+import { historyLabel } from "@/config/plans";
+import { profileExtrasSchema } from "@/lib/validation/details";
 import { describe, expect, it } from "vitest";
 import { defaultTheme, readTheme, type Theme } from "./validation/theme";
-import { isPlusFont, listFeatures, plusFeaturesIn, withoutPlus } from "./plus";
+import { isPlusFont, listFeatures, plusFeaturesIn, withoutPlus, withoutPlusExtras } from "./plus";
 
 const fancy = (): Theme =>
   readTheme({
@@ -70,5 +72,34 @@ describe("Refract Prism theme features", () => {
     expect(listFeatures(["font"])).toBe("font");
     expect(listFeatures(["font", "banner"])).toBe("font and banner");
     expect(listFeatures(["font", "banner", "music"])).toBe("font, banner and music");
+  });
+});
+
+describe("withoutPlusExtras", () => {
+  it("turns the Prism page extras off and keeps the rest", () => {
+    const x = {
+      ...profileExtrasSchema.parse({}),
+      hideFromSearch: true,
+      hideBranding: true,
+      shareTitle: "Hi",
+      shareText: "Text",
+      shareImage: "avatar" as const,
+    };
+    const out = withoutPlusExtras(x);
+    expect(out).toMatchObject({ hideFromSearch: true, hideBranding: false, shareTitle: "" });
+    expect(out.shareText).toBe("");
+    expect(out.shareImage).toBe("card");
+  });
+
+  it("drops a stored page password when reading extras", () => {
+    const read = profileExtrasSchema.parse({ lock: { type: "password", salt: "s", hash: "h" } });
+    expect(JSON.stringify(read)).not.toContain("hash");
+  });
+});
+
+describe("historyLabel", () => {
+  it("says a year for Prism and days for free", () => {
+    expect(historyLabel("plus")).toBe("1 year");
+    expect(historyLabel("free")).toBe("30 days");
   });
 });

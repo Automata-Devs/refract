@@ -236,6 +236,9 @@ export const GRANTED_BADGE_IDS = BADGE_IDS.filter(
 export const readBadges = (value: unknown): GrantedBadge[] =>
   Array.isArray(value) ? GRANTED_BADGE_IDS.filter((b) => value.includes(b)) : [];
 
+/** What a shared link to the page shows as its picture. */
+export const SHARE_IMAGES = ["card", "avatar", "banner"] as const;
+
 const DISCORD_ID = /^\d{17,20}$/;
 const LASTFM_USER = /^[A-Za-z][\w-]{1,14}$/;
 
@@ -267,6 +270,13 @@ export const profileExtrasSchema = z.object({
     .default("")
     .transform((s) => s.trim())
     .refine((s) => s === "" || DISCORD_ID.test(s), "A Discord user ID is 17 to 20 digits"),
+  /** Ask search engines to leave the page out of their results (noindex, not in the sitemap). */
+  hideFromSearch: z.boolean().catch(false).default(false),
+  /** Refract Prism: the title and text shown when the page is shared. Empty uses the name and bio. */
+  shareTitle: text(70),
+  shareText: text(200),
+  /** Refract Prism: the picture shown when the page is shared. "card" is the generated card. */
+  shareImage: z.enum(SHARE_IMAGES).catch("card").default("card"),
   /** Leave the Refract badge and links off the page's footer (Refract Prism). */
   hideBranding: z.boolean().catch(false).default(false),
   /** "Now playing" from Last.fm. */

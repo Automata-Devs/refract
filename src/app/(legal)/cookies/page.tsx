@@ -57,6 +57,16 @@ export default function CookiesPage() {
           </tr>
           <tr>
             <td>
+              <code>rf_unlock_…</code>
+            </td>
+            <td>
+              Remembers that you typed the right password for a password-locked page, so you
+              don&apos;t have to type it again. Only set when you unlock a page.
+            </td>
+            <td>7 days, or until the owner changes the password</td>
+          </tr>
+          <tr>
+            <td>
               <code>better-auth.state</code> and similar short-lived sign-in cookies
             </td>
             <td>Protect the sign-in flow when you use Google or Discord</td>

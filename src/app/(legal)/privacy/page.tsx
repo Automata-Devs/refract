@@ -158,7 +158,10 @@ export default function PrivacyPage() {
             </td>
             <td>Showing you how your page performs</td>
             <td>Legitimate interest (art. 6(1)(f))</td>
-            <td>As long as your plan shows history (30 days on the free plan)</td>
+            <td>
+              As long as your plan shows history: 30 days on the free plan, a year with Refract
+              Prism
+            </td>
           </tr>
           <tr>
             <td>Short-lived request counters keyed to an IP address</td>

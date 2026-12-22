@@ -1,3 +1,4 @@
+import { profileExtrasSchema } from "@/lib/validation/details";
 import type { ProfileViewBlock, ProfileViewData } from "@/components/profile/types";
 import type { LinkLook } from "@/lib/link-look";
 import { TEMPLATES, type Audience } from "@/lib/themes";
@@ -14,17 +15,8 @@ export const look = (id: string): Theme => {
 };
 
 const extras = (patch: Partial<NonNullable<ProfileViewData["extras"]>>) => ({
-  pronouns: "",
-  location: "",
-  status: { emoji: "", text: "" },
-  showViews: false,
+  ...profileExtrasSchema.parse({}),
   showUid: false,
-  showDiscord: false,
-  sensitive: false,
-  hideBranding: false,
-  discordId: "",
-  lastfm: "",
-  hiddenBadges: [],
   ...patch,
 });
 

@@ -18,7 +18,8 @@ import type { LinkIcon } from "@/lib/link-icons";
 import type { LinkLook } from "@/lib/link-look";
 import { defaultTheme, readTheme, type Theme } from "@/lib/validation/theme";
 import { can } from "@/config/plans";
-import { withoutPlus } from "@/lib/plus";
+import { withoutPlus, withoutPlusExtras } from "@/lib/plus";
+import { readLock } from "./page-lock";
 import { planOf } from "./billing";
 
 /*
@@ -60,7 +61,7 @@ export async function isSlugTaken(slug: string) {
 /** A page and the account that must own it. Page-level writes are scoped to both. */
 export type PageRef = { userId: string; profileId: string };
 
-const ownedBy = (page: PageRef) =>
+export const ownedBy = (page: PageRef) =>
   and(eq(profile.id, page.profileId), eq(profile.userId, page.userId));
 
 /** The user's pages, oldest (their username page) first. */
@@ -254,7 +255,9 @@ export async function getPublicProfile(slug: string) {
   const plan = planOf(row);
   const plus = can(plan, "plusLook");
   const saved = readExtras(p.details);
-  const extras = { ...saved, hideBranding: can(plan, "removeBranding") && saved.hideBranding };
+  const extras = can(plan, "sharePreview") ? saved : withoutPlusExtras(saved);
+  // A password only holds while the owner has Prism; a lapsed lock opens the page again.
+  const lock = can(plan, "pageLock") && !!readLock(p.details);
   // Never expose owner ids or moderation state on public pages.
   return {
     id: p.id,
@@ -267,6 +270,8 @@ export async function getPublicProfile(slug: string) {
     extras,
     badges: readBadges(p.badges),
     team: roleBadges(row.role).filter((b) => !extras.hiddenBadges.includes(b)),
+    /** Behind a password: the page shows the unlock form until the visitor has the cookie. */
+    locked: !!lock,
     viewCount: p.viewCount,
     joinedAt: row.joinedAt.toISOString(),
     uid: row.uid,

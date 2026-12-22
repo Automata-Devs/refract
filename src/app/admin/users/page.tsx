@@ -17,11 +17,14 @@ import {
 } from "../ui";
 import { requireModerator } from "@/server/session";
 
+import { billing } from "@/config/billing";
+
 export const metadata: Metadata = { title: "Users" };
 
 const LABELS: Record<UserFilter, string> = {
   all: "All",
   new: "New this week",
+  prism: billing.name,
   unverified: "Unverified",
   banned: "Suspended",
   staff: "Staff",
@@ -67,6 +70,9 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
               </Link>
               <span className="flex flex-wrap gap-1">
                 {roleLabel(u.role) ? <Pill tone="accent">{roleLabel(u.role)}</Pill> : null}
+                {u.plan === "plus" ? (
+                  <Pill>{u.planGift ? `${billing.name}, gift` : billing.name}</Pill>
+                ) : null}
                 {u.banned ? <Pill tone="bad">Suspended</Pill> : null}
                 {!u.emailVerified ? <Pill tone="warn">Unverified</Pill> : null}
                 {u.suspended ? (
