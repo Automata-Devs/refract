@@ -1,4 +1,4 @@
-import { ICONS, setIconIds, type IconName } from "../../src/lib/discord-bot/emoji";
+import { ICONS, iconCount, setIconIds, type IconName } from "../../src/lib/discord-bot/emoji";
 import type { Bot } from "./bot";
 import { EMOJI_IMAGES } from "./emoji-images";
 
@@ -35,6 +35,7 @@ export async function recheckEmoji(bot: Bot) {
 /** Loads the saved ids, so messages use the bot's emoji straight after a restart. */
 export async function loadEmoji(bot: Bot) {
   setIconIds((await read(bot)).ids);
+  bot.say("info", "emoji", `Using ${iconCount()} of the bot's ${Object.keys(ICONS).length} emoji`);
 }
 
 /** Whether the timer should carry on with syncEmoji. */
@@ -106,7 +107,7 @@ export async function syncEmoji(bot: Bot) {
       bot.say("info", "emoji", `Removed :${e.name}: (not one of the bot's own)`);
     }
     await save(true);
-    bot.say("info", "emoji", "The bot's emoji are all in place");
+    bot.say("info", "emoji", `The bot's emoji are all in place (${iconCount()} in use)`);
   } catch (error) {
     // Messages use ordinary emoji for any not uploaded yet; the timer tries again.
     bot.report("updating the bot's emoji", error);

@@ -26,7 +26,7 @@ const MAX_REMINDER_MS = 365 * 86_400_000;
 const MAX_GIVEAWAY_MS = 60 * 86_400_000;
 const REMINDERS_PER_PERSON = 25;
 
-// Giveaways (embed titles show only ordinary emoji, so the title keeps 🎉)
+// Giveaways
 
 function giveawayEmbed(
   g: { prize: string; winners: number; ends: number; hostId: string },
@@ -34,10 +34,10 @@ function giveawayEmbed(
 ): Embed {
   const ended = result !== undefined;
   return {
-    title: `🎉 ${clip(g.prize, 200)}`,
+    title: clip(g.prize, 200),
     description: ended
       ? `${result.length ? `**Winner${result.length === 1 ? "" : "s"}:** ${result.map((w) => `<@${w}>`).join(", ")}` : "Nobody entered, so there's no winner."}\nEnded ${stamp(g.ends, "R")} · hosted by <@${g.hostId}>`
-      : `Press **Enter** to join!\n**Winners:** ${g.winners}\n**Ends:** ${stamp(g.ends, "R")} (${stamp(g.ends)})\nHosted by <@${g.hostId}>`,
+      : `${icon("rf_gift")} Press **Enter** to join!\n**Winners:** ${g.winners}\n**Ends:** ${stamp(g.ends, "R")} (${stamp(g.ends)})\nHosted by <@${g.hostId}>`,
     color: ended ? COLOR.gray : COLOR.brand,
   };
 }
@@ -50,7 +50,7 @@ const enterButton = (disabled = false) => [
         type: 2,
         style: 1,
         label: disabled ? "Ended" : "Enter",
-        emoji: buttonIcon("rf_gift"),
+        ...buttonIcon("rf_gift"),
         custom_id: "giveaway:enter",
         disabled,
       },

@@ -37,17 +37,15 @@ export const EMOJI = {
   rf_ban: [
     "🔨",
     {
-      // A gavel drawn upright, then tilted (t) so it's raised over the block (b), which stays level.
+      // A claw hammer drawn upright (face left, claw right), then tilted (t).
       s: [
-        "M9.3 4H14.7A1.3 1.3 0 0 1 16 5.3V7.7A1.3 1.3 0 0 1 14.7 9H9.3A1.3 1.3 0 0 1 8 7.7V5.3A1.3 1.3 0 0 1 9.3 4Z",
-        "M10.4 4v5",
-        "M13.6 4v5",
-        "M12 9v8.5",
+        "M6 4h6.5v4.5H6A1.5 1.5 0 0 1 4.5 7V5.5A1.5 1.5 0 0 1 6 4Z",
+        "M12.5 4c3.2 0 5.6 1.4 6.8 4.2-1.8-1-3.9-1.2-6.8-.7",
+        "M8.2 8.5v11.3a1.3 1.3 0 0 0 2.6 0V8.5",
       ],
-      g: ["M10.4 4H13.6V9H10.4Z"],
+      g: ["M6 4h6.5v4.5H6A1.5 1.5 0 0 1 4.5 7V5.5A1.5 1.5 0 0 1 6 4Z"],
       d: [],
-      t: "translate(13.5 9.5) rotate(-45) translate(-12 -11)",
-      b: ["M5 17.5H10A1 1 0 0 1 11 18.5V20.5H4V18.5A1 1 0 0 1 5 17.5Z", "M3 20.5h9"],
+      t: "translate(1.2 .6) rotate(-35 12 12)",
     },
   ],
   rf_kick: [

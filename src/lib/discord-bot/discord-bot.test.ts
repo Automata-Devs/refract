@@ -257,14 +257,14 @@ describe("the bot's own emoji", async () => {
     }
   });
 
-  it("uses the uploaded emoji once there are ids, and ordinary ones until then", () => {
+  it("uses the uploaded emoji once there are ids, and never an ordinary one", () => {
     setIconIds({});
-    expect(icon("rf_check")).toBe("✅");
-    expect(buttonIcon("rf_ticket")).toEqual({ name: "🎫" });
+    expect(icon("rf_check")).toBe("");
+    expect(buttonIcon("rf_ticket")).toEqual({});
     setIconIds({ rf_check: "111", rf_ticket: "222" });
     expect(icon("rf_check")).toBe("<:rf_check:111>");
-    expect(buttonIcon("rf_ticket")).toEqual({ id: "222", name: "rf_ticket" });
-    expect(icon("rf_lock")).toBe("🔒");
+    expect(buttonIcon("rf_ticket")).toEqual({ emoji: { id: "222", name: "rf_ticket" } });
+    expect(icon("rf_lock")).toBe("");
     setIconIds({});
   });
 });
