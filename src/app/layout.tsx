@@ -57,7 +57,7 @@ const profileFonts = [spaceGrotesk, playfair, caveat, pressStart, oswald, unboun
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: `${site.name} — ${site.tagline}`, template: `%s · ${site.name}` },
+  title: { default: `${site.name}: ${site.searchTitle}`, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
   openGraph: {

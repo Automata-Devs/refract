@@ -11,6 +11,7 @@ import {
   Radio,
   ShieldCheck,
 } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LAYOUT_INFO, LayoutSketch } from "@/components/profile/layout-sketch";
@@ -19,6 +20,7 @@ import { Scene } from "@/components/scene";
 import { earlyAccess, inClosedBeta, inEarlyAccess } from "@/config/early-access";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { SiteJsonLd } from "@/components/site/site-json-ld";
 import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { SHOWCASE } from "@/config/showcase";
@@ -30,6 +32,8 @@ import { PLATFORM_COUNT } from "@/lib/platforms";
 import { TEMPLATES } from "@/lib/themes";
 import { FONTS, LAYOUTS } from "@/lib/validation/theme";
 import { USERNAME_MAX } from "@/lib/validation/username-length";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const FREE_PAGES = freePages();
 const PLUS_PAGES = limit("plus", "profiles");
@@ -224,6 +228,7 @@ export default function Home() {
   const [left, center, right] = SHOWCASE;
   return (
     <>
+      <SiteJsonLd />
       <Scene />
       <SiteHeader />
 
