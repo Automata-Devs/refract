@@ -4,6 +4,7 @@
  */
 export const SEARCH_PAGES = [
   "/",
+  "/about",
   "/pricing",
   "/badges",
   "/contact",

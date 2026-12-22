@@ -35,6 +35,17 @@ test("the homepage tells search engines its name", async ({ page }) => {
   expect(website.name).toBe("Refract");
 });
 
+test("the about page says what Refract is, what it costs and who makes it", async ({ request }) => {
+  // Read without a browser: most AI crawlers don't run scripts.
+  const text = (await (await request.get("/about")).text())
+    .replace(/<script[\s\S]*?<\/script>/g, "")
+    .replace(/<!--.*?-->|<[^>]+>/g, "")
+    .replace(/\s+/g, " ");
+  expect(text).toContain("is a free link-in-bio service");
+  expect(text).toContain("made by Automata Devs");
+  expect(text).toMatch(/€\d/);
+});
+
 test("account pages stay out of search", async ({ page }) => {
   for (const path of ["/login", "/signup", "/forgot-password", "/reset-password"]) {
     await page.goto(path, { waitUntil: "domcontentloaded" });

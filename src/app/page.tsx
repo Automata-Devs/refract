@@ -91,6 +91,19 @@ const PRIVACY = [
 ];
 
 const FAQ: { q: string; a: ReactNode }[] = [
+  {
+    q: "What is Refract?",
+    a: (
+      <>
+        {site.name} is a free link-in-bio service: one page, at one address, for all your links,
+        socials, music, videos and images. Put it in your bio and people find everything you make.{" "}
+        <Link href="/about" className="underline underline-offset-2 hover:text-ink-100">
+          More about {site.name}
+        </Link>
+        .
+      </>
+    ),
+  },
   ...(inEarlyAccess()
     ? [
         {

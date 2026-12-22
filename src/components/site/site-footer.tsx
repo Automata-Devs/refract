@@ -10,6 +10,7 @@ const COLUMNS = [
     title: "Product",
     label: "Product",
     links: [
+      ["What is Refract?", "/about"],
       ["Features", "/#features"],
       ["Layouts", "/#layouts"],
       ["Questions", "/#faq"],
