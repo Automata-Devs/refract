@@ -11,6 +11,7 @@ import { BlocksDemo, type BlockNote } from "@/components/site/home/blocks-demo";
 import { Refracted } from "@/components/site/home/refracted";
 import { TryIt } from "@/components/site/home/try-it";
 import { SiteFooter } from "@/components/site/site-footer";
+import { PrismDemo } from "@/components/site/prism-demo";
 import { SignedIn } from "@/components/site/signed-in";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteJsonLd } from "@/components/site/site-json-ld";
@@ -361,7 +362,7 @@ export default function Home() {
             <h2 id="pricing-heading" className={`${heading} max-w-3xl`}>
               Free, or {formatPrice(billing.price)} once
             </h2>
-            <div className="mt-10 grid gap-x-16 gap-y-12 md:grid-cols-2">
+            <div className="mt-10 grid gap-x-16 gap-y-12 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_21rem]">
               <Plan
                 name="Free"
                 text="A finished page, not a trial."
@@ -372,6 +373,9 @@ export default function Home() {
                 text="Pay once and keep it. There is no subscription."
                 perks={PLUS_PERKS.slice(0, 6).map((p) => `${p.title}. ${p.body}`)}
               />
+              <div className="max-md:order-first md:max-lg:col-span-2">
+                <PrismDemo name={billing.name} />
+              </div>
             </div>
             <p className="mt-8 text-ink-300">
               <Link href="/pricing" className={link}>

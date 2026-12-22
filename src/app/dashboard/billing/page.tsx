@@ -1,7 +1,8 @@
 import { Check, CircleAlert, PartyPopper } from "lucide-react";
 import type { Metadata } from "next";
 import { BadgeArt } from "@/components/profile/badges";
-import { PrismCompare } from "@/components/site/prism-demo";
+import { cn } from "@/lib/cn";
+import { PrismDemo } from "@/components/site/prism-demo";
 import { PlusTag } from "@/components/plus-tag";
 import { site } from "@/config/site";
 import { billing, formatPrice, PLUS_PERKS } from "@/config/billing";
@@ -18,9 +19,9 @@ const when = (d: Date | null) =>
     ? `on ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
     : "at the end of this period";
 
-function Perks() {
+function Perks({ single = false }: { single?: boolean }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className={cn("grid gap-3", !single && "sm:grid-cols-2")}>
       {PLUS_PERKS.map((p) => (
         <li key={p.title} className="flex gap-2.5">
           <Check className="mt-0.5 size-4 shrink-0 text-(--accent)" aria-hidden />
@@ -134,11 +135,13 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                 yours for good.
               </p>
             </div>
-            <div className="max-w-xl py-3">
-              <PrismCompare name={billing.name} />
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-10 py-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
+              <div className="grid content-start gap-7 max-lg:order-last">
+                <Perks single />
+                <CheckoutButton label={`Get it for ${formatPrice(billing.price)}`} />
+              </div>
+              <PrismDemo name={billing.name} />
             </div>
-            <Perks />
-            <CheckoutButton label={`Get it for ${formatPrice(billing.price)}`} />
           </div>
         ) : (
           <div className="border-t border-white/[0.06] pt-5">
