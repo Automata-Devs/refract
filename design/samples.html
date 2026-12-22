@@ -1,0 +1,386 @@
+<!doctype html>
+<!-- The made-up profiles on the marketing pages use these pictures. Rendered to public/samples by design/samples.mjs. -->
+<meta charset="utf-8" />
+<style>
+  body {
+    margin: 0;
+    background: #333;
+  }
+  .art {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    margin-bottom: 8px;
+  }
+  .art svg,
+  .art canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.28;
+    mix-blend-mode: multiply;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .grain.light {
+    mix-blend-mode: soft-light;
+    opacity: 0.5;
+  }
+</style>
+
+<div class="art" id="mira" style="width: 800px; height: 1000px">
+  <svg viewBox="0 0 800 1000">
+    <defs>
+      <linearGradient id="m1" x2="0" y2="1">
+        <stop stop-color="#ff7a3d" />
+        <stop offset="1" stop-color="#b3201a" />
+      </linearGradient>
+      <linearGradient id="m2" x2="1" y2="1">
+        <stop stop-color="#ffe9a8" />
+        <stop offset="1" stop-color="#ffb347" />
+      </linearGradient>
+      <linearGradient id="m3" x2=".3" y2="1">
+        <stop stop-color="#4b0d2c" />
+        <stop offset="1" stop-color="#1d0716" />
+      </linearGradient>
+      <g id="scene">
+        <rect width="800" height="1000" fill="url(#m1)" />
+        <circle cx="430" cy="380" r="265" fill="url(#m2)" />
+        <path
+          fill="url(#m3)"
+          d="M232 1000c-8-120 20-190 78-232 30-22 34-52 20-86-66-30-104-104-96-196C246 330 356 232 486 246c92 10 150 66 160 146 4 34 0 58-10 84 8 26 36 52 44 72 4 12-6 20-26 22 2 14 8 22 2 34-4 8-12 10-14 16-2 8 6 14 2 24-6 18-2 34-12 48-16 22-62 14-104 10-14 34-6 74 40 104 78 50 132 92 142 194z"
+        />
+        <path
+          fill="#e9512b"
+          d="M486 246c-130-14-240 84-252 240-8 92 30 166 96 196 10-70 0-116 44-170 42-52 110-40 150-88 28-34 34-92 14-170-16-4-34-6-52-8z"
+        />
+        <path
+          fill="none"
+          stroke="#ffb347"
+          stroke-width="9"
+          stroke-linecap="round"
+          d="M288 470c14-82 74-150 162-166M316 520c14-78 76-124 142-146M338 572c18-62 66-92 124-116"
+        />
+        <circle cx="420" cy="600" r="17" fill="#ffd36e" />
+        <path
+          fill="none"
+          stroke="#ffd9a0"
+          stroke-width="7"
+          stroke-linecap="round"
+          d="M560 462q26 14 52 0"
+        />
+      </g>
+    </defs>
+    <use href="#scene" />
+    <svg x="520" y="0" width="70" height="1000" viewBox="485 0 70 1000"><use href="#scene" /></svg>
+    <svg x="590" y="0" width="70" height="1000" viewBox="620 0 70 1000"><use href="#scene" /></svg>
+    <svg x="660" y="0" width="140" height="1000" viewBox="600 0 140 1000">
+      <use href="#scene" />
+    </svg>
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<div class="art" id="record-a" style="width: 500px; height: 500px">
+  <svg viewBox="0 0 500 500">
+    <rect width="500" height="500" fill="#f3d9b0" />
+    <g fill="none" stroke-width="26">
+      <path stroke="#c7331f" d="M-20 470C120 470 120 60 260 60s140 410 280 410" />
+      <path stroke="#e8772e" d="M-20 520C120 520 120 110 260 110s140 410 280 410" />
+      <path stroke="#f0ab3c" d="M-20 570C120 570 120 160 260 160s140 410 280 410" />
+      <path stroke="#3d1230" d="M-20 420C120 420 120 10 260 10s140 410 280 410" />
+    </g>
+    <circle cx="260" cy="330" r="62" fill="#3d1230" />
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<div class="art" id="record-b" style="width: 500px; height: 500px">
+  <svg viewBox="0 0 500 500">
+    <rect width="500" height="500" fill="#23314f" />
+    <g id="rb"></g>
+    <circle cx="350" cy="150" r="80" fill="#f2c14e" />
+  </svg>
+  <div class="grain light"></div>
+</div>
+
+<div class="art" id="kai" style="width: 640px; height: 640px">
+  <svg viewBox="0 0 640 640">
+    <defs>
+      <linearGradient id="k1" x2="0" y2="1">
+        <stop stop-color="#5a2de0" />
+        <stop offset="1" stop-color="#1a0f4a" />
+      </linearGradient>
+      <linearGradient id="k2" x2="1" y2=".4">
+        <stop stop-color="#ff7aa2" />
+        <stop offset="1" stop-color="#ffc46b" />
+      </linearGradient>
+    </defs>
+    <rect width="640" height="640" fill="url(#k1)" />
+    <g fill="#7b52ff" opacity=".55">
+      <path d="M0 0h640L320 320z" />
+      <path d="M0 640h640L320 320z" opacity=".4" />
+    </g>
+    <path fill="#130a33" d="M96 640c0-128 92-196 224-196s224 68 224 196z" />
+    <path fill="#ff7aa2" d="M250 452l70 74 70-74 34 14-104 116-104-116z" />
+    <rect x="262" y="386" width="116" height="96" rx="40" fill="#d99b7a" />
+    <rect x="190" y="150" width="260" height="286" rx="116" fill="#f0b792" />
+    <path
+      fill="#20124f"
+      d="M176 268c-10-116 62-182 158-178 92 4 140 70 130 160-46-6-74-26-92-60-30 48-110 74-196 78z"
+    />
+    <rect x="196" y="262" width="248" height="82" rx="30" fill="#130a33" />
+    <rect x="208" y="274" width="224" height="58" rx="22" fill="url(#k2)" />
+    <path d="M232 286l40 0-26 34h-22z" fill="#fff" opacity=".5" />
+    <path
+      fill="none"
+      stroke="#130a33"
+      stroke-width="9"
+      stroke-linecap="round"
+      d="M284 386q36 24 72 0"
+    />
+    <path
+      fill="none"
+      stroke="#6fe3f2"
+      stroke-width="24"
+      d="M166 292C150 130 236 58 320 58s170 72 154 234"
+    />
+    <rect x="138" y="258" width="58" height="112" rx="26" fill="#6fe3f2" />
+    <rect x="444" y="258" width="58" height="112" rx="26" fill="#6fe3f2" />
+    <path
+      fill="none"
+      stroke="#6fe3f2"
+      stroke-width="10"
+      stroke-linecap="round"
+      d="M172 366c4 46 40 66 82 64"
+    />
+    <circle cx="260" cy="430" r="13" fill="#6fe3f2" />
+  </svg>
+  <div class="grain light"></div>
+</div>
+
+<div class="art" id="nova" style="width: 640px; height: 640px">
+  <canvas width="640" height="640"></canvas>
+  <div class="grain light" style="opacity: 0.35"></div>
+</div>
+
+<div class="art" id="ostra" style="width: 800px; height: 1000px">
+  <svg viewBox="0 0 800 1000">
+    <defs>
+      <linearGradient id="o1" x2="1">
+        <stop stop-color="#efe5d4" />
+        <stop offset=".55" stop-color="#d9c8ae" />
+        <stop offset="1" stop-color="#a98f70" />
+      </linearGradient>
+      <linearGradient id="o2" x2="1">
+        <stop stop-color="#4f7a68" />
+        <stop offset=".6" stop-color="#2c5446" />
+        <stop offset="1" stop-color="#173328" />
+      </linearGradient>
+      <linearGradient id="o3" x2="1">
+        <stop stop-color="#d9713f" />
+        <stop offset=".6" stop-color="#b34d22" />
+        <stop offset="1" stop-color="#742c10" />
+      </linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="16" /></filter>
+    </defs>
+    <rect width="800" height="1000" fill="#c9d3cb" />
+    <path fill="#dbe3dc" d="M0 0h520L200 700H0z" />
+    <rect y="700" width="800" height="300" fill="#e6dccb" />
+    <g fill="#5a5344" opacity=".45" filter="url(#blur)"><path d="M250 846h430l110 46H320z" /></g>
+    <path
+      fill="url(#o2)"
+      d="M452 300c-6-30-8-60 4-78h96c12 18 10 48 4 78-8 40 92 110 92 280 0 130-50 236-66 258H426c-16-22-66-128-66-258 0-170 100-240 92-280z"
+    />
+    <ellipse cx="504" cy="223" rx="48" ry="11" fill="#122a21" />
+    <path
+      fill="none"
+      stroke="#e6dccb"
+      stroke-width="10"
+      opacity=".85"
+      d="M366 520c90 40 190 40 276 0M362 556c90 40 196 40 284 0"
+    />
+    <path
+      fill="url(#o1)"
+      d="M130 560h250c14 0 18 14 16 30-10 130-40 240-88 276H202c-48-36-78-146-88-276-2-16 2-30 16-30z"
+    />
+    <ellipse cx="255" cy="566" rx="136" ry="22" fill="#8b7558" />
+    <ellipse cx="255" cy="572" rx="118" ry="14" fill="#5f4d37" />
+    <path
+      fill="#c4622f"
+      opacity=".9"
+      d="M116 612c40 22 60-6 92 14s64 6 96-6 62 12 90-8l2-34c-60 26-220 28-282 0z"
+    />
+    <path
+      fill="url(#o3)"
+      d="M610 700h96c10 0 14 8 13 20-4 80-12 140-24 162h-74c-12-22-20-82-24-162-1-12 3-20 13-20z"
+    />
+    <ellipse cx="658" cy="706" rx="58" ry="11" fill="#54200c" />
+    <path fill="none" stroke="#b34d22" stroke-width="18" d="M714 744c58-8 58 78-6 78" />
+    <path
+      fill="none"
+      stroke="#39533f"
+      stroke-width="7"
+      stroke-linecap="round"
+      d="M500 226c-8-70 6-120 44-178M502 220c-20-56-52-86-88-104"
+    />
+    <g fill="#39533f">
+      <ellipse cx="552" cy="60" rx="15" ry="42" transform="rotate(30 552 60)" />
+      <ellipse cx="510" cy="120" rx="14" ry="38" transform="rotate(-38 510 120)" />
+      <ellipse cx="560" cy="134" rx="13" ry="36" transform="rotate(62 560 134)" />
+      <ellipse cx="418" cy="112" rx="13" ry="36" transform="rotate(-52 418 112)" />
+      <ellipse cx="452" cy="172" rx="12" ry="32" transform="rotate(-84 452 172)" />
+    </g>
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<div class="art" id="bowls" style="width: 500px; height: 500px">
+  <svg viewBox="0 0 500 500">
+    <rect width="500" height="500" fill="#b34d22" />
+    <circle cx="210" cy="230" r="170" fill="#7d3012" opacity=".5" />
+    <circle cx="196" cy="214" r="170" fill="#efe5d4" />
+    <circle cx="196" cy="214" r="138" fill="#dccbb2" />
+    <circle cx="196" cy="214" r="62" fill="#2c5446" />
+    <circle cx="392" cy="392" r="110" fill="#7d3012" opacity=".5" />
+    <circle cx="382" cy="380" r="110" fill="#2c5446" />
+    <circle cx="382" cy="380" r="86" fill="#3f6b59" />
+    <path
+      d="M330 372q26-24 52 0t52 0"
+      fill="none"
+      stroke="#efe5d4"
+      stroke-width="9"
+      stroke-linecap="round"
+    />
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<div class="art" id="june" style="width: 640px; height: 640px">
+  <svg viewBox="0 0 640 640">
+    <rect width="640" height="640" fill="#ffcf4a" />
+    <path fill="#f05d3c" d="M0 0h260c-20 90 60 120 20 210S60 300 0 250z" />
+    <path fill="#1c43b9" d="M640 640H350c10-90 110-80 120-170s80-120 170-110z" />
+    <path
+      fill="#17202f"
+      d="M170 640c0-90 60-120 110-140l10-60c-70-30-100-100-90-190 10-90 70-150 150-150s140 60 140 150-40 160-90 190l6 60c50 20 110 50 114 140z"
+    />
+    <path
+      fill="#8b4a2f"
+      d="M236 270c0-90 50-130 110-130s106 50 106 130-46 170-106 170-110-80-110-170zM300 430h84l10 90c-20 40-80 40-104 0z"
+    />
+    <g fill="none" stroke="#17202f" stroke-width="9" stroke-linecap="round">
+      <path
+        d="M276 268q24-20 48 0M368 268q24-20 48 0M346 282c-4 30-16 44-12 56q10 10 26 4M312 382q34 24 68 0"
+      />
+    </g>
+    <circle cx="232" cy="350" r="20" fill="#ffcf4a" />
+    <circle cx="460" cy="350" r="20" fill="#ffcf4a" />
+    <g fill="#f7f0df">
+      <path
+        d="M520 60c30 10 40 40 30 70-30-10-40-40-30-70zM580 90c10 30-10 56-40 64-6-32 10-56 40-64zM470 90c-2 32 20 52 50 54 0-32-20-52-50-54z"
+      />
+    </g>
+    <g fill="#1c43b9">
+      <path
+        d="M60 420c50-10 80 20 84 66-50 6-84-20-84-66zM40 520c44-20 84 0 100 44-46 18-88 0-100-44z"
+      />
+    </g>
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<div class="art" id="print" style="width: 500px; height: 500px">
+  <svg viewBox="0 0 500 500">
+    <rect width="500" height="500" fill="#f6efe2" />
+    <circle cx="190" cy="200" r="140" fill="#ff7f66" />
+    <circle cx="310" cy="290" r="140" fill="#1c43b9" style="mix-blend-mode: multiply" />
+    <path d="M60 420q95-60 190 0t190 0v80H60z" fill="#ffcf4a" style="mix-blend-mode: multiply" />
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<div class="art" id="bakery" style="width: 800px; height: 1000px">
+  <svg viewBox="0 0 800 1000">
+    <defs>
+      <radialGradient id="b1" cx=".4" cy=".3" r=".8">
+        <stop stop-color="#f0b160" />
+        <stop offset=".6" stop-color="#c0702a" />
+        <stop offset="1" stop-color="#7a3c12" />
+      </radialGradient>
+      <filter id="bb"><feGaussianBlur stdDeviation="22" /></filter>
+    </defs>
+    <rect width="800" height="1000" fill="#123c30" />
+    <path fill="#1b4f40" d="M0 0h800v330L0 560z" />
+    <ellipse cx="430" cy="800" rx="330" ry="60" fill="#061b15" filter="url(#bb)" opacity=".8" />
+    <g transform="rotate(-14 400 560)">
+      <ellipse cx="400" cy="560" rx="330" ry="215" fill="url(#b1)" />
+      <g fill="none" stroke="#f8dcae" stroke-linecap="round" stroke-width="30">
+        <path d="M190 500q60 60 40 150" />
+        <path d="M300 440q80 90 50 260" />
+        <path d="M430 420q80 100 50 280" />
+        <path d="M560 450q60 80 36 200" />
+      </g>
+      <g fill="none" stroke="#8a4715" stroke-linecap="round" stroke-width="9">
+        <path d="M204 508q50 60 30 138" />
+        <path d="M314 448q70 90 44 246" />
+        <path d="M444 428q70 100 44 266" />
+        <path d="M572 458q52 78 32 188" />
+      </g>
+    </g>
+    <g stroke="#f0b957" stroke-width="8" stroke-linecap="round" fill="#f0b957">
+      <path d="M640 330C600 240 610 150 660 70" fill="none" />
+      <g>
+        <ellipse cx="612" cy="150" rx="13" ry="30" transform="rotate(-30 612 150)" />
+        <ellipse cx="664" cy="176" rx="13" ry="30" transform="rotate(34 664 176)" />
+        <ellipse cx="604" cy="214" rx="13" ry="30" transform="rotate(-26 604 214)" />
+        <ellipse cx="660" cy="240" rx="13" ry="30" transform="rotate(36 660 240)" />
+        <ellipse cx="660" cy="66" rx="13" ry="32" transform="rotate(24 660 66)" />
+      </g>
+    </g>
+  </svg>
+  <div class="grain"></div>
+</div>
+
+<script>
+  let g = "";
+  for (let i = 0; i < 13; i++) {
+    const y = 250 + i * 24;
+    let d = `M-10 ${y}`;
+    for (let x = 0; x <= 510; x += 10)
+      d += `L${x} ${y - Math.exp(-(((x - 210) / 110) ** 2)) * (150 - i * 9) * (0.6 + 0.4 * Math.sin(x / 26 + i))}`;
+    g += `<path d="${d}V520H-10z" fill="${i % 2 ? "#23314f" : "#2d3f66"}" stroke="#9fd0c7" stroke-width="3"/>`;
+  }
+  document.getElementById("rb").innerHTML = g;
+  const c = document.querySelector("#nova canvas"),
+    x = c.getContext("2d"),
+    im = x.createImageData(640, 640);
+  const pal = [
+    [13, 20, 28],
+    [18, 74, 92],
+    [58, 160, 148],
+    [240, 180, 41],
+    [250, 236, 206],
+  ];
+  for (let j = 0; j < 640; j++)
+    for (let i = 0; i < 640; i++) {
+      let u = (i - 320) / 200,
+        v = (j - 320) / 200;
+      for (let k = 1; k < 5; k++) {
+        u += (0.55 / k) * Math.sin(k * v * 1.7 + k * 1.3);
+        v += (0.5 / k) * Math.cos(k * u * 1.5 + 0.6);
+      }
+      const t = (0.5 + 0.5 * Math.sin(u * 1.6 + v * 1.1)) * 3.999,
+        a = pal[Math.floor(t)],
+        b = pal[Math.floor(t) + 1],
+        f = t % 1,
+        o = (j * 640 + i) * 4;
+      for (let k = 0; k < 3; k++) im.data[o + k] = a[k] + (b[k] - a[k]) * f * f * (3 - 2 * f);
+      im.data[o + 3] = 255;
+    }
+  x.putImageData(im, 0, 0);
+</script>

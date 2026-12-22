@@ -15,6 +15,7 @@ import {
 import { account, block, chatSettings, profile, user } from "@/db/schema";
 import type { Embed } from "@/lib/platforms";
 import type { LinkIcon } from "@/lib/link-icons";
+import type { LinkLook } from "@/lib/link-look";
 import { defaultTheme, readTheme, type Theme } from "@/lib/validation/theme";
 import { can } from "@/config/plans";
 import { withoutPlus } from "@/lib/plus";
@@ -559,25 +560,39 @@ export async function updateHeader(userId: string, blockId: string, data: { titl
 export async function updateLinkSettings(
   userId: string,
   blockId: string,
-  data: { featured: boolean; startsAt: string | null; endsAt: string | null; icon?: LinkIcon },
+  data: {
+    featured: boolean;
+    startsAt: string | null;
+    endsAt: string | null;
+    icon?: LinkIcon;
+    look?: LinkLook;
+  },
 ) {
-  // The icon lives in `data` next to lock and short-link settings, which it must not touch.
-  const icon =
-    data.icon === undefined
-      ? {}
-      : {
-          data:
-            data.icon.kind === "auto"
-              ? sql`${block.data} - 'icon'`
-              : sql`${block.data} || ${JSON.stringify({ icon: data.icon })}::jsonb`,
-        };
+  // These live in `data` next to lock and short-link settings, which they must not touch: the old
+  // values are taken out and only the ones that differ from the default are put back.
+  const drop: string[] = [];
+  const put: Record<string, unknown> = {};
+  if (data.icon) {
+    drop.push("icon");
+    if (data.icon.kind !== "auto") put.icon = data.icon;
+  }
+  if (data.look) {
+    drop.push("image", "note", "size");
+    if (data.look.image) put.image = data.look.image;
+    if (data.look.note) put.note = data.look.note;
+    if (data.look.size !== "auto") put.size = data.look.size;
+  }
   await db()
     .update(block)
     .set({
       featured: data.featured,
       startsAt: data.startsAt ? new Date(data.startsAt) : null,
       endsAt: data.endsAt ? new Date(data.endsAt) : null,
-      ...icon,
+      ...(drop.length
+        ? {
+            data: sql`(${block.data} - ${`{${drop.join(",")}}`}::text[]) || ${JSON.stringify(put)}::jsonb`,
+          }
+        : {}),
     })
     .where(and(ownsBlock(userId, blockId), eq(block.type, "link")));
 }

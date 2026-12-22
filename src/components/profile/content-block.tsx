@@ -1,11 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { mediaUrl } from "@/lib/media";
 import { fromBlockRow } from "@/lib/validation/blocks";
 import { Countdown } from "./countdown";
 import { InfoCard } from "./info-card";
 import { RichText } from "./rich-text";
-
-const media = (key: string) => `/media/${key}`;
 
 function Caption({ text, align }: { text: string; align: "center" | "left" }) {
   if (!text) return null;
@@ -50,7 +49,7 @@ export function ContentBlock({
       const img = (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={media(b.key)}
+          src={mediaUrl(b.key)}
           alt={b.alt}
           loading="lazy"
           decoding="async"
@@ -106,7 +105,7 @@ export function ContentBlock({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={media(im.key)}
+                  src={mediaUrl(im.key)}
                   alt={im.alt}
                   loading="lazy"
                   decoding="async"

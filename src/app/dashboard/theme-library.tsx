@@ -1,23 +1,18 @@
 "use client";
 
-import { Check, Copy, Download, Pencil, Save, Trash2, Upload } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { Check, Copy, Download, Pencil, Save, Shuffle, Trash2, Upload } from "lucide-react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Glass } from "@/components/ui/glass";
 import { toast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { themeFile, themeFileName, SAVED_THEMES_MAX } from "@/lib/theme-file";
-import {
-  applyPreset,
-  FONT_VARS,
-  swatchBackground,
-  TEMPLATE_CATEGORIES,
-  TEMPLATES,
-  type TemplateCategory,
-} from "@/lib/themes";
+import type { ProfileViewData } from "@/components/profile/profile-view";
+import { refractions } from "@/lib/refract";
+import { applyPreset, AUDIENCES, TEMPLATES, type Audience } from "@/lib/themes";
 import type { Theme } from "@/lib/validation/theme";
-import { Segmented } from "./controls";
+import { onRadioKeys, Segmented } from "./controls";
+import { MiniPage } from "./preview";
 import {
   deleteSavedTheme,
   duplicateSavedTheme,
@@ -29,70 +24,64 @@ import {
 
 export type SavedThemeView = { id: string; name: string; theme: Theme };
 
-const CATEGORY_LABELS: Record<TemplateCategory | "all", string> = {
+const AUDIENCE_LABELS: Record<Audience | "all", string> = {
   all: "All",
-  dark: "Dark",
-  light: "Light",
-  vivid: "Vivid",
-  minimal: "Minimal",
-  retro: "Retro",
+  music: "Music",
+  streaming: "Streaming",
+  code: "Code",
+  art: "Art",
+  business: "Business",
+  personal: "Personal",
 };
 
 const same = (a: Theme, b: Theme) => JSON.stringify(a) === JSON.stringify(b);
 
-/** A tiny page mock-up: backdrop, avatar, name and two buttons in the theme's style. */
-export function ThemeSwatch({ theme, className }: { theme: Theme; className?: string }) {
-  const light = theme.mode === "light";
-  const text = light ? "#111418" : "#ebecee";
-  const shape =
-    theme.style.buttonShape === "pill"
-      ? "rounded-full"
-      : theme.style.buttonShape === "square"
-        ? "rounded-none"
-        : "rounded-[5px]";
-  const button = {
-    glass: light
-      ? { background: "rgb(255 255 255 / 0.8)", boxShadow: "inset 0 0 0 1px rgb(17 20 24 / 0.14)" }
-      : { background: "rgb(255 255 255 / 0.12)" },
-    solid: { background: theme.accent },
-    outline: { boxShadow: `inset 0 0 0 1.5px ${theme.accent}` },
-    minimal: { borderBottom: `1.5px solid ${theme.accent}`, borderRadius: 0 },
-  }[theme.button];
-  const left = theme.style.align === "left";
+/** Stand-ins for an empty page, so a look can be judged before there's anything on it. */
+const FILLER: ProfileViewData["blocks"] = ["Your first link", "Another one", "One more"].map(
+  (title, i) => ({ id: `filler-${i}`, type: "link", title, url: null, featured: i === 0 }),
+);
+
+/** The page in another look, as a button to pick it. */
+function LookButton({
+  data,
+  theme,
+  name,
+  active,
+  onPick,
+}: {
+  data: ProfileViewData;
+  theme: Theme;
+  name: string;
+  active: boolean;
+  onPick: () => void;
+}) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex h-20 flex-col justify-center gap-1 px-4",
-        left ? "items-start" : "items-center",
-        className,
-      )}
-      style={{ background: swatchBackground(theme) }}
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onPick}
+      className="group grid w-full gap-2 rounded-xl text-left outline-offset-4"
     >
       <span
         className={cn(
-          "size-5 shrink-0",
-          theme.effects.avatarShape === "square"
-            ? "rounded-none"
-            : theme.effects.avatarShape === "rounded"
-              ? "rounded-md"
-              : "rounded-full",
+          "block overflow-hidden rounded-xl border transition-[border-color,box-shadow,translate] duration-200 group-active:translate-y-px",
+          active
+            ? "border-(--accent) shadow-[0_0_0_1.5px_var(--accent)]"
+            : "border-white/10 group-hover:border-white/30",
         )}
-        style={{
-          background: light ? "#d6d3cd" : "#2a2f36",
-          boxShadow: theme.effects.avatarFrame === "none" ? undefined : `0 0 0 2px ${theme.accent}`,
-        }}
-      />
-      <span
-        className="text-xs leading-none"
-        style={{ fontFamily: FONT_VARS[theme.font], color: text }}
       >
-        Your name
+        <MiniPage data={{ ...data, theme }} />
       </span>
-      {[0, 1].map((i) => (
-        <span key={i} className={cn("block h-3 w-[70%] max-w-24", shape)} style={button} />
-      ))}
-    </span>
+      <span
+        className={cn(
+          "flex items-start justify-between gap-2 text-[0.8125rem] leading-snug",
+          active ? "text-ink-100" : "text-ink-300 group-hover:text-ink-100",
+        )}
+      >
+        {name}
+        {active ? <Check className="mt-px size-4 shrink-0 text-(--accent)" aria-hidden /> : null}
+      </span>
+    </button>
   );
 }
 
@@ -134,12 +123,14 @@ function IconButton({
 }
 
 function SavedCard({
+  data,
   item,
   current,
   onApply,
   run,
   pending,
 }: {
+  data: ProfileViewData;
   item: SavedThemeView;
   current: Theme;
   onApply: () => void;
@@ -150,17 +141,17 @@ function SavedCard({
   const [name, setName] = useState(item.name);
   const active = same(current, item.theme);
   return (
-    <li className="overflow-hidden rounded-(--radius-control) border border-white/10">
+    <li className="flex overflow-hidden rounded-xl border border-white/10">
       <button
         type="button"
         onClick={onApply}
         aria-label={`Apply ${item.name}`}
         aria-pressed={active}
-        className={cn("block w-full", active && "ring-2 ring-(--accent) ring-inset")}
+        className={cn("block w-28 shrink-0", active && "ring-2 ring-(--accent) ring-inset")}
       >
-        <ThemeSwatch theme={item.theme} />
+        <MiniPage data={{ ...data, theme: item.theme }} />
       </button>
-      <div className="grid gap-2 bg-ink-900/80 p-3">
+      <div className="grid min-w-0 flex-1 content-between gap-2 p-3">
         {mode === "rename" ? (
           <form
             className="flex gap-2"
@@ -246,19 +237,39 @@ function SavedCard({
   );
 }
 
-/** Templates, the owner's saved themes, and theme files. All of them only change the draft. */
+/** Templates, new mixes of them, the owner's saved themes, and theme files. */
 export function ThemeLibrary({
+  data,
   theme,
   saved,
+  plus,
   onChange,
 }: {
+  /** The page being edited: every look is shown on it. */
+  data: ProfileViewData;
   theme: Theme;
   saved: SavedThemeView[];
+  plus: boolean;
   onChange: (t: Theme) => void;
 }) {
   const [view, setView] = useState<"templates" | "mine">("templates");
-  const [category, setCategory] = useState<TemplateCategory | "all">("all");
+  const [audience, setAudience] = useState<Audience | "all">("all");
   const [name, setName] = useState("");
+  const [turn, setTurn] = useState<number | null>(null);
+  const content = data.blocks.some((b) => b.type !== "social")
+    ? data
+    : { ...data, blocks: [...data.blocks, ...FILLER] };
+  const { motion, banner, music, enter } = theme;
+  const mixes = useMemo(
+    () =>
+      turn === null
+        ? []
+        : refractions({ motion, banner, music, enter } as Theme, turn, {
+            plus,
+            photo: !!data.avatarKey,
+          }),
+    [turn, motion, banner, music, enter, plus, data.avatarKey],
+  );
   const setStatus = (s: { ok: boolean; text: string } | null) =>
     s && (s.ok ? toast.success(s.text) : toast.error(s.text));
   const [pending, start] = useTransition();
@@ -275,24 +286,19 @@ export function ThemeLibrary({
       );
     });
 
-  const shown = TEMPLATES.filter((t) => category === "all" || t.category === category);
+  const shown = TEMPLATES.filter((t) => audience === "all" || t.for.includes(audience));
 
   return (
-    <Glass as="section" aria-labelledby="themes-heading" className="grid gap-4 p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="themes-heading" className="font-medium">
-            Themes
-          </h2>
-          <p className="mt-1 text-sm text-ink-400">
-            Start from a template or one of your own, then fine-tune it below.
-          </p>
-        </div>
+    <section aria-labelledby="themes-heading" className="grid gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="themes-heading" className="text-lg font-medium">
+          Themes
+        </h2>
         <Segmented
           label="Theme source"
           value={view}
           options={[
-            { value: "templates", label: `Templates (${TEMPLATES.length})` },
+            { value: "templates", label: "Templates" },
             { value: "mine", label: `My themes (${saved.length})` },
           ]}
           onChange={setView}
@@ -301,51 +307,80 @@ export function ThemeLibrary({
 
       {view === "templates" ? (
         <>
-          <div role="radiogroup" aria-label="Category" className="flex flex-wrap gap-1.5">
-            {(["all", ...TEMPLATE_CATEGORIES] as const).map((c) => (
+          <div className="grid gap-4 rounded-2xl bg-ink-850 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <div className="max-w-md">
+                <h3 className="font-medium">Refract your page</h3>
+                <p className="text-sm text-ink-300">
+                  New looks made from your own page, with a layout from one template and the colours
+                  of another.
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setTurn((t) => (t ?? -1) + 1)}>
+                <Shuffle className="size-4" aria-hidden />
+                {turn === null ? "Show me three" : "Three more"}
+              </Button>
+            </div>
+            {mixes.length ? (
+              <ul className="grid grid-cols-3 gap-3 sm:gap-4" aria-label="New looks">
+                {mixes.map((m, i) => (
+                  <li
+                    key={`${turn}-${m.name}`}
+                    className="refract-in min-w-0"
+                    style={{ "--i": i } as React.CSSProperties}
+                  >
+                    <LookButton
+                      data={content}
+                      theme={m.theme}
+                      name={m.name}
+                      active={same(m.theme, theme)}
+                      onPick={() => onChange(m.theme)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="Made for"
+            onKeyDown={onRadioKeys}
+            className="-mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+          >
+            {(["all", ...AUDIENCES] as const).map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
-                aria-checked={category === c}
-                onClick={() => setCategory(c)}
+                aria-checked={audience === c}
+                tabIndex={audience === c ? 0 : -1}
+                onClick={() => setAudience(c)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-sm transition-colors",
-                  category === c
-                    ? "border-(--accent) bg-white/[0.06] text-ink-100"
-                    : "border-white/10 text-ink-300 hover:border-white/20 hover:text-ink-100",
+                  "min-h-9 shrink-0 rounded-(--radius-control) px-3 text-sm transition-colors",
+                  audience === c
+                    ? "bg-ink-100 font-medium text-ink-950"
+                    : "bg-ink-800 text-ink-300 hover:text-ink-100",
                 )}
               >
-                {CATEGORY_LABELS[c]}
+                {AUDIENCE_LABELS[c]}
               </button>
             ))}
           </div>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-            {shown.map((t) => {
-              const active = theme.preset === t.id;
-              return (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onChange(applyPreset(t.id, t.theme, theme))}
-                    className={cn(
-                      "group block w-full overflow-hidden rounded-(--radius-control) border text-left transition-[border-color,transform] duration-200 hover:-translate-y-0.5",
-                      active ? "border-(--accent)" : "border-white/10 hover:border-white/20",
-                    )}
-                  >
-                    <ThemeSwatch theme={t.full} />
-                    <span className="flex items-center justify-between bg-ink-900/80 px-2.5 py-1.5 text-[0.8125rem]">
-                      {t.name}
-                      {active ? <Check className="size-4 text-(--accent)" aria-hidden /> : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 2xl:grid-cols-4">
+            {shown.map((t) => (
+              <li key={t.id} className="min-w-0">
+                <LookButton
+                  data={content}
+                  theme={t.full}
+                  name={t.name}
+                  active={theme.preset === t.id}
+                  onPick={() => onChange(applyPreset(t.id, t.theme, theme))}
+                />
+              </li>
+            ))}
           </ul>
           <p className="text-xs text-ink-400">
-            Templates keep your banner, music, enter screen and motion setting.
+            Your banner, music, enter screen and motion setting stay as they are.
           </p>
         </>
       ) : (
@@ -378,21 +413,16 @@ export function ThemeLibrary({
             </Button>
           </form>
           {saved.length ? (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 2xl:grid-cols-2">
               {saved.map((s) => (
                 <SavedCard
                   key={s.id}
+                  data={content}
                   item={s}
                   current={theme}
                   pending={pending}
                   run={run}
-                  onApply={() => {
-                    onChange(s.theme);
-                    setStatus({
-                      ok: true,
-                      text: `Applied “${s.name}”. Save your changes to publish it.`,
-                    });
-                  }}
+                  onApply={() => onChange(s.theme)}
                 />
               ))}
             </ul>
@@ -441,13 +471,13 @@ export function ThemeLibrary({
                 : "";
               setStatus({
                 ok: true,
-                text: `Imported “${res.name}”. Save your changes to publish it.${note}`,
+                text: `Imported “${res.name}”.${note}`,
               });
               return { ok: true };
             }, "");
           }}
         />
       </div>
-    </Glass>
+    </section>
   );
 }

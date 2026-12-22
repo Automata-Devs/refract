@@ -1,4 +1,5 @@
-import { FONT_VARS } from "@/lib/themes";
+import { mix } from "@/lib/color";
+import { FONT_VARS, HEAD_WEIGHT } from "@/lib/themes";
 import { SHARE_IMAGE, type ShareCardInput } from "@/lib/share-image";
 import type { Theme } from "@/lib/validation/theme";
 
@@ -55,6 +56,76 @@ function glow(
   ctx.fillRect(0, 0, W, H);
 }
 
+/** The page's pattern, drawn a little larger: the card is seen small. */
+function pattern(
+  ctx: CanvasRenderingContext2D,
+  bg: Extract<Theme["background"], { type: "pattern" }>,
+) {
+  ctx.fillStyle = bg.color;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = ctx.strokeStyle = bg.ink;
+  const s = Math.max(14, bg.scale * 1.4);
+  const dot = (x: number, y: number, r: number) => {
+    if (r < 0.4) return;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  switch (bg.pattern) {
+    case "dots":
+    case "halftone":
+      for (let y = s / 2; y < H + s; y += s)
+        for (let x = s / 2; x < W + s; x += s)
+          dot(x, y, bg.pattern === "dots" ? s * 0.09 : s * 0.46 * (y / H) ** 1.4);
+      return;
+    case "stripes":
+      ctx.lineWidth = s / 2 / Math.SQRT2;
+      for (let x = -H; x < W + H; x += s * Math.SQRT2) {
+        ctx.beginPath();
+        ctx.moveTo(x, H + 20);
+        ctx.lineTo(x + H + 40, -20);
+        ctx.stroke();
+      }
+      return;
+    case "checker":
+      for (let y = 0; y * s < H; y++)
+        for (let x = y % 2; x * s < W; x += 2) ctx.fillRect(x * s, y * s, s, s);
+      return;
+    case "paper":
+      ctx.lineWidth = 1.5;
+      for (let x = s; x < W; x += s) ctx.fillRect(x, 0, 1.5, H);
+      for (let y = s; y < H; y += s) ctx.fillRect(0, y, W, 1.5);
+      return;
+    case "rings":
+      ctx.lineWidth = 2;
+      for (let r = s; r < W; r += s) {
+        ctx.beginPath();
+        ctx.arc(W / 2, 0, r, 0, Math.PI);
+        ctx.stroke();
+      }
+      return;
+    case "rays": {
+      const step = ((bg.scale / 4) * Math.PI) / 180;
+      for (let a = 0; a < Math.PI * 2; a += step * 2) {
+        ctx.beginPath();
+        ctx.moveTo(W / 2, H * 0.4);
+        ctx.arc(W / 2, H * 0.4, W, a, a + step);
+        ctx.fill();
+      }
+      return;
+    }
+    case "zigzag":
+      for (let y = 0; y < H; y += s)
+        for (let x = 0; x < W; x += s) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + s / 2, y + s / 2);
+          ctx.lineTo(x + s, y);
+          ctx.fill();
+        }
+  }
+}
+
 async function background(ctx: CanvasRenderingContext2D, theme: Theme) {
   const light = theme.mode === "light";
   const base = light ? "#f5f4f0" : "#07080a";
@@ -64,6 +135,7 @@ async function background(ctx: CanvasRenderingContext2D, theme: Theme) {
     ctx.fillRect(0, 0, W, H);
     return;
   }
+  if (bg.type === "pattern") return pattern(ctx, bg);
   if (bg.type === "gradient") {
     // CSS angles: 0deg points up, 90deg right.
     const a = ((bg.angle - 90) * Math.PI) / 180;
@@ -148,15 +220,35 @@ export async function drawShareCard(p: ShareCardInput, host: string): Promise<Bl
   if (!ctx) return null;
   const { theme } = p;
   const light = theme.mode === "light";
-  const text = light ? "#111418" : "#ebecee";
-  const muted = light ? "#4b535e" : "#a9afb8";
+  const text = theme.style.text ?? (light ? "#111418" : "#ebecee");
+  const muted = theme.style.text
+    ? mix(theme.style.text, light ? "#ffffff" : "#000000", 0.25)
+    : light
+      ? "#4b535e"
+      : "#a9afb8";
   const font = family(theme.font);
+  const headFont = theme.style.heading ?? theme.font;
+  const head = `${theme.style.heading ? HEAD_WEIGHT[headFont] : 600}`;
+  const headFamily = family(headFont);
+  const name =
+    theme.style.nameCase === "upper"
+      ? p.displayName.toUpperCase()
+      : theme.style.nameCase === "lower"
+        ? p.displayName.toLowerCase()
+        : p.displayName;
   await Promise.all([
-    document.fonts.load(`600 72px ${font}`, p.displayName),
+    document.fonts.load(`${head} 72px ${headFamily}`, name),
     document.fonts.load(`400 30px ${font}`, p.bio || "a"),
   ]).catch(() => undefined);
 
   await background(ctx, theme);
+  if (theme.background.type === "pattern") {
+    // Words need a calm surface: the pattern stays visible around it.
+    ctx.fillStyle = theme.background.color;
+    ctx.beginPath();
+    ctx.roundRect(48, 60, W - 96, H - 140, theme.style.radius * 1.5);
+    ctx.fill();
+  }
 
   // Avatar
   const size = 260;
@@ -196,19 +288,20 @@ export async function drawShareCard(p: ShareCardInput, host: string): Promise<Bl
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = text;
   let nameSize = 76;
-  ctx.font = `600 ${nameSize}px ${font}`;
-  while (nameSize > 44 && ctx.measureText(p.displayName).width > tw) {
+  const nameFont = () => `${head} ${nameSize}px ${headFamily}`;
+  ctx.font = nameFont();
+  while (nameSize > 44 && ctx.measureText(name).width > tw) {
     nameSize -= 4;
-    ctx.font = `600 ${nameSize}px ${font}`;
+    ctx.font = nameFont();
   }
-  const nameLines = lines(ctx, p.displayName, tw, 2);
+  const nameLines = lines(ctx, name, tw, 2);
   const bioFont = `400 30px ${font}`;
   ctx.font = bioFont;
   const bioLines = p.bio ? lines(ctx, p.bio, tw, 3) : [];
   const block =
     nameLines.length * nameSize * 1.1 + 52 + (bioLines.length ? 24 + bioLines.length * 42 : 0);
   let y = (H - block) / 2 + nameSize * 0.85 - 10;
-  ctx.font = `600 ${nameSize}px ${font}`;
+  ctx.font = nameFont();
   for (const l of nameLines) {
     ctx.fillText(l, tx, y);
     y += nameSize * 1.1;

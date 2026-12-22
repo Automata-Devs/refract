@@ -4,7 +4,7 @@ import type { Theme } from "./validation/theme";
 export const SHARE_IMAGE = { width: 1200, height: 630, maxBytes: 300 * 1024 } as const;
 
 /** Bump when the card's design changes, so every card is redrawn on the owner's next visit. */
-const DESIGN = 1;
+const DESIGN = 2;
 
 export type ShareCardInput = {
   slug: string;
@@ -29,6 +29,9 @@ export function shareImageHash(p: ShareCardInput) {
     theme.background,
     theme.effects.avatarShape,
     theme.effects.avatarFrame,
+    theme.style.heading,
+    theme.style.nameCase,
+    theme.style.text,
   ]);
   // FNV-1a, 32-bit, twice with different seeds: plenty for change detection.
   const fnv = (seed: number) => {

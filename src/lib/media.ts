@@ -28,6 +28,12 @@ export const MEDIA_TYPES: Record<MediaFormat, string> = {
 
 export const MEDIA_KEY = /^(av|bg|bn|au|im)-[0-9a-f-]{36}\.(webp|jpg|gif|mp4|webm|mp3|ogg|m4a)$/;
 
+/**
+ * Where a stored file is served. Made-up profiles on the marketing pages use pictures from
+ * /public instead; stored keys always match MEDIA_KEY, so they can never be a path.
+ */
+export const mediaUrl = (key: string) => (key.startsWith("/samples/") ? key : `/media/${key}`);
+
 export const mediaKind = (key: string) => key.slice(0, 2) as MediaKind;
 export const mediaFormat = (key: string) => key.slice(key.lastIndexOf(".") + 1) as MediaFormat;
 export const isVideo = (key: string) => /\.(mp4|webm)$/.test(key);

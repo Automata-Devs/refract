@@ -1,10 +1,9 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
 import {
@@ -78,13 +77,7 @@ type ContentFormProps = {
   onDone: () => void;
 };
 
-export function ContentForm(props: ContentFormProps) {
-  // Reset remounts the form, so every field (some keep their own state) starts over.
-  const [generation, setGeneration] = useState(0);
-  return <BlockForm key={generation} {...props} onReset={() => setGeneration((g) => g + 1)} />;
-}
-
-function BlockForm({ type, stored, onDone, onReset }: ContentFormProps & { onReset: () => void }) {
+export function ContentForm({ type, stored, onDone }: ContentFormProps) {
   const pageId = usePageId();
   const [initial] = useState<ContentBlock>(
     () => (stored && fromBlockRow({ ...stored, type })) || blank(type),
@@ -92,14 +85,12 @@ function BlockForm({ type, stored, onDone, onReset }: ContentFormProps & { onRes
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
-  const form = useRef<HTMLFormElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const set = (patch: Partial<ContentBlock>) =>
     setDraft((d) => ({ ...d, ...patch }) as ContentBlock);
 
   return (
     <form
-      ref={form}
       className="grid grid-cols-[minmax(0,1fr)] gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -399,23 +390,12 @@ function BlockForm({ type, stored, onDone, onReset }: ContentFormProps & { onRes
 
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
-          {stored ? "Close" : "Cancel"}
+          Cancel
         </Button>
-        {stored ? null : (
-          <Button type="submit" disabled={pending}>
-            {pending ? "Adding…" : "Add block"}
-          </Button>
-        )}
+        <Button type="submit" disabled={pending || (!!stored && !dirty)}>
+          {pending ? "Saving…" : stored ? "Save block" : "Add block"}
+        </Button>
       </div>
-      {stored ? (
-        <UnsavedBar
-          spacer={false}
-          dirty={dirty}
-          saving={pending}
-          onReset={onReset}
-          onSave={() => form.current?.requestSubmit()}
-        />
-      ) : null}
     </form>
   );
 }

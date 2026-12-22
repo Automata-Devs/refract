@@ -30,6 +30,7 @@ export const PLUS_MEDIA_KINDS = ["bg", "bn", "au"] as const;
 export function plusFeaturesIn(theme: Theme): string[] {
   const out: string[] = [];
   if (isPlusFont(theme.font)) out.push("font");
+  if (theme.style.heading && isPlusFont(theme.style.heading)) out.push("headline font");
   const fx = theme.effects;
   if (isPlusEffect("name", fx.name)) out.push("name effect");
   if (isPlusEffect("particles", fx.particles)) out.push("particles");
@@ -56,6 +57,10 @@ export function withoutPlus(theme: Theme): Theme {
     background: theme.background.type === "media" ? defaultTheme.background : theme.background,
     banner: null,
     music: null,
+    style:
+      theme.style.heading && isPlusFont(theme.style.heading)
+        ? { ...theme.style, heading: null }
+        : theme.style,
     effects: {
       ...theme.effects,
       ...FREE_EFFECTS,

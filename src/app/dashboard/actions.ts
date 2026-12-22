@@ -229,7 +229,11 @@ export async function updateLinkSettings(id: unknown, input: unknown): Promise<A
   if (!parsed.success) return fromZodError(parsed.error);
   const blocked = await screen(user, parsed.data, { blockId: idSchema.parse(id) });
   if (blocked) return blocked;
+  if (!(await ownsMedia(user.id, keysIn(parsed.data.look)))) {
+    return { ok: false, error: "That picture isn't available. Upload it again." };
+  }
   await profiles.updateLinkSettings(user.id, idSchema.parse(id), parsed.data);
+  after(() => collectUnusedMedia(user.id));
   return doneFor(user.id);
 }
 

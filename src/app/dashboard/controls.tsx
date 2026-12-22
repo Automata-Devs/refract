@@ -1,9 +1,25 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
+
+/** Arrow keys move through a radio group and pick as they go, like native radio buttons. */
+export function onRadioKeys(e: KeyboardEvent<HTMLElement>) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next = all[(at + step + all.length) % all.length];
+  next.focus();
+  next.click();
+}
+/** Only the chosen option is a tab stop; the arrow keys reach the rest. */
+const radioTab = (checked: boolean, anyChecked: boolean, first: boolean) =>
+  checked || (!anyChecked && first) ? 0 : -1;
 
 /** A row of mutually exclusive options, announced as a radio group. */
 export function Segmented<T extends string>({
@@ -21,24 +37,90 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex flex-wrap gap-1 rounded-(--radius-control) border border-white/10 bg-ink-900/60 p-1"
+      onKeyDown={onRadioKeys}
+      className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-(--radius-control) bg-ink-800 p-0.5"
     >
-      {options.map((o) => (
+      {options.map((o, i) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={radioTab(
+            o.value === value,
+            options.some((x) => x.value === value),
+            i === 0,
+          )}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-[calc(var(--radius-control)-4px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
-            o.value === value &&
-              "bg-white/10 text-ink-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]",
+            "min-h-9 rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
+            o.value === value && "bg-ink-600 text-ink-100",
           )}
         >
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Options shown as what they look like: a sample above each name. */
+export function Tiles<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string; sample: ReactNode; tag?: ReactNode }[];
+  onChange: (v: T) => void;
+  /** Column classes. */
+  className?: string;
+}) {
+  const any = options.some((o) => o.value === value);
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={onRadioKeys}
+      className={cn("grid grid-cols-3 gap-2 sm:grid-cols-4", className)}
+    >
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={radioTab(on, any, i === 0)}
+            onClick={() => onChange(o.value)}
+            className="group grid content-start gap-1.5 rounded-(--radius-control) text-left outline-offset-2"
+          >
+            <span
+              className={cn(
+                "grid min-h-14 overflow-hidden rounded-(--radius-control) border transition-[border-color,box-shadow]",
+                on
+                  ? "border-(--accent) shadow-[0_0_0_1px_var(--accent)]"
+                  : "border-white/10 group-hover:border-white/25",
+              )}
+            >
+              {o.sample}
+            </span>
+            <span
+              className={cn(
+                "flex flex-wrap items-center gap-x-1.5 text-[0.8125rem] leading-tight",
+                on ? "text-ink-100" : "text-ink-300 group-hover:text-ink-100",
+              )}
+            >
+              {o.label}
+              {o.tag}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -168,7 +250,23 @@ export function Select<T extends string>({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-xs font-medium text-ink-400">{children}</h3>;
+  return <h3 className="text-sm font-medium text-ink-200">{children}</h3>;
+}
+
+/** Settings most people never need, one click away. */
+export function MoreSettings({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="group border-t border-white/[0.07] pt-4">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-sm text-ink-300 hover:text-ink-100 [&::-webkit-details-marker]:hidden">
+        <ChevronDown
+          className="size-4 -rotate-90 transition-transform group-open:rotate-0"
+          aria-hidden
+        />
+        {label}
+      </summary>
+      <div className="mt-4 grid gap-5">{children}</div>
+    </details>
+  );
 }
 
 /** Labelled range input showing its current value. */

@@ -7,11 +7,11 @@ import { toast } from "@/components/ui/toast";
 import { removeAvatar, uploadAvatar } from "./actions";
 import { usePageId } from "./page-context";
 
-const SIZE = 400;
+const SIZE = 640;
 const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 
 /**
- * Crops to a centred square and re-encodes at 400×400. Re-encoding through a canvas also drops
+ * Crops to a centred square and re-encodes at 640×640. Re-encoding through a canvas also drops
  * EXIF data such as GPS location. Safari can't encode WebP, so it falls back to JPEG.
  */
 async function toAvatar(file: File): Promise<Blob> {
@@ -74,6 +74,7 @@ export function AvatarUpload({
       <div className="grid gap-1.5">
         <div className="flex flex-wrap gap-2">
           <Button
+            id="edit-avatar"
             variant="glass"
             size="sm"
             disabled={pending}

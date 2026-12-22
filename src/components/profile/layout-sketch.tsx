@@ -8,6 +8,9 @@ export const LAYOUT_INFO: Record<(typeof LAYOUTS)[number], { name: string; hint:
   split: { name: "Split", hint: "Side by side on wide screens" },
   full: { name: "Open", hint: "No pane, just the page" },
   minimal: { name: "Minimal", hint: "Text links, no buttons" },
+  poster: { name: "Poster", hint: "A huge name, big links" },
+  cover: { name: "Cover", hint: "Your picture fills the top" },
+  index: { name: "Index", hint: "Tidy rows, like a document" },
 };
 
 /** A tiny drawing of each layout. */
@@ -78,6 +81,40 @@ export function LayoutSketch({ layout }: { layout: (typeof LAYOUTS)[number] }) {
           <rect x="24" y="17" width="16" height="2" rx="1" className={bar} />
           {[24, 30, 36].map((y) => (
             <rect key={y} x="22" y={y} width="20" height="1" rx="0.5" className={bar} />
+          ))}
+        </>
+      ) : null}
+      {layout === "poster" ? (
+        <>
+          <circle cx="11" cy="7" r="2.5" className={accent} />
+          <rect x="8" y="12" width="48" height="6" rx="1" className={bar} />
+          <rect x="8" y="20" width="34" height="6" rx="1" className={bar} />
+          {[31, 36, 41].map((y) => (
+            <rect key={y} x="8" y={y} width="48" height="0.9" className={bar} />
+          ))}
+        </>
+      ) : null}
+      {layout === "cover" ? (
+        <>
+          <path d="M18 4a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v17H18z" className={accent} opacity="0.75" />
+          <rect x="21" y="18" width="18" height="4" rx="1" className="fill-white/80" />
+          {[27, 32, 37].map((y) => (
+            <rect key={y} x="21" y={y} width="22" height="3.5" rx="1.5" className={bar} />
+          ))}
+        </>
+      ) : null}
+      {layout === "index" ? (
+        <>
+          <circle cx="10.5" cy="8.5" r="2.5" className={accent} />
+          <rect x="16" y="7.5" width="16" height="2" rx="1" className={bar} />
+          {[17, 30].map((y) => (
+            <g key={y}>
+              <rect x="8" y={y - 3} width="48" height="0.6" className={bar} />
+              <rect x="8" y={y} width="9" height="2" rx="1" className={bar} />
+              {[0, 4].map((d) => (
+                <rect key={d} x="24" y={y + d} width="32" height="1.6" rx="0.8" className={bar} />
+              ))}
+            </g>
           ))}
         </>
       ) : null}

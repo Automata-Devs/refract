@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
-import { isVideo } from "@/lib/media";
+import { isVideo, mediaUrl } from "@/lib/media";
+import { halftoneLayers, patternStyle } from "@/lib/pattern";
 import type { Theme } from "@/lib/validation/theme";
 
 const grain =
@@ -25,7 +26,9 @@ export function ProfileBackground({
       ? { background: bg.color }
       : bg.type === "gradient"
         ? { background: `linear-gradient(${bg.angle}deg, ${bg.from}, ${bg.to})` }
-        : { background: base };
+        : bg.type === "pattern"
+          ? patternStyle(bg)
+          : { background: base };
 
   return (
     <div
@@ -92,7 +95,7 @@ export function ProfileBackground({
           {isVideo(bg.key) ? (
             // Muted, looping and inline, so browsers allow it to play without a tap.
             <video
-              src={`/media/${bg.key}`}
+              src={mediaUrl(bg.key)}
               autoPlay={theme.motion}
               muted
               loop
@@ -107,7 +110,7 @@ export function ProfileBackground({
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={`/media/${bg.key}`}
+              src={mediaUrl(bg.key)}
               alt=""
               className="absolute inset-0 size-full object-cover"
               style={{
@@ -122,7 +125,12 @@ export function ProfileBackground({
           />
         </>
       ) : null}
-      {!light && bg.type !== "media" ? (
+      {bg.type === "pattern" && bg.pattern === "halftone"
+        ? halftoneLayers(bg).map((layer, i) => (
+            <div key={i} className="absolute inset-0" style={layer} />
+          ))
+        : null}
+      {!light && bg.type !== "media" && bg.type !== "pattern" ? (
         <div
           className="absolute inset-0 opacity-[0.1] mix-blend-overlay"
           style={{ backgroundImage: grain }}

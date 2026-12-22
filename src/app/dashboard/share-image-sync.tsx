@@ -33,21 +33,25 @@ export function ShareImageSync({
     let objectUrl: string | null = null;
     const stale = upload && storedHash !== hash;
     if (!display && !stale) return;
-    const timer = setTimeout(async () => {
-      const blob = await drawShareCard(JSON.parse(key), location.host);
-      if (!blob || cancelled) return;
-      if (display) {
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      }
-      if (stale) {
-        const form = new FormData();
-        form.set("image", blob, "share.jpg");
-        form.set("hash", hash);
-        form.set("page", pageId);
-        await uploadShareImage(form).catch(() => undefined);
-      }
-    }, 300);
+    const timer = setTimeout(
+      async () => {
+        const blob = await drawShareCard(JSON.parse(key), location.host);
+        if (!blob || cancelled) return;
+        if (display) {
+          objectUrl = URL.createObjectURL(blob);
+          setUrl(objectUrl);
+        }
+        if (stale) {
+          const form = new FormData();
+          form.set("image", blob, "share.jpg");
+          form.set("hash", hash);
+          form.set("page", pageId);
+          await uploadShareImage(form).catch(() => undefined);
+        }
+        // Edits save by themselves, so in the background it waits for a pause.
+      },
+      display ? 300 : 4000,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -65,8 +69,8 @@ export function ShareImageSync({
         ) : null}
       </div>
       <figcaption className="text-sm text-ink-400">
-        Shown when someone shares your page in a chat or on social media. It updates by itself when
-        you save changes.
+        Shown when someone shares your page in a chat or on social media. It follows your page by
+        itself.
       </figcaption>
     </figure>
   );

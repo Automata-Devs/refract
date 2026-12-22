@@ -140,7 +140,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
 
   return (
     <>
-      <Scene className="opacity-50" />
+      <Scene className="opacity-25" />
       <AppShell
         navLabel="Dashboard"
         homeHref="/dashboard"
@@ -176,7 +176,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             <Link
               href={`/${profile.slug}`}
               target="_blank"
-              className={buttonClass({ size: "sm" }, "w-full")}
+              className={buttonClass({ variant: "glass", size: "sm" }, "w-full")}
             >
               View page
               <ExternalLink className="size-3.5" aria-hidden />

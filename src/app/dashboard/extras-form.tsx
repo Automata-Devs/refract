@@ -2,19 +2,15 @@
 
 import Link from "next/link";
 import { PlusTag } from "@/components/plus-tag";
-import { Glass } from "@/components/ui/glass";
 import { billing } from "@/config/billing";
 import { site } from "@/config/site";
 import { Field } from "@/components/ui/input";
 import type { ProfileExtras } from "@/lib/validation/details";
-import { Switch } from "./controls";
+import { MoreSettings, Switch } from "./controls";
 
 const QUICK_EMOJI = ["🎧", "🎮", "💻", "🎨", "✈️", "📚", "🌙", "🔥"];
 
-/**
- * Pronouns, location, status, view counter and live integrations. Controlled for the preview and
- * saved by the editor from the unsaved-changes bar.
- */
+/** Pronouns, location, status, view counter and live integrations. Controlled by the editor. */
 export function ExtrasForm({
   values,
   onChange,
@@ -37,8 +33,8 @@ export function ExtrasForm({
   const edit = (patch: Partial<ProfileExtras>) => onChange({ ...values, ...patch });
 
   return (
-    <Glass as="section" aria-labelledby="extras-heading" className="p-4 sm:p-5">
-      <h2 id="extras-heading" className="font-medium">
+    <section aria-labelledby="extras-heading" className="border-t border-white/[0.08] pt-8">
+      <h2 id="extras-heading" className="text-lg font-medium">
         Details and live status
       </h2>
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -47,7 +43,7 @@ export function ExtrasForm({
             label="Pronouns"
             value={values.pronouns}
             maxLength={24}
-            placeholder="she/her"
+            placeholder="they/them"
             onChange={(e) => edit({ pronouns: e.target.value })}
             error={errors.pronouns}
           />
@@ -65,6 +61,7 @@ export function ExtrasForm({
           <legend className="mb-1.5 text-sm font-medium text-ink-200">Status</legend>
           <div className="flex gap-2">
             <Field
+              id="edit-status"
               label="Status emoji"
               className="w-24 shrink-0 [&_label]:sr-only"
               value={values.status.emoji}
@@ -96,51 +93,6 @@ export function ExtrasForm({
           </div>
           {errors.status ? <p className="text-sm text-danger">{errors.status}</p> : null}
         </fieldset>
-
-        <Switch
-          label="Show view count"
-          description="Displays how many people have visited your page."
-          checked={values.showViews}
-          onChange={(showViews) => edit({ showViews })}
-        />
-        <Switch
-          label="Show your UID"
-          description={
-            uid !== undefined
-              ? `Displays your account number, UID #${uid}, under your name.`
-              : "Displays your account number under your name."
-          }
-          checked={values.showUid}
-          onChange={(showUid) => edit({ showUid })}
-        />
-        <Switch
-          label="Sensitive content"
-          description="Visitors see a warning and confirm they're 18 or older before your page shows."
-          checked={values.sensitive}
-          onChange={(sensitive) => edit({ sensitive })}
-        />
-        <Switch
-          label={`Hide the ${site.name} badge`}
-          badge={plus ? null : <PlusTag />}
-          description={
-            plus ? (
-              `Removes the ${site.name} logo and social links from the bottom of your page.`
-            ) : (
-              <>
-                Removes the {site.name} logo from the bottom of your page.{" "}
-                <Link
-                  href="/dashboard/billing"
-                  className="text-ink-200 underline decoration-white/30 underline-offset-4 hover:decoration-current"
-                >
-                  Get {billing.name}
-                </Link>
-              </>
-            )
-          }
-          checked={plus && values.hideBranding}
-          disabled={!plus}
-          onChange={(hideBranding) => edit({ hideBranding })}
-        />
 
         <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <legend className="mb-1.5 text-sm font-medium text-ink-200">Live status</legend>
@@ -182,7 +134,54 @@ export function ExtrasForm({
             <p className="text-sm text-ink-400">Live status appears once your page is published.</p>
           ) : null}
         </fieldset>
+
+        <MoreSettings label="View count, UID, 18+ and branding">
+          <Switch
+            label="Show view count"
+            description="Displays how many people have visited your page."
+            checked={values.showViews}
+            onChange={(showViews) => edit({ showViews })}
+          />
+          <Switch
+            label="Show your UID"
+            description={
+              uid !== undefined
+                ? `Displays your account number, UID #${uid}, under your name.`
+                : "Displays your account number under your name."
+            }
+            checked={values.showUid}
+            onChange={(showUid) => edit({ showUid })}
+          />
+          <Switch
+            label="Sensitive content"
+            description="Visitors see a warning and confirm they're 18 or older before your page shows."
+            checked={values.sensitive}
+            onChange={(sensitive) => edit({ sensitive })}
+          />
+          <Switch
+            label={`Hide the ${site.name} badge`}
+            badge={plus ? null : <PlusTag />}
+            description={
+              plus ? (
+                `Removes the ${site.name} logo and social links from the bottom of your page.`
+              ) : (
+                <>
+                  Removes the {site.name} logo from the bottom of your page.{" "}
+                  <Link
+                    href="/dashboard/billing"
+                    className="text-ink-200 underline decoration-white/30 underline-offset-4 hover:decoration-current"
+                  >
+                    Get {billing.name}
+                  </Link>
+                </>
+              )
+            }
+            checked={plus && values.hideBranding}
+            disabled={!plus}
+            onChange={(hideBranding) => edit({ hideBranding })}
+          />
+        </MoreSettings>
       </div>
-    </Glass>
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseEmbed } from "@/lib/platforms";
 import { linkIconSchema } from "@/lib/link-icons";
+import { linkLookSchema } from "@/lib/link-look";
 import { linkUrlSchema } from "./url";
 
 // Strip control characters that could break layouts or hide text; keep newlines in bios.
@@ -48,6 +49,14 @@ export const linkSettingsSchema = z
     startsAt: when,
     endsAt: when,
     icon: linkIconSchema.optional(),
+    look: linkLookSchema
+      .extend({
+        note: z
+          .string()
+          .transform((s) => clean(s).replace(/\s+/g, " ").trim())
+          .pipe(linkLookSchema.shape.note),
+      })
+      .optional(),
   })
   .refine((s) => !s.startsAt || !s.endsAt || new Date(s.endsAt) > new Date(s.startsAt), {
     message: "The end must be after the start",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cn } from "@/lib/cn";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/cookie-consent";
@@ -6,7 +7,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { cache } from "react";
 import { Logo } from "@/components/logo";
-import { ProfileView } from "@/components/profile/profile-view";
+import { bleedsToEdge, ProfileView } from "@/components/profile/profile-view";
 import { EnterGate } from "@/components/profile/enter-gate";
 import { SensitiveGate } from "@/components/profile/sensitive-gate";
 import { MessageButton } from "@/components/profile/message-button";
@@ -73,7 +74,12 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
       <ProfileBackground theme={theme} />
       {theme.motion ? <ProfileEffects effects={theme.effects} accent={theme.accent} /> : null}
       <ViewBeacon profileId={p.id} />
-      <main className="flex flex-1 flex-col items-center justify-center px-4 pt-12 pb-24 sm:px-6 sm:pt-14">
+      <main
+        className={cn(
+          "flex flex-1 flex-col items-center justify-center pb-24 sm:px-6 sm:pt-14",
+          !bleedsToEdge(theme) && "px-4 pt-12",
+        )}
+      >
         <ProfileView data={{ ...p, theme }} />
         <footer className="mt-10 flex flex-col items-center gap-3">
           <div className="flex flex-wrap justify-center gap-2">
@@ -111,7 +117,9 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
     </div>
   );
   const entered = theme.enter.enabled ? (
-    <EnterGate text={theme.enter.text}>{page}</EnterGate>
+    <EnterGate text={theme.enter.text} light={theme.mode === "light"}>
+      {page}
+    </EnterGate>
   ) : (
     page
   );

@@ -11,7 +11,9 @@ import { cn } from "@/lib/cn";
  */
 
 type Tone = "success" | "error" | "info";
-type Item = { id: number; tone: Tone; message: string };
+/** Taking something back. `commit` runs once the chance is gone: the toast left without Undo. */
+type Undo = { undo: () => void; commit: () => void };
+type Item = { id: number; tone: Tone; message: string; undo?: Undo };
 
 let items: Item[] = [];
 let nextId = 1;
@@ -19,15 +21,25 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 function dismiss(id: number) {
-  items = items.filter((t) => t.id !== id);
+  const gone = items.find((t) => t.id === id);
+  items = items.filter((t) => t !== gone);
   emit();
+  gone?.undo?.commit();
 }
 
-function show(tone: Tone, message: string) {
+function takeBack(item: Item) {
+  items = items.filter((t) => t !== item);
+  emit();
+  item.undo?.undo();
+}
+
+function show(tone: Tone, message: string, undo?: Undo) {
   const id = nextId++;
   // At most four at once: the oldest makes room.
-  items = [...items, { id, tone, message }].slice(-4);
+  const next = [...items, { id, tone, message, undo }];
+  items = next.slice(-4);
   emit();
+  next.slice(0, -4).forEach((t) => t.undo?.commit());
   return id;
 }
 
@@ -35,6 +47,8 @@ export const toast = Object.assign((message: string) => show("info", message), {
   success: (message: string) => show("success", message),
   error: (message: string) => show("error", message),
   info: (message: string) => show("info", message),
+  /** Something that can still be taken back: stays a little longer, with an Undo button. */
+  undoable: (message: string, undo: Undo) => show("info", message, undo),
   /** A server action's result: its message when it worked, its error when it didn't. */
   result: (res: ActionResult, fallback = "Done.") =>
     res.ok ? show("success", res.message ?? fallback) : show("error", res.error),
@@ -48,12 +62,13 @@ const subscribe = (l: () => void) => {
 
 const ICON = { success: CircleCheck, error: CircleAlert, info: Info };
 const LIFETIME: Record<Tone, number> = { success: 4000, info: 5000, error: 8000 };
+const UNDO_MS = 7000;
 
 function ToastCard({ item }: { item: Item }) {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (paused) return;
-    const timer = setTimeout(() => dismiss(item.id), LIFETIME[item.tone]);
+    const timer = setTimeout(() => dismiss(item.id), item.undo ? UNDO_MS : LIFETIME[item.tone]);
     return () => clearTimeout(timer);
   }, [item, paused]);
   const Icon = ICON[item.tone];
@@ -63,8 +78,7 @@ function ToastCard({ item }: { item: Item }) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      data-specular=""
-      className="glass toast-in pointer-events-auto flex w-full items-start gap-3 rounded-(--radius-control) px-4 py-3 text-sm text-ink-100 [--glass-blur:28px] [--p-surface:rgb(12_14_17/0.85)]"
+      className="toast-in pointer-events-auto flex w-full items-start gap-3 rounded-xl border border-white/10 bg-ink-800 px-4 py-3 text-sm text-ink-100 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.8)]"
     >
       <Icon
         aria-hidden
@@ -81,6 +95,15 @@ function ToastCard({ item }: { item: Item }) {
       >
         {item.message}
       </p>
+      {item.undo ? (
+        <button
+          type="button"
+          onClick={() => takeBack(item)}
+          className="-my-1 rounded-lg px-2 py-1 font-medium text-(--accent) hover:bg-white/[0.06]"
+        >
+          Undo
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={() => dismiss(item.id)}

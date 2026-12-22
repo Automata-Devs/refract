@@ -28,8 +28,8 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
 
-  --radius-pane: 1.375rem;
-  --radius-control: 0.875rem;
+  --radius-pane: 1rem;
+  --radius-control: 0.625rem;
 
   --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
@@ -90,6 +90,15 @@
 }
 
 @layer components {
+  /*
+   * The site's own surface: flat and quiet, so the member's page is the only thing that shines.
+   * Glass is kept for profiles, where it's a look someone picked.
+   */
+  .panel {
+    background: rgb(15 17 20 / 0.78);
+    border: 1px solid rgb(255 255 255 / 0.075);
+  }
+
   /* Refract's icons: on the screen you're on, the icon's glass fills with the accent. */
   [aria-current="page"] .glass-icon-fill {
     fill: var(--accent);
@@ -330,6 +339,77 @@
     & td:nth-child(4)::before {
       content: var(--c4);
     }
+  }
+}
+
+/* ---- Profile headlines: the name, section titles and the poster's links. ---- */
+.p-headline,
+.p-name {
+  font-family: var(--p-heading);
+  font-weight: var(--p-heading-weight);
+  text-transform: var(--p-name-case);
+}
+.p-name {
+  max-width: 100%;
+  font-size: var(--p-name-size);
+  line-height: var(--p-name-leading);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+/* --ems is how wide the longest word is (see nameEms), so the name fills its container. */
+.p-name-huge {
+  font-size: clamp(2.25rem, calc(97cqw / var(--ems)), 8.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+}
+
+/* The cover layout's picture. On phones it fades into the page, so the name can sit over its end. */
+.p-cover {
+  height: min(112cqw, 30rem);
+  mask-image: linear-gradient(black 52%, transparent 96%);
+}
+@container (width >= 48rem) {
+  .p-cover {
+    position: sticky;
+    top: 2rem;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--radius-pane);
+    mask-image: none;
+  }
+}
+
+/* How a page arrives (theme.style.entrance). --i is the row a link is in. */
+[data-enter="cascade"] [data-in] {
+  animation: p-cascade 0.6s var(--ease-out-quint) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 55ms);
+}
+[data-enter="slide"] [data-in] {
+  animation: p-slide 0.7s var(--ease-out-quint) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 45ms);
+}
+[data-enter="focus"] {
+  animation: p-focus 0.9s var(--ease-out-quint) both;
+}
+@keyframes p-cascade {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes p-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes p-focus {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    transform: scale(1.03);
   }
 }
 
@@ -669,4 +749,88 @@ select.dropdown option {
 /* Closed by the visitor (see lib/discord-banner.ts). */
 html[data-discord-banner="off"] .discord-banner {
   display: none;
+}
+
+/* The editor's preview: pointing at a part of the page shows it can be opened. */
+[data-pickable] {
+  cursor: pointer;
+}
+[data-pickable] [data-edit] {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.15s;
+}
+@media (hover: hover) {
+  [data-pickable] [data-edit]:hover:not(:has([data-edit]:hover)) {
+    outline-color: color-mix(in oklab, var(--p-text) 45%, transparent);
+  }
+}
+[data-pickable] [data-editing] {
+  outline-color: var(--p-text) !important;
+}
+/* Thumbnails: blurring dozens of them would make the page crawl. */
+[data-mini] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Three looks fan out from the middle when a page is refracted. */
+.refract-in {
+  animation: refract-in 0.5s var(--ease-out-quint) backwards;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes refract-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc((1 - var(--i)) * 55%)) scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refract-in {
+    animation: none;
+  }
+}
+
+/* Changing looks fades the preview from one to the next instead of snapping. */
+.page-preview {
+  view-transition-name: page-preview;
+}
+::view-transition-group(root),
+::view-transition-image-pair(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-old(page-preview),
+::view-transition-new(page-preview) {
+  animation-duration: 0.32s;
+}
+
+.menu-in {
+  animation: menu-in 0.14s var(--ease-out-quint);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+/* A row's settings open out from under it. */
+.unfold {
+  animation: unfold 0.24s var(--ease-out-quint);
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-in,
+  .unfold {
+    animation: none;
+  }
 }

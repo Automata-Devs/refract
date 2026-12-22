@@ -102,6 +102,42 @@ describe.skipIf(!hasDb)("profile data access", async () => {
     expect(await read()).not.toHaveProperty("icon");
   });
 
+  it("stores a link's picture, note and size without touching its other settings", async () => {
+    const image = "im-00000000-0000-4000-8000-000000000000.webp";
+    const plain = { featured: false, startsAt: null, endsAt: null };
+    const read = async () =>
+      (await db().select({ data: block.data }).from(block).where(eq(block.id, aliceLink)))[0].data;
+    const [{ data: before }] = await db()
+      .select({ data: block.data })
+      .from(block)
+      .where(eq(block.id, aliceLink));
+    await db()
+      .update(block)
+      .set({ data: { ...before, maxClicks: 7 } })
+      .where(eq(block.id, aliceLink));
+    await profiles.updateLinkSettings(alice.id, aliceLink, {
+      ...plain,
+      icon: { kind: "emoji", value: "🎧" },
+      look: { image, note: 'Out "now"', size: "wide" },
+    });
+    expect(await read()).toMatchObject({
+      maxClicks: 7,
+      image,
+      note: 'Out "now"',
+      size: "wide",
+      icon: { kind: "emoji", value: "🎧" },
+    });
+    // Back to plain: the keys go away again, the rest stays.
+    await profiles.updateLinkSettings(alice.id, aliceLink, {
+      ...plain,
+      look: { image: null, note: "", size: "auto" },
+    });
+    const after = await read();
+    expect(after).toMatchObject({ maxClicks: 7, icon: { kind: "emoji" } });
+    for (const key of ["image", "note", "size"]) expect(after).not.toHaveProperty(key);
+    await db().update(block).set({ data: before }).where(eq(block.id, aliceLink));
+  });
+
   it("creates a profile with the username as slug", async () => {
     expect((await profiles.getOwnProfile(alice.id))?.slug).toBe(alice.username);
     expect(await profiles.isSlugTaken(alice.username.toUpperCase())).toBe(true);

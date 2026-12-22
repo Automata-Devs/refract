@@ -1,16 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
 
 export type Details = { displayName: string; bio: string };
 
-/**
- * Controlled by the editor so the live preview shows unsaved text. The editor saves it from the
- * unsaved-changes bar.
- */
+/** Controlled by the editor so the live preview follows every letter. */
 export function ProfileDetailsForm({
   values,
   onChange,
@@ -27,13 +23,14 @@ export function ProfileDetailsForm({
   const edit = (patch: Partial<Details>) => onChange({ ...values, ...patch });
 
   return (
-    <Glass as="section" aria-labelledby="details-heading" className="p-4 sm:p-5">
-      <h2 id="details-heading" className="font-medium">
-        Profile
+    <section aria-labelledby="details-heading">
+      <h2 id="details-heading" className="text-lg font-medium">
+        Who you are
       </h2>
       <div className="mt-4">{avatar}</div>
       <div className="mt-5 grid gap-4">
         <Field
+          id="edit-name"
           label="Display name"
           value={values.displayName}
           maxLength={limits.displayName}
@@ -42,6 +39,7 @@ export function ProfileDetailsForm({
           required
         />
         <TextareaField
+          id="edit-bio"
           label="Bio"
           value={values.bio}
           maxLength={limits.bio}
@@ -52,6 +50,6 @@ export function ProfileDetailsForm({
           placeholder="What do you make?"
         />
       </div>
-    </Glass>
+    </section>
   );
 }

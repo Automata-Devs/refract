@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
 import { ProfileBackground } from "./profile-background";
-import { ProfileView, type ProfileViewData } from "./profile-view";
+import { bleedsToEdge, ProfileView, type ProfileViewData } from "./profile-view";
 
 const W = 360;
 const H = 720;
@@ -34,7 +34,7 @@ export function PhoneFrame({
         style={{ ...themeVars(data.theme), width: W, height: H, transform: `scale(${scale})` }}
       >
         <ProfileBackground theme={data.theme} contained />
-        <div className="px-3 pt-10 pb-6">
+        <div className={cn("pb-6", !bleedsToEdge(data.theme) && "px-3 pt-10")}>
           <ProfileView preview data={data} />
         </div>
         <span className="absolute top-3 left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-black/50" />

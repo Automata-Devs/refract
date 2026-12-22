@@ -21,7 +21,7 @@ const groups: Group[] = [
     href: "/dashboard/profile",
     items: [
       { title: "Profile", keywords: ["about", "me"] },
-      { title: "Avatar", find: "Profile", keywords: ["photo", "picture", "image", "pfp"] },
+      { title: "Avatar", find: "Who you are", keywords: ["photo", "picture", "image", "pfp"] },
       { title: "Display name", find: "Display name", keywords: ["name", "title"] },
       { title: "Bio", find: "Bio", keywords: ["description", "about", "tagline"] },
       { title: "Pronouns", find: "Pronouns" },
@@ -67,7 +67,7 @@ const groups: Group[] = [
     href: "/dashboard/links",
     items: [
       { title: "Links", keywords: ["buttons", "urls"] },
-      { title: "Add a link", find: "Links", keywords: ["new", "url", "button"] },
+      { title: "Add a link", find: "URL", keywords: ["new", "url", "button"] },
       { title: "Social icons", find: "Social icons", keywords: ["instagram", "tiktok", "x"] },
       {
         title: "Add a social icon",
@@ -116,17 +116,22 @@ const groups: Group[] = [
         find: "Themes",
         keywords: ["templates", "presets", "saved", "export", "share theme"],
       },
-      { title: "Style", find: "Style" },
+      {
+        title: "Refract your page",
+        find: "Refract your page",
+        keywords: ["random", "shuffle", "surprise", "new look", "mix", "ideas"],
+      },
       { title: "Dark or light mode", find: "Mode", keywords: ["dark", "light"] },
       { title: "Accent colour", find: "Accent colour", keywords: ["color", "brand"] },
       { title: "Font", find: "Font", keywords: ["typeface", "typography", "text"] },
+      { title: "Headline font", find: "Headline font", keywords: ["name", "title", "serif"] },
+      { title: "Text colour", find: "Own text colour", keywords: ["color", "contrast"] },
       {
         title: "Background",
         find: "Background",
-        keywords: ["wallpaper", "video", "image", "gradient", "scene"],
+        keywords: ["wallpaper", "video", "image", "gradient", "scene", "pattern"],
       },
-      { title: "Button style", find: "Buttons", keywords: ["glass", "outline", "solid"] },
-      { title: "Layout", find: "Layout" },
+      { title: "Button style", find: "Button style", keywords: ["glass", "outline", "solid"] },
       {
         title: "Page layout",
         find: "Page layout",
@@ -152,7 +157,7 @@ const groups: Group[] = [
         find: "Enter screen",
         keywords: ["click to enter", "splash", "intro", "autoplay"],
       },
-      { title: "Effects", find: "Effects", keywords: ["animation", "fx"] },
+      { title: "Entrance", find: "Entrance", keywords: ["animation", "fx", "effects", "intro"] },
       {
         title: "Name effect",
         find: "Name effect",
@@ -165,7 +170,7 @@ const groups: Group[] = [
       { title: "Cursor trail", find: "Cursor trail", keywords: ["mouse", "sparkles"] },
       { title: "3D tilt", find: "3D tilt", keywords: ["parallax", "card"] },
       { title: "Spotlight", find: "Spotlight", keywords: ["light", "hover"] },
-      { title: "Animations", find: "Animations", keywords: ["motion", "fade", "entrance"] },
+      { title: "Animations", find: "Animations", keywords: ["motion", "fade", "effects"] },
     ],
   },
   {

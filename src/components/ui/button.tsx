@@ -3,8 +3,9 @@ import { cn } from "@/lib/cn";
 
 const variants = {
   primary:
-    "bg-(--accent) text-ink-950 font-medium shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_8px_24px_-8px_color-mix(in_oklab,var(--accent)_60%,transparent)] hover:brightness-105",
-  glass: "glass text-ink-100 hover:border-white/20",
+    "bg-(--accent) text-ink-950 font-medium hover:bg-[color-mix(in_oklab,var(--accent)_88%,white)]",
+  /** The quiet one: a filled grey, readable over anything. */
+  glass: "border border-white/10 bg-ink-800 text-ink-100 hover:border-white/20 hover:bg-ink-700",
   ghost: "text-ink-300 hover:bg-white/5 hover:text-ink-100",
   danger: "bg-danger/90 text-ink-950 font-medium hover:bg-danger",
 } as const;

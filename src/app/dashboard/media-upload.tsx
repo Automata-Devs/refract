@@ -6,7 +6,7 @@ import { useId, useRef, useState } from "react";
 import { acceptFor, isVideo, MEDIA_KINDS, type MediaKind } from "@/lib/media";
 
 /** Longest side, in pixels, that still images are scaled down to before upload. */
-const MAX_SIDE: Record<MediaKind, number> = { av: 400, bg: 2400, bn: 1800, au: 0, im: 1600 };
+const MAX_SIDE: Record<MediaKind, number> = { av: 640, bg: 2400, bn: 1800, au: 0, im: 1600 };
 
 /**
  * Re-encodes still images in the browser: smaller files, and the canvas drops EXIF data such as

@@ -73,6 +73,7 @@ const RESERVED = new Set([
   "favicon",
   "_next",
   "badges",
+  "samples",
   "beta",
   "feedback",
   "invite",

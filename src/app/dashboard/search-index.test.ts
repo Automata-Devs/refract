@@ -15,11 +15,14 @@ async function sources(dir: string): Promise<string[]> {
 
 describe("dashboard search index", () => {
   it("only points at dashboard screens that exist", async () => {
-    const screens = new Set(
-      (await readdir("src/app/dashboard", { withFileTypes: true }))
-        .filter((d) => d.isDirectory())
-        .map((d) => `/dashboard/${d.name}`),
+    const folders = async (dir: string) =>
+      (await readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory());
+    const top = await folders("src/app/dashboard");
+    // Folders in brackets group screens without being part of their address.
+    const grouped = await Promise.all(
+      top.filter((d) => d.name.startsWith("(")).map((d) => folders(`src/app/dashboard/${d.name}`)),
     );
+    const screens = new Set([...top, ...grouped.flat()].map((d) => `/dashboard/${d.name}`));
     for (const e of DASHBOARD_SEARCH) {
       if (e.href !== "/dashboard") expect(screens, e.title).toContain(e.href);
     }

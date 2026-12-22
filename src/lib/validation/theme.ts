@@ -18,11 +18,43 @@ export const FONTS = [
   "wide",
 ] as const;
 export const SCENES = ["aurora", "nebula", "grid", "dusk", "none"] as const;
-export const BUTTONS = ["glass", "solid", "outline", "minimal"] as const;
+/** Repeating patterns, drawn in two colours by CSS (lib/pattern.ts). */
+export const PATTERNS = [
+  "dots",
+  "halftone",
+  "stripes",
+  "checker",
+  "rays",
+  "rings",
+  "paper",
+  "zigzag",
+] as const;
+/** Glass, a tint of the accent, an outline and a plain rule; then filled with the accent, filled
+ * with the text colour, and a key that presses down. "solid" is the tint: the name is stored. */
+export const BUTTONS = ["glass", "solid", "outline", "minimal", "fill", "ink", "raised"] as const;
 
 /** Card: one centred pane. Inline: a compact card with the avatar beside the name. Bento: the
- * profile beside a grid of link tiles. Split: profile and links side by side. Full: no card. */
-export const LAYOUTS = ["card", "inline", "bento", "split", "full", "minimal"] as const;
+ * profile beside a grid of link tiles. Split: profile and links side by side. Full: no card.
+ * Poster: a huge name over large ruled links. Cover: the photo fills the top. Index: a table. */
+export const LAYOUTS = [
+  "card",
+  "inline",
+  "bento",
+  "split",
+  "full",
+  "minimal",
+  "poster",
+  "cover",
+  "index",
+] as const;
+/** What the card is made of: frosted glass, a plain sheet, or a thick frame with a hard shadow. */
+export const SURFACES = ["glass", "flat", "frame"] as const;
+export const NAME_SIZES = ["sm", "md", "lg", "xl"] as const;
+export const NAME_CASES = ["none", "upper", "lower"] as const;
+/** How section titles look. "label" is the small spaced-out capitals pages started with. */
+export const SECTION_STYLES = ["label", "plain", "rule", "big"] as const;
+/** How the page arrives. All of them are skipped for visitors who prefer reduced motion. */
+export const ENTRANCES = ["rise", "cascade", "focus", "slide", "none"] as const;
 export const SPACINGS = ["compact", "normal", "relaxed"] as const;
 export const TEXT_SIZES = ["sm", "md", "lg"] as const;
 export const ALIGNS = ["center", "left"] as const;
@@ -68,6 +100,15 @@ export const styleSchema = z.object({
   buttonShadow: z.enum(BUTTON_SHADOWS).catch("none").default("none"),
   linkHover: z.enum(LINK_HOVERS).catch("lift").default("lift"),
   showUsername: z.boolean().catch(true).default(true),
+  surface: z.enum(SURFACES).catch("glass").default("glass"),
+  /** A second font for the name and big section titles; null uses the page's font. */
+  heading: z.enum(FONTS).nullable().catch(null).default(null),
+  nameSize: z.enum(NAME_SIZES).catch("md").default("md"),
+  nameCase: z.enum(NAME_CASES).catch("none").default("none"),
+  sections: z.enum(SECTION_STYLES).catch("label").default("label"),
+  /** The text colour; null uses the mode's own, which always reads well. */
+  text: hexColor.nullable().catch(null).default(null),
+  entrance: z.enum(ENTRANCES).catch("rise").default("rise"),
 });
 
 /** Decorative effects. All of them are skipped for visitors who prefer reduced motion. */
@@ -96,6 +137,14 @@ export const themeSchema = z.object({
         from: hexColor,
         to: hexColor,
         angle: z.number().int().min(0).max(360),
+      }),
+      /** Two colours: `color` behind, `ink` for the shapes; `scale` is their size in pixels. */
+      z.object({
+        type: z.literal("pattern"),
+        pattern: z.enum(PATTERNS),
+        color: hexColor,
+        ink: hexColor,
+        scale: int(8, 96, 28),
       }),
       /** An uploaded image, GIF or video, darkened (`dim`, %) and optionally blurred (px). */
       z.object({
