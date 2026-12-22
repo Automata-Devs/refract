@@ -834,6 +834,54 @@ html[data-discord-banner="off"] .discord-banner {
   animation-duration: 0.32s;
 }
 
+/* Dialogs arrive from where they belong: in place, from the left edge, or from the bottom. */
+dialog[open] {
+  animation: dialog-in 0.24s var(--ease-out-quint);
+}
+dialog[open]::backdrop {
+  animation: backdrop-in 0.24s ease-out;
+}
+dialog.from-left[open] {
+  animation-name: from-left;
+}
+dialog.from-below[open] {
+  animation-name: from-below;
+  animation-duration: 0.36s;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes from-below {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Waits a moment, so a screen that opens at once doesn't blink. */
+.nav-pending {
+  animation: nav-pending 0.7s ease-in-out 0.12s infinite alternate both;
+}
+@keyframes nav-pending {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .menu-in {
   animation: menu-in 0.14s var(--ease-out-quint);
 }
@@ -855,7 +903,13 @@ html[data-discord-banner="off"] .discord-banner {
 }
 @media (prefers-reduced-motion: reduce) {
   .menu-in,
-  .unfold {
+  .unfold,
+  dialog[open],
+  dialog[open]::backdrop {
     animation: none;
+  }
+  .nav-pending {
+    animation: none;
+    opacity: 1;
   }
 }

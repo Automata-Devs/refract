@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeCatalogue } from "@/components/profile/badge-catalogue";
-import { Glass } from "@/components/ui/glass";
 import { ownedBadges } from "@/lib/badges";
 import { requireUser } from "@/server/session";
 import { loadEditor } from "../editor-data";
@@ -34,11 +33,11 @@ export default async function BadgesPage() {
         .
       </p>
       <BadgeLocker owned={owned} hidden={props.extras.hiddenBadges} />
-      <Glass as="section" aria-labelledby="all-badges" className="p-4 sm:p-5">
-        <h2 id="all-badges" className="font-medium">
+      <section aria-labelledby="all-badges" className="border-t border-white/[0.09] pt-8">
+        <h2 id="all-badges" className="font-display text-3xl leading-none tracking-tight">
           All badges
         </h2>
-        <p className="mt-1 mb-6 text-sm text-ink-400">
+        <p className="mt-2 mb-9 text-sm text-ink-400">
           Every badge on Refract, what it means and how to get it. Also on the public{" "}
           <Link href="/badges" className="text-ink-200 underline underline-offset-2">
             badges page
@@ -46,7 +45,7 @@ export default async function BadgesPage() {
           .
         </p>
         <BadgeCatalogue owned={owned} headingLevel={3} />
-      </Glass>
+      </section>
     </div>
   );
 }

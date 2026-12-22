@@ -3,7 +3,6 @@
 import { Check } from "lucide-react";
 import { useState, useTransition } from "react";
 import { BadgeArt } from "@/components/profile/badges";
-import { Glass } from "@/components/ui/glass";
 import { toast } from "@/components/ui/toast";
 import { UnsavedBar } from "@/components/ui/unsaved-bar";
 import { cn } from "@/lib/cn";
@@ -29,7 +28,7 @@ export function BadgeLocker({ owned, hidden }: { owned: Badge[]; hidden: Badge[]
     });
 
   return (
-    <Glass as="section" prism aria-labelledby="your-badges" className="p-4 sm:p-5">
+    <section aria-labelledby="your-badges">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="your-badges" className="font-medium">
           Your badges
@@ -116,6 +115,6 @@ export function BadgeLocker({ owned, hidden }: { owned: Badge[]; hidden: Badge[]
           You haven&apos;t unlocked any badges yet. See how to get them below.
         </p>
       )}
-    </Glass>
+    </section>
   );
 }

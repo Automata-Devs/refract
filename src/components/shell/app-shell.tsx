@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DiscordBanner } from "@/components/discord-banner";
@@ -27,6 +27,21 @@ export type NavGroup = { label: string; items: NavItem[] };
 const isActive = (path: string, item: NavItem) =>
   item.exact ? path === item.href : path === item.href || path.startsWith(`${item.href}/`);
 
+/** The bar beside the current screen. It also shows, pulsing, on the one that's still loading. */
+function Marker({ active }: { active: boolean }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute top-2 bottom-2 -left-3 w-0.5 rounded-full bg-(--accent) opacity-0 transition-opacity",
+        active && "opacity-100",
+        pending && "nav-pending",
+      )}
+    />
+  );
+}
+
 function Nav({ groups, label }: { groups: NavGroup[]; label: string }) {
   const path = usePathname();
   return (
@@ -48,13 +63,7 @@ function Nav({ groups, label }: { groups: NavGroup[]; label: string }) {
                       active && "bg-white/[0.07] text-ink-100",
                     )}
                   >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "absolute top-2 bottom-2 -left-3 w-0.5 rounded-full bg-(--accent) opacity-0 transition-opacity",
-                        active && "opacity-100",
-                      )}
-                    />
+                    <Marker active={active} />
                     <span
                       aria-hidden
                       className={cn(
@@ -226,7 +235,7 @@ export function AppShell({ children, mobileTitle, search, ...body }: ShellProps)
         aria-label="Menu"
         onClose={() => setOpen(false)}
         onClick={(e) => e.target === e.currentTarget && drawer.current?.close()}
-        className="m-0 h-dvh max-h-none w-[min(19rem,88vw)] max-w-none overflow-visible border-r border-white/10 bg-ink-950 p-0 text-ink-100 backdrop:bg-black/60 backdrop:backdrop-blur-sm lg:hidden"
+        className="from-left m-0 h-dvh max-h-none w-[min(19rem,88vw)] max-w-none overflow-visible border-r border-white/10 bg-ink-950 p-0 text-ink-100 backdrop:bg-black/60 backdrop:backdrop-blur-sm lg:hidden"
       >
         {open ? (
           <>

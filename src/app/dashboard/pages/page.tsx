@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Glass } from "@/components/ui/glass";
 import Link from "next/link";
 import { billing } from "@/config/billing";
 import { limit } from "@/config/plans";
@@ -24,7 +23,10 @@ export default async function PagesPage() {
         title="Pages"
         description={`Each page has its own address, links, look and analytics. You can have ${max === 1 ? "one" : `up to ${max}`}.`}
       />
-      <ul aria-label="Your pages" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <ul
+        aria-label="Your pages"
+        className="grid grid-cols-[minmax(0,1fr)] divide-y divide-white/[0.09] border-y border-white/[0.09]"
+      >
         {pages.map((p) => (
           <li key={p.id}>
             <PageCard
@@ -42,8 +44,8 @@ export default async function PagesPage() {
           </li>
         ))}
       </ul>
-      <Glass as="section" aria-labelledby="new-page-heading" className="p-4 sm:p-5">
-        <h2 id="new-page-heading" className="font-medium">
+      <section aria-labelledby="new-page-heading" className="mt-6">
+        <h2 id="new-page-heading" className="font-display text-3xl leading-none tracking-tight">
           New page
         </h2>
         {pages.length >= max ? (
@@ -69,7 +71,7 @@ export default async function PagesPage() {
             <NewPageForm />
           </>
         )}
-      </Glass>
+      </section>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Glass } from "@/components/ui/glass";
 import { Field } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { DISPLAY_NAME_MAX } from "@/lib/validation/profile";
@@ -51,24 +50,26 @@ export function PageCard({
   };
   const [pending, start] = useTransition();
   return (
-    <Glass
-      as="article"
-      aria-label={`@${page.slug}`}
-      className={cn("p-4 sm:p-5", current && "ring-1 ring-(--accent)/40")}
-    >
+    <article aria-label={`@${page.slug}`} className="py-5">
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <p className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-medium">{page.displayName}</span>
+            <span className="truncate text-lg font-medium">{page.displayName}</span>
             <Status page={page} />
           </p>
-          <p className="mt-0.5 truncate text-xs text-ink-400">
+          <p className="mt-0.5 truncate text-ink-300">
             {siteHost}/{page.slug}
-            {primary ? " · your username" : ""}
-            {current ? " · editing now" : ""}
           </p>
-          <p className="mt-1 text-xs text-ink-400">
-            {page.views.toLocaleString()} {page.views === 1 ? "view" : "views"}
+          <p className="mt-1.5 text-sm text-ink-400">
+            {page.views.toLocaleString("en")} {page.views === 1 ? "view" : "views"}
+            {primary ? ". This is your username's page" : ""}
+            {current ? (
+              <span className="text-ink-200">
+                {primary ? ", and the one you're editing." : ". You're editing this one."}
+              </span>
+            ) : primary ? (
+              "."
+            ) : null}
           </p>
         </div>
         <div className="-ml-1.5 flex flex-wrap gap-1.5 sm:ml-0">
@@ -150,7 +151,7 @@ export function PageCard({
           </div>
         </form>
       ) : null}
-    </Glass>
+    </article>
   );
 }
 

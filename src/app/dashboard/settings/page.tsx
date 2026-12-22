@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CookieSettingsButton } from "@/components/cookie-consent";
 import { buttonClass } from "@/components/ui/button";
-import { Glass } from "@/components/ui/glass";
 import { hasPassword } from "@/server/account";
 import { getChatSettings, listBlocked } from "@/server/chat";
 import { requireUser } from "@/server/session";
@@ -32,11 +31,10 @@ function Section({
 }) {
   const id = `settings-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <Glass
-      as="section"
+    <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="grid scroll-mt-20 gap-4 p-4 sm:p-5 md:grid-cols-[14rem_1fr]"
+      className="grid scroll-mt-20 gap-4 border-t border-white/[0.09] py-7 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10"
     >
       <div>
         <h2 id={`${id}-title`} className="font-medium">
@@ -44,8 +42,8 @@ function Section({
         </h2>
         {description ? <p className="mt-1 text-sm text-ink-400">{description}</p> : null}
       </div>
-      <div>{children}</div>
-    </Glass>
+      <div className="min-w-0">{children}</div>
+    </section>
   );
 }
 
@@ -66,11 +64,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
     : `${renames.left} of ${RENAME_LIMIT.perWindow} changes left in ${RENAME_LIMIT.windowDays} days, at most one every ${RENAME_LIMIT.cooldownDays} days.`;
   const nameMax = usernameMax(user);
   return (
-    <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
-      <PageHeader
-        title="Settings"
-        description="Your sign-in, sessions and data. These apply to every page on this account."
-      />
+    <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)]">
+      <div className="mb-7">
+        <PageHeader
+          title="Settings"
+          description="Your sign-in, sessions and data. These apply to every page on this account."
+        />
+      </div>
       <Section title="Account">
         <div className="grid gap-5">
           <dl className="grid gap-3 text-sm">

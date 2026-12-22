@@ -1,7 +1,7 @@
 import { Check, CircleAlert, PartyPopper } from "lucide-react";
 import type { Metadata } from "next";
 import { PlusTag } from "@/components/plus-tag";
-import { Glass } from "@/components/ui/glass";
+import { site } from "@/config/site";
 import { billing, formatPrice, PLUS_PERKS } from "@/config/billing";
 import { billingActive, billingOf, entitles, planOf } from "@/server/billing";
 import { requireUser } from "@/server/session";
@@ -40,7 +40,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
     return (
       <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
         <PageHeader title="Billing" />
-        <Glass as="section" className="grid gap-5 p-5 sm:p-6">
+        <section className="grid gap-6 border-t border-white/[0.09] pt-6">
           <div>
             <h2 className="flex items-center gap-2 font-medium">
               <PlusTag /> isn&rsquo;t on sale yet
@@ -51,7 +51,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
             </p>
           </div>
           <Perks />
-        </Glass>
+        </section>
       </div>
     );
   }
@@ -65,7 +65,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
     <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
         title="Billing"
-        description={`Payments are handled by Polar, our merchant of record. ${billing.name} never sees your card.`}
+        description={`Payments are handled by Polar, our merchant of record. ${site.name} never sees your card.`}
       />
 
       {checkoutId && plan === "free" ? (
@@ -90,7 +90,10 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         </p>
       ) : null}
 
-      <Glass as="section" aria-labelledby="plan-heading" className="grid gap-5 p-5 sm:p-6">
+      <section
+        aria-labelledby="plan-heading"
+        className="grid gap-6 border-t border-white/[0.09] pt-6"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs text-ink-400">Your plan</p>
@@ -133,7 +136,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
             <Perks />
           </div>
         )}
-      </Glass>
+      </section>
     </div>
   );
 }

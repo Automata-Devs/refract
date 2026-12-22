@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeArt } from "@/components/profile/badges";
 import { buttonClass } from "@/components/ui/button";
-import { Glass } from "@/components/ui/glass";
 import {
   APPLICATION_LABELS,
   APPLICATION_SLUGS,
@@ -55,7 +54,7 @@ export default async function ApplyFormPage({ params }: PageProps<"/dashboard/ap
         }
         description={INTRO[kind]}
       />
-      <Glass className="p-5 sm:p-6">
+      <div className="border-t border-white/[0.09] pt-6">
         {e.open ? (
           <ApplicationForm kind={kind} pages={e.pages} />
         ) : (
@@ -66,7 +65,7 @@ export default async function ApplyFormPage({ params }: PageProps<"/dashboard/ap
             </Link>
           </div>
         )}
-      </Glass>
+      </div>
     </div>
   );
 }

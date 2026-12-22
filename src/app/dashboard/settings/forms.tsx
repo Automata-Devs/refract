@@ -55,7 +55,13 @@ export function ChangePasswordForm() {
         maxLength={128}
         hint="At least 10 characters."
       />
-      <Button type="submit" size="sm" disabled={pending} className="justify-self-start">
+      <Button
+        type="submit"
+        variant="glass"
+        size="sm"
+        disabled={pending}
+        className="justify-self-start"
+      >
         Change password
       </Button>
     </form>
@@ -194,7 +200,13 @@ export function ChangeUsernameForm({
         hint={`1–${max} characters${upgrade ? ` (${upgrade})` : ""}. Your old address stops working, so update links you shared.`}
       />
       <p className="text-sm text-ink-400">{note}</p>
-      <Button type="submit" size="sm" disabled={pending || locked} className="justify-self-start">
+      <Button
+        type="submit"
+        variant="glass"
+        size="sm"
+        disabled={pending || locked}
+        className="justify-self-start"
+      >
         Change username
       </Button>
     </form>

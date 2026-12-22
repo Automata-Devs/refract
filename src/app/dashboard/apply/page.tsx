@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeArt } from "@/components/profile/badges";
 import { buttonClass } from "@/components/ui/button";
-import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
 import {
   APPLICATION_LABELS,
@@ -97,15 +96,14 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
           Application sent. We&apos;ll email you when there&apos;s a decision.
         </p>
       ) : null}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-3">
         {CARDS.map((c) => {
           const e = eligibility[c.kind];
           return (
-            <Glass
+            <section
               key={c.kind}
-              as="section"
               aria-labelledby={`apply-${c.kind}`}
-              className="flex flex-col gap-4 p-5"
+              className="flex flex-col gap-5 border-t border-white/[0.09] pt-6"
             >
               <div className="flex items-center gap-3">
                 <BadgeArt badge={c.badge} className="size-10 shrink-0" />
@@ -159,12 +157,12 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
                   </p>
                 )}
               </div>
-            </Glass>
+            </section>
           );
         })}
       </div>
 
-      <Glass as="section" aria-labelledby="my-applications" className="p-4 sm:p-5">
+      <section aria-labelledby="my-applications" className="border-t border-white/[0.09] pt-6">
         <h2 id="my-applications" className="font-medium">
           Your applications
         </h2>
@@ -210,7 +208,7 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
             })}
           </ul>
         )}
-      </Glass>
+      </section>
     </div>
   );
 }

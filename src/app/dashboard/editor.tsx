@@ -292,7 +292,7 @@ export function Editor(props: EditorData) {
         ref={dialog}
         aria-label="Preview"
         onClose={() => setExpanded(false)}
-        className="m-0 h-dvh max-h-none w-screen max-w-none bg-ink-950 p-0 text-ink-100"
+        className="from-below m-0 h-dvh max-h-none w-screen max-w-none bg-ink-950 p-0 text-ink-100"
       >
         {expanded ? (
           <div className="mx-auto flex h-full w-full flex-col gap-3 p-3 lg:p-6">
