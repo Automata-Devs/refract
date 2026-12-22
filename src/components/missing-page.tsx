@@ -27,11 +27,14 @@ export function MissingPage({
   title,
   children,
   action,
+  prebuilt,
 }: {
   title: React.ReactNode;
   children: React.ReactNode;
   /** A second way out, next to the homepage. */
   action?: React.ReactNode;
+  /** Built ahead of time, so the address is only known in the browser. */
+  prebuilt?: boolean;
 }) {
   return (
     <div className="flex flex-1 flex-col">
@@ -46,7 +49,7 @@ export function MissingPage({
             {title}
           </h1>
           <div className="mt-5 max-w-[46ch] text-ink-300">
-            <DidYouMean />
+            <DidYouMean prebuilt={prebuilt} />
             {children}
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
