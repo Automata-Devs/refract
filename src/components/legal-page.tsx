@@ -21,7 +21,9 @@ export function LegalPage({
     <div className="flex flex-1 flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-14 pb-20 sm:px-8 sm:pt-20">
-        <h1 className="font-display text-4xl tracking-tight sm:text-5xl">{title}</h1>
+        <h1 className="font-display text-5xl leading-[0.98] tracking-tight text-balance sm:text-6xl">
+          {title}
+        </h1>
         {dated ? (
           <p className="mt-3 text-sm text-ink-400">Last updated {legal.lastUpdated}</p>
         ) : null}

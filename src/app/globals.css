@@ -795,6 +795,31 @@ html[data-discord-banner="off"] .discord-banner {
 .page-preview {
   view-transition-name: page-preview;
 }
+
+/* The homepage's slanted panes: light sweeps across once, then they stand still. */
+.shard {
+  transform: skewX(var(--slant));
+  transition: flex-grow 0.7s var(--ease-out-quint);
+  animation: shard-in 0.9s var(--ease-out-quint) backwards;
+  animation-delay: calc(120ms + var(--i) * 90ms);
+}
+.shard > span {
+  transform: skewX(calc(var(--slant) * -1));
+}
+@keyframes shard-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shard {
+    animation: none;
+    transition: none;
+  }
+}
 ::view-transition-group(root),
 ::view-transition-image-pair(root),
 ::view-transition-old(root),

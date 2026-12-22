@@ -29,7 +29,7 @@ import type { EditorData } from "./editor-data";
 import { ExtrasForm } from "./extras-form";
 import { usePageId } from "./page-context";
 import { pageData } from "./page-data";
-import { fadeLook, Preview, screenOf, type Screen } from "./preview";
+import { fadeLook, Preview, screenOf, type Screen } from "@/components/profile/preview";
 import { ProfileDetailsForm } from "./profile-details-form";
 import { PublishToggle } from "./publish-toggle";
 import { SocialsEditor } from "./socials-editor";

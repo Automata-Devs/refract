@@ -21,7 +21,7 @@ import type { EditorData } from "@/app/dashboard/editor-data";
 import { ImportLinks } from "@/app/dashboard/import-links";
 import { usePageId } from "@/app/dashboard/page-context";
 import { pageData } from "@/app/dashboard/page-data";
-import { fadeLook, Preview } from "@/app/dashboard/preview";
+import { fadeLook, Preview } from "@/components/profile/preview";
 import { ShareImageSync } from "@/app/dashboard/share-image-sync";
 import { Looks } from "@/app/dashboard/theme-library";
 import { useBlocks } from "@/app/dashboard/use-blocks";

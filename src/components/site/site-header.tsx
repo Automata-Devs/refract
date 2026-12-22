@@ -8,31 +8,31 @@ import { billing } from "@/config/billing";
 import { site } from "@/config/site";
 
 const SECTIONS = [
+  ["Try it", "/#try"],
   ["Features", "/#features"],
-  ["Layouts", "/#layouts"],
-  ...(billing.onSale
-    ? ([["Pricing", "/pricing"]] as const)
-    : ([["Privacy", "/#privacy"]] as const)),
-  ["FAQ", "/#faq"],
+  ["Privacy", "/#privacy"],
+  ...(billing.onSale ? ([["Pricing", "/pricing"]] as const) : []),
+  ["Questions", "/#faq"],
 ] as const;
 
-/** The floating bar at the top of the marketing, legal and sign-in pages. */
+/** The bar at the top of the marketing, legal and sign-in pages. */
 export function SiteHeader() {
   return (
     <>
       <DiscordBanner />
-      <header className="sticky top-3 z-40 mt-3 px-3 sm:top-4 sm:mt-4 sm:px-5">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 rounded-2xl border border-white/10 bg-ink-950/70 pr-2 pl-4 shadow-[0_18px_40px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-ink-950">
+        <div className="mx-auto flex h-14 max-w-[84rem] items-center gap-2 pr-3 pl-5 sm:px-8">
           <Link href="/" aria-label={`${site.name} home`} className="shrink-0">
             <Logo />
           </Link>
-          <BetaTag className="ml-2" />
+          {/* The narrowest phones have no room for it next to both buttons. */}
+          <BetaTag className="ml-2 max-[23rem]:hidden" />
           <nav aria-label="Sections" className="ml-4 hidden items-center gap-1 md:flex">
             {SECTIONS.map(([label, href]) => (
               <Link
                 key={href}
                 href={href}
-                className="rounded-lg px-3 py-2 text-sm text-ink-300 transition-colors hover:bg-white/[0.05] hover:text-ink-100"
+                className="rounded-lg px-2 py-2 text-sm whitespace-nowrap text-ink-300 transition-colors hover:bg-white/[0.05] hover:text-ink-100 lg:px-3"
               >
                 {label}
               </Link>

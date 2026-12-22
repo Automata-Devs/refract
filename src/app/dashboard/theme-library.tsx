@@ -11,8 +11,9 @@ import type { ProfileViewData } from "@/components/profile/profile-view";
 import { refractions } from "@/lib/refract";
 import { applyPreset, AUDIENCES, TEMPLATES, type Audience } from "@/lib/themes";
 import type { Theme } from "@/lib/validation/theme";
-import { onRadioKeys, Segmented } from "./controls";
-import { MiniPage } from "./preview";
+import { onRadioKeys } from "@/components/ui/radio-keys";
+import { Segmented } from "./controls";
+import { MiniPage } from "@/components/profile/preview";
 import {
   deleteSavedTheme,
   duplicateSavedTheme,

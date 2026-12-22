@@ -16,8 +16,8 @@ export default function BadgesPage() {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pt-14 pb-20 sm:px-8 sm:pt-20">
-        <h1 className="font-display text-4xl tracking-tight sm:text-5xl">Badges</h1>
+      <main className="mx-auto w-full max-w-[84rem] flex-1 px-5 pt-14 pb-20 sm:px-8 sm:pt-20">
+        <h1 className="font-display text-5xl leading-[0.95] tracking-tight sm:text-7xl">Badges</h1>
         <p className="mt-4 max-w-2xl text-lg text-ink-300">
           Badges sit next to your name on your page. Some come with a role on the team, some are
           given out by hand and the rest you earn on your own. You choose which ones to show.

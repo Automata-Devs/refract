@@ -3,20 +3,9 @@
 import { ChevronDown } from "lucide-react";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
+import { onRadioKeys } from "@/components/ui/radio-keys";
 import { cn } from "@/lib/cn";
 
-/** Arrow keys move through a radio group and pick as they go, like native radio buttons. */
-export function onRadioKeys(e: KeyboardEvent<HTMLElement>) {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  if (!step) return;
-  const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
-  const at = all.indexOf(document.activeElement as HTMLElement);
-  if (at < 0) return;
-  e.preventDefault();
-  const next = all[(at + step + all.length) % all.length];
-  next.focus();
-  next.click();
-}
 /** Only the chosen option is a tab stop; the arrow keys reach the rest. */
 const radioTab = (checked: boolean, anyChecked: boolean, first: boolean) =>
   checked || (!anyChecked && first) ? 0 : -1;

@@ -15,11 +15,18 @@ export function screenOf(what: string): Screen {
   return what === "background" || what === "banner" ? "appearance" : "profile";
 }
 
-/** Fades the preview from one look to the next, where the browser can. */
-export function fadeLook(change: () => void) {
+/**
+ * Fades the preview from one look to the next, where the browser can. A page with several
+ * previews passes the one that changes: only one element at a time may carry the name.
+ */
+export function fadeLook(change: () => void, only?: HTMLElement | null) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (calm || !document.startViewTransition) return change();
-  document.startViewTransition(() => flushSync(change));
+  if (!only) return void document.startViewTransition(() => flushSync(change));
+  only.classList.add("page-preview");
+  document
+    .startViewTransition(() => flushSync(change))
+    .finished.finally(() => only.classList.remove("page-preview"));
 }
 
 const PHONE = 375;
@@ -118,7 +125,7 @@ export function Preview({
       <div
         ref={view}
         onClickCapture={onPick ? pick : undefined}
-        data-pickable={onPick ? "" : undefined}
+        data-pickable={onPick || selected ? "" : undefined}
         className={cn(
           "relative h-full",
           scroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden",

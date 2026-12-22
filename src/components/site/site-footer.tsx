@@ -12,7 +12,7 @@ const COLUMNS = [
     links: [
       ["What is Refract?", "/about"],
       ["Features", "/#features"],
-      ["Layouts", "/#layouts"],
+      ["Try it", "/#try"],
       ["Questions", "/#faq"],
       ...(billing.onSale ? ([["Pricing", "/pricing"]] as const) : []),
       ["Badges", "/badges"],
@@ -44,11 +44,12 @@ const COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-white/[0.06] bg-ink-950/60">
-      <div className="mx-auto grid max-w-5xl grid-cols-3 gap-x-4 gap-y-8 px-5 py-9 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:px-8 sm:py-10">
+      <div className="mx-auto grid max-w-[84rem] grid-cols-3 gap-x-4 gap-y-8 px-5 py-9 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:px-8 sm:py-10">
         <div className="col-span-3 grid content-start gap-3 sm:col-span-1">
           <Logo />
           <p className="max-w-xs text-sm text-ink-400">
-            One page for everything you make. No tracking cookies, no stored IP addresses.
+            One page for everything you make. Visits are counted without cookies or stored IP
+            addresses.
           </p>
         </div>
         {COLUMNS.map((c) => (
@@ -70,7 +71,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-[84rem] flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
           <p className="text-xs text-ink-400">
             © {new Date().getFullYear()} {legal.operator}
           </p>

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { ProfileViewData } from "@/components/profile/profile-view";
-import { Preview, screenOf } from "./preview";
+import { Preview, screenOf } from "@/components/profile/preview";
 
 /** The page as visitors see it. Clicking a part goes to its settings. */
 export function OverviewPreview({ data }: { data: ProfileViewData }) {

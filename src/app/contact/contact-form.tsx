@@ -9,6 +9,9 @@ import { TextareaField } from "@/components/ui/textarea";
 import { REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { sendReport } from "./actions";
 
+const option =
+  "flex cursor-pointer items-center gap-3 rounded-(--radius-control) border border-white/10 px-3.5 py-2.5 text-sm transition-colors hover:border-white/20 has-checked:border-(--accent) has-checked:bg-white/[0.04]";
+
 export function ContactForm({
   profile,
   links,
@@ -26,6 +29,8 @@ export function ContactForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [reference, setReference] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // A report about a page always starts with the reasons; anyone else is asked first.
+  const [reporting, setReporting] = useState(!!profile || !!initialReason);
   const reasons = Object.entries(REPORT_REASONS) as [ReportReason, string][];
 
   if (reference) {
@@ -61,30 +66,56 @@ export function ContactForm({
         });
       }}
     >
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium text-ink-200">What is this about?</legend>
-        {reasons.map(([value, label]) => (
-          <label
-            key={value}
-            className="flex cursor-pointer items-center gap-3 rounded-(--radius-control) border border-white/10 px-3.5 py-2.5 text-sm transition-colors hover:border-white/20 has-checked:border-(--accent) has-checked:bg-white/[0.04]"
-          >
-            <input
-              type="radio"
-              name="reason"
-              value={value}
-              defaultChecked={value === initialReason}
-              required
-              className="accent-(--accent)"
-            />
-            {label}
-          </label>
-        ))}
-        {errors.reason ? (
-          <p className="text-sm text-danger" role="alert">
-            {errors.reason}
-          </p>
-        ) : null}
-      </fieldset>
+      {profile ? null : (
+        <fieldset className="grid gap-2 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-medium text-ink-200">What can we do for you?</legend>
+          {(
+            [
+              [false, "Ask something", "Questions, feedback, privacy requests"],
+              [true, "Report something", "A page or message that breaks the rules"],
+            ] as const
+          ).map(([value, label, text]) => (
+            <label key={label} className={option}>
+              <input
+                type="radio"
+                name="kind"
+                checked={reporting === value}
+                onChange={() => setReporting(value)}
+                className="accent-(--accent)"
+              />
+              <span>
+                <span className="block font-medium text-ink-100">{label}</span>
+                <span className="text-ink-300">{text}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {reporting ? (
+        <fieldset className="grid gap-2 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-medium text-ink-200">What is this about?</legend>
+          {reasons.map(([value, label]) => (
+            <label key={value} className={option}>
+              <input
+                type="radio"
+                name="reason"
+                value={value}
+                defaultChecked={value === initialReason}
+                required
+                className="accent-(--accent)"
+              />
+              {value === "other" ? "Something else" : label}
+            </label>
+          ))}
+          {errors.reason ? (
+            <p className="text-sm text-danger sm:col-span-2" role="alert">
+              {errors.reason}
+            </p>
+          ) : null}
+        </fieldset>
+      ) : (
+        <input type="hidden" name="reason" value="other" />
+      )}
       {links.length ? (
         <label className="grid gap-1.5">
           <span className="text-sm font-medium text-ink-200">Which part of the page?</span>
@@ -119,7 +150,9 @@ export function ContactForm({
         hint={
           profile
             ? "Explain why you believe this is illegal or against our terms. For infringement, say which right is affected."
-            : undefined
+            : reporting
+              ? "Include the address of the page, and why you believe it's illegal or against our terms."
+              : undefined
         }
       />
       <Field

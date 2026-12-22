@@ -35,28 +35,25 @@ export function BadgeCatalogue({
   const H = `h${headingLevel}` as const;
   const has = owned ? new Set(owned) : null;
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-12">
       {GROUPS.map((g) => (
-        <section key={g.kind} aria-labelledby={`badges-${g.kind}`} className="grid gap-3">
+        <section key={g.kind} aria-labelledby={`badges-${g.kind}`} className="grid gap-5">
           <div>
             <H id={`badges-${g.kind}`} className="font-medium text-ink-100">
               {g.title}
             </H>
             <p className="mt-0.5 text-sm text-ink-400">{g.intro}</p>
           </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-2">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-8 gap-y-6">
             {BADGE_IDS.filter((b) => BADGES[b].kind === g.kind).map((b) => {
               const unlocked = has?.has(b);
               return (
-                <li
-                  key={b}
-                  className="flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"
-                >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.04]">
+                <li key={b} className="flex gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center">
                     <BadgeArt
                       badge={b}
                       className={cn(
-                        "size-8 drop-shadow-[0_2px_4px_rgb(0_0_0/0.35)]",
+                        "size-10 drop-shadow-[0_2px_4px_rgb(0_0_0/0.35)]",
                         has && !unlocked && "opacity-35 grayscale",
                       )}
                     />
