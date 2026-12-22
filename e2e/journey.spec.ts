@@ -513,6 +513,11 @@ test("register → verify → build page → publish → visit → click → del
   // No tokens or password hashes; a locked link only says that it's locked.
   expect(JSON.stringify(exported)).not.toMatch(/token|"password"\s*:|"hash"|"salt"/i);
 
+  // Signed in, the site's header leads to the dashboard instead of the log-in page.
+  await page.goto("/");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log in" })).toHaveCount(0);
+
   // Log out and back in with the username.
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Log out" }).click();

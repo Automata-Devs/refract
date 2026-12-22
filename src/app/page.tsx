@@ -11,6 +11,7 @@ import { BlocksDemo, type BlockNote } from "@/components/site/home/blocks-demo";
 import { Refracted } from "@/components/site/home/refracted";
 import { TryIt } from "@/components/site/home/try-it";
 import { SiteFooter } from "@/components/site/site-footer";
+import { SignedIn } from "@/components/site/signed-in";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteJsonLd } from "@/components/site/site-json-ld";
 import { billing, formatPrice, FREE_PERKS, freePages, PLUS_PERKS } from "@/config/billing";
@@ -427,9 +428,17 @@ export default function Home() {
             <ClaimForm id="claim-cta" label="Your address" />
             <p className="mt-4 text-sm text-ink-300">
               Already have a page?{" "}
-              <Link href="/login" className={link}>
-                Log in
-              </Link>
+              <SignedIn
+                fallback={
+                  <Link href="/login" className={link}>
+                    Log in
+                  </Link>
+                }
+              >
+                <Link href="/dashboard" className={link}>
+                  Dashboard
+                </Link>
+              </SignedIn>
             </p>
           </div>
         </section>

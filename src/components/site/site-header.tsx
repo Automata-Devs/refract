@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DiscordBanner } from "@/components/discord-banner";
 import { BetaTag } from "@/components/beta-tag";
 import { Logo } from "@/components/logo";
+import { SignedIn } from "@/components/site/signed-in";
 import { buttonClass } from "@/components/ui/button";
 import { billing } from "@/config/billing";
 import { site } from "@/config/site";
@@ -39,12 +40,22 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            <Link href="/login" className={buttonClass({ variant: "ghost", size: "sm" })}>
-              Log in
-            </Link>
-            <Link href="/signup" className={buttonClass({ size: "sm" })}>
-              {inClosedBeta() ? "Join the waitlist" : "Get started"}
-            </Link>
+            <SignedIn
+              fallback={
+                <>
+                  <Link href="/login" className={buttonClass({ variant: "ghost", size: "sm" })}>
+                    Log in
+                  </Link>
+                  <Link href="/signup" className={buttonClass({ size: "sm" })}>
+                    {inClosedBeta() ? "Join the waitlist" : "Get started"}
+                  </Link>
+                </>
+              }
+            >
+              <Link href="/dashboard" className={buttonClass({ size: "sm" })}>
+                Dashboard
+              </Link>
+            </SignedIn>
           </div>
         </div>
       </header>
