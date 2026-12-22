@@ -64,6 +64,16 @@ export default function CookiesPage() {
           </tr>
           <tr>
             <td>
+              <code>better-auth.trust_device</code>
+            </td>
+            <td>
+              Skips the two-step code on this device. Only set when you tick “Don&apos;t ask again
+              on this device”.
+            </td>
+            <td>Up to 30 days</td>
+          </tr>
+          <tr>
+            <td>
               <code>refract_page</code>
             </td>
             <td>

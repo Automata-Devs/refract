@@ -1,4 +1,5 @@
 import "server-only";
+import { disconnect } from "./realtime";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -161,7 +162,10 @@ export async function issueAction(input: IssueInput): Promise<string | null> {
       targetId: input.userId,
       metadata: { actionId: row!.id, rule: input.rule, source: input.source },
     });
-  if (def.kind === "ban") await syncBan(input.userId);
+  if (def.kind === "ban") {
+    await syncBan(input.userId);
+    await disconnect(input.userId);
+  }
   await notify(target.email, row!).catch((e) => console.error("enforcement email", e));
   return row!.id;
 }

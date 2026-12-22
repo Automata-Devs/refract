@@ -75,7 +75,8 @@ export default function TermsPage() {
         Our <Link href="/rules">community rules</Link> explain what&apos;s allowed in plain words.
         Every Refract page and message has a <strong>Report</strong> button, and anyone can tell us
         about content they believe is illegal or against these terms through our{" "}
-        <Link href="/contact">report form</Link>. Reports are reviewed by our staff team.
+        <Link href="/contact">report form</Link>. How reports are decided is explained under
+        automatic checks below.
       </p>
       <p>
         <strong>Automatic checks.</strong> When you save a page, send a message or upload an image,

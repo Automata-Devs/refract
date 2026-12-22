@@ -82,6 +82,8 @@ export async function decideReport(input: unknown) {
 
 export async function restoreReportedPage(input: unknown) {
   return staff(z.object({ profileId: idSchema, reason }), input, async (me, d) => {
+    const guard = await admin.guardContent(me, await admin.ownerOfContent(d));
+    if (!guard.ok) return guard;
     await restorePage(me.id, d.profileId, d.reason);
   });
 }
@@ -207,7 +209,8 @@ export async function reviewDecision(input: unknown) {
 
 export async function unbanUser(input: unknown) {
   return staff(z.object({ userId, reason: note }), input, async (me, d) => {
-    await admin.unbanUser(me.id, d.userId, d.reason);
+    const res = await admin.unbanUser(me, d.userId, d.reason);
+    if (!res.ok) return res;
   });
 }
 
@@ -306,6 +309,8 @@ export async function suspendPage(input: unknown) {
 
 export async function flagLink(input: unknown) {
   return staff(z.object({ blockId: idSchema, reason }), input, async (me, d) => {
+    const guard = await admin.guardContent(me, await admin.ownerOfContent(d));
+    if (!guard.ok) return guard;
     if (!(await admin.setLinkSafety(me.id, d.blockId, "flagged", d.reason)))
       return { ok: false, error: "Link not found." };
   });
@@ -313,6 +318,8 @@ export async function flagLink(input: unknown) {
 
 export async function clearLink(input: unknown) {
   return staff(z.object({ blockId: idSchema, reason: note }), input, async (me, d) => {
+    const guard = await admin.guardContent(me, await admin.ownerOfContent(d));
+    if (!guard.ok) return guard;
     if (!(await admin.setLinkSafety(me.id, d.blockId, "safe", d.reason)))
       return { ok: false, error: "Link not found." };
   });
@@ -330,6 +337,8 @@ export async function scanLink(input: unknown) {
 
 export async function removeMedia(input: unknown) {
   return staff(z.object({ key: z.string().regex(MEDIA_KEY), reason }), input, async (me, d) => {
+    const guard = await admin.guardContent(me, await admin.ownerOfContent({ mediaKey: d.key }));
+    if (!guard.ok) return guard;
     await admin.removeMedia(me.id, d.key, d.reason);
   });
 }

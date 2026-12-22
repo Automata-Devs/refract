@@ -6,6 +6,7 @@ import { REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { usernameSchema } from "@/lib/validation/username";
 import { ContactForm } from "./contact-form";
 import { siteHost } from "@/config/site";
+import { getPublicProfile } from "@/server/profiles";
 
 export const metadata: Metadata = {
   title: "Contact and report",
@@ -19,6 +20,11 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
   const slug = usernameSchema.safeParse(one(params.profile));
   const profile = slug.success ? slug.data : "";
   const reason = one(params.reason);
+  // Which link it's about: only ones anyone can see on the page.
+  const page = profile ? await getPublicProfile(profile) : null;
+  const links = (page?.blocks ?? [])
+    .filter((b) => b.title && b.type !== "header" && b.type !== "divider")
+    .map((b) => ({ id: b.id, title: b.title }));
   const ref = /^[0-9A-F]{8}$/.test(one(params.ref)) ? one(params.ref) : "";
   return (
     <LegalPage
@@ -31,8 +37,8 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
             <strong className="text-ink-100">
               {siteHost}/{profile}
             </strong>
-            {one(params.link) ? " and the link you clicked from" : ""}. Reports are reviewed by a
-            person.
+            . Our AI moderator looks at reports first. Our staff check its decisions, and only they
+            can ban someone permanently.
           </p>
         ) : (
           <>
@@ -45,7 +51,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
               <Link href="/moderation" className="underline underline-offset-2">
                 account status
               </Link>{" "}
-              page instead. It goes straight to a different member of staff.
+              page instead. Our AI moderator answers most appeals, and staff can reopen its answer.
             </p>
           </>
         )
@@ -53,7 +59,8 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
     >
       <ContactForm
         profile={profile}
-        link={one(params.link)}
+        links={links}
+        initialLink={one(params.link)}
         initialReason={reason in REPORT_REASONS ? (reason as ReportReason) : ""}
         initialDetails={ref ? `Appeal of moderation decision ${ref}:\n\n` : ""}
       />

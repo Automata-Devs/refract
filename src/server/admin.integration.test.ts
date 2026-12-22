@@ -169,8 +169,24 @@ describe.skipIf(!hasDb)("admin tools", async () => {
       .orderBy(auditLog.id);
     expect(log).toMatchObject({ actorId: staff.id });
 
-    await admin.unbanUser(staff.id, target.id, "appeal accepted");
+    // A permanent ban is an admin's to lift, and nobody lifts their own.
+    expect(await admin.unbanUser(mod, target.id, "nope")).toMatchObject({ ok: false });
+    expect(await admin.unbanUser(target, target.id, "nope")).toMatchObject({ ok: false });
+    expect(await profiles.getPublicProfile(target.username)).toBeNull();
+    expect(await admin.unbanUser(staff, target.id, "appeal accepted")).toEqual({ ok: true });
     expect(await profiles.getPublicProfile(target.username)).not.toBeNull();
+  });
+
+  it("only lets staff decide about content that isn't theirs or other staff's", async () => {
+    const page = async (id: string) => (await profiles.getOwnProfile(id))!.id;
+    const check = async (actor: typeof mod, profileId: string) =>
+      (await admin.guardContent(actor, await admin.ownerOfContent({ profileId }))).ok;
+    expect(await check(mod, await page(target.id))).toBe(true);
+    expect(await check(mod, await page(mod.id))).toBe(false);
+    expect(await check(mod, await page(owner.id))).toBe(false);
+    expect(await check(staff, await page(other.id))).toBe(false);
+    expect(await check(owner, await page(other.id))).toBe(true);
+    expect(await check(owner, await page(owner.id))).toBe(true);
   });
 
   it("never lets staff hide their own page or the owner's", async () => {

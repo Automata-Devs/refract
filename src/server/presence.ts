@@ -11,7 +11,8 @@ async function getJson(url: string) {
     const res = await fetch(url, {
       headers: { "User-Agent": "Refract/1.0 (profile presence)", Accept: "application/json" },
       signal: AbortSignal.timeout(4000),
-      redirect: "error",
+      // Workers refuse "error"; a redirect then simply counts as a failed answer.
+      redirect: "manual",
     });
     return res.ok ? ((await res.json()) as unknown) : null;
   } catch {

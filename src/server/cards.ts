@@ -27,7 +27,8 @@ export async function fetchCardInfo(t: CardTarget): Promise<CardInfo | null | un
         Accept: t.provider === "github" ? "application/vnd.github+json" : "application/json",
       },
       signal: AbortSignal.timeout(5000),
-      redirect: "error",
+      // Workers refuse "error"; a redirect then simply counts as a failed answer.
+      redirect: "manual",
     });
     if (res.status === 404 || res.status === 410) return null;
     if (!res.ok) return undefined;

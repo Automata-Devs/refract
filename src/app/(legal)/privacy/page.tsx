@@ -256,9 +256,9 @@ export default function PrivacyPage() {
           <strong>Neon</strong> hosts our database in Frankfurt, Germany, on Amazon Web Services.
         </li>
         <li>
-          <strong>Google Firebase</strong> delivers verification and password-reset emails. To do
-          this it receives your email address and keeps a technical copy of it, which we delete when
-          you delete your account.
+          <strong>Google Firebase</strong> is our backup for sending verification and password-reset
+          emails. When we use it, it receives your email address and keeps a technical copy of it,
+          which we delete when you delete your account.
         </li>
         <li>
           <strong>Google and Discord</strong>, only if you choose to sign in with them or link them.
@@ -268,6 +268,10 @@ export default function PrivacyPage() {
           the Refract Discord server, the bot receives the server&apos;s events from Discord
           (messages, joins, role changes) to moderate and run it. If the AI check is on, the text of
           messages there is also checked by Cloudflare Workers AI.
+        </li>
+        <li>
+          <strong>Resend</strong> delivers our emails, such as codes, password resets, invites and
+          moderation decisions. It receives your email address and the message.
         </li>
         {billing.onSale ? (
           <li>
@@ -344,7 +348,8 @@ export default function PrivacyPage() {
       <p>
         Passwords are hashed, connections are encrypted, and access to the database is limited to
         what the app needs. Avatars are re-encoded and stripped of location data before we store
-        them. If you find a security problem, please report it as described in our security policy.
+        them. If you find a security problem, please <Link href="/contact">contact us</Link> before
+        telling anyone else about it, so we can fix it first.
       </p>
 
       <h2>Changes</h2>

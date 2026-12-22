@@ -106,6 +106,15 @@ function createAuth() {
       }),
     },
     databaseHooks: {
+      session: {
+        delete: {
+          // Sign-out, "sign out other devices" and password resets: end live chats too.
+          after: async (session) => {
+            const { disconnect } = await import("./realtime");
+            await disconnect(session.userId);
+          },
+        },
+      },
       user: {
         create: {
           // Closed beta: a new account needs an invite code, carried in a cookie set by /invite so
@@ -138,7 +147,10 @@ function createAuth() {
     account: {
       accountLinking: {
         enabled: true,
-        trustedProviders: ["google", "discord"],
+        // Only providers that prove the email address. Discord also hands out addresses nobody has
+        // confirmed; trusting it would let a stranger's Discord account sign in as whoever owns
+        // that address here. Untrusted providers still join when they say the email is verified.
+        trustedProviders: ["google"],
         // Linking from Settings is done by someone already signed in, and their Discord email is
         // rarely the one they use here. Sign-in still only joins accounts with the same email.
         allowDifferentEmails: true,
@@ -195,6 +207,9 @@ function createAuth() {
     },
     plugins: [
       username({
+        // Renames go through Settings (cooldown, plan length, the page's address); a direct call to
+        // the update-user endpoint must not skip all that. Picking the first one is still allowed.
+        immutableUsername: true,
         minUsernameLength: USERNAME_MIN,
         maxUsernameLength: USERNAME_MAX,
         // Extra pages share the username namespace: their addresses can't be taken as usernames.

@@ -74,9 +74,8 @@ export default {
       if (request.headers.get("Upgrade") !== "websocket")
         return new Response("Expected a WebSocket", { status: 426 });
       // Only our own pages may open a socket with someone's ticket.
-      const origin = request.headers.get("Origin");
-      if (!origin || new URL(origin).host !== url.host)
-        return new Response("Forbidden", { status: 403 });
+      const origin = URL.parse(request.headers.get("Origin") ?? "");
+      if (origin?.host !== url.host) return new Response("Forbidden", { status: 403 });
       const userId = await ticketUser(url.searchParams.get("t"), env.BETTER_AUTH_SECRET);
       if (!userId) return new Response("Unauthorized", { status: 401 });
       return env.CHAT_HUB.getByName(userId).fetch(new Request("https://hub/socket", request));
