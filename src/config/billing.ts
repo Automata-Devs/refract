@@ -30,7 +30,7 @@ export const formatPrice = (amount: number) =>
 export const PLUS_PERKS = [
   {
     title: "A page that moves",
-    body: "Put a GIF or a video behind your page, and add a track visitors can play.",
+    body: "Put a GIF or a video behind your page instead of a still picture.",
   },
   {
     title: "Every effect",
@@ -64,7 +64,7 @@ export const PLUS_PERKS = [
 /** Always free, so the pricing page can say so. */
 export const FREE_PERKS = [
   "Every block type and every layout",
-  "Your own banner and background picture",
+  "Your own banner, background picture and music",
   "Snow, stars, a glowing name and other simple effects",
   `Analytics for the last ${historyLabel("free")}`,
   "Messages, badges and the Discord bot",

@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   if (!KINDS.includes(kind as (typeof KINDS)[number])) return fail("Unknown upload type");
   const plus = can(planOf(session.user), "plusLook");
   if (!plus && (PLUS_MEDIA_KINDS as readonly string[]).includes(kind as string)) {
-    return fail(`Music and your own cursor are part of ${billing.name}.`, 403);
+    return fail(`Your own cursor is part of ${billing.name}.`, 403);
   }
   if (!(file instanceof File) || file.size === 0) return fail("Choose a file");
   const spec = MEDIA_KINDS[kind as (typeof KINDS)[number]];

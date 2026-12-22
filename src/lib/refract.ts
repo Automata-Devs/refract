@@ -59,7 +59,7 @@ export function refractions(
     };
     return {
       name: `${base.name} in ${from.name} colours`,
-      theme: plus ? theme : { ...withoutPlus(theme), cursor: a.cursor, music: a.music },
+      theme: plus ? theme : { ...withoutPlus(theme), cursor: a.cursor },
     };
   });
 }

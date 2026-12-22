@@ -188,8 +188,8 @@ describe.skipIf(!hasDb)("Refract Prism purchases", async () => {
       effects: { cursor: string; tilt: boolean };
     };
     expect(shown.font).not.toBe("pixel");
-    expect(shown.music).toBeNull();
-    // A banner and simple effects are free, so they stay.
+    // A banner, music and simple effects are free, so they stay.
+    expect(shown.music).toEqual(theme.music);
     expect(shown.banner).toEqual(theme.banner);
     expect(shown.effects).toMatchObject({ cursor: "default", particles: "snow", tilt: false });
     expect(page?.extras.hideBranding).toBe(false);

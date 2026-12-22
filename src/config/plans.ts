@@ -3,8 +3,8 @@
  * Features ask `can(plan, "plusLook")` / `limit(plan, "profiles")`.
  *
  * Free keeps everything Refract is about: the page, links, themes, layouts, a banner, a background
- * picture, a few effects and analytics. Refract Prism adds the show (every effect and font, moving
- * backgrounds, music, an own cursor and a typed bio), more pages, a year of analytics with a download, its own share preview, password-locked pages
+ * picture, music, a few effects and analytics. Refract Prism adds the show (every effect and font, moving
+ * backgrounds, an own cursor and a typed bio), more pages, a year of analytics with a download, its own share preview, password-locked pages
  * and hiding the Refract badge. See lib/plus.ts for exactly which theme options.
  */
 export const PLANS = ["free", "plus"] as const;

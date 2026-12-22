@@ -881,9 +881,7 @@ export function AppearanceEditor({
             value={theme.banner?.key ?? null}
             onChange={(key) => set({ banner: key ? { key } : null })}
           />
-          {plus ? null : <PlusUpload what="Music and your own cursor" />}
           <MediaUpload
-            locked={!plus}
             kind="au"
             label="Music"
             hint="MP3, OGG or M4A. Only upload music you have the rights to share."
@@ -901,6 +899,7 @@ export function AppearanceEditor({
               onChange={(e) => set({ music: { ...theme.music!, title: e.target.value } })}
             />
           ) : null}
+          {plus ? null : <PlusUpload what="Cursor pictures" />}
           <MediaUpload
             locked={!plus}
             kind="cu"

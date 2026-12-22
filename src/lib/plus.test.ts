@@ -55,7 +55,6 @@ describe("Refract Prism theme features", () => {
       "3D tilt",
       "spotlight",
       "moving background",
-      "music",
     ]);
   });
 
@@ -67,7 +66,7 @@ describe("Refract Prism theme features", () => {
     expect(free.mode).toBe("light");
     expect(free.banner).toEqual(t.banner);
     expect(free.cursor).toBeNull();
-    expect(free.music).toBeNull();
+    expect(free.music).toEqual(t.music);
     expect(free.background.type).not.toBe("media");
     // Still a valid theme.
     expect(readTheme(free)).toEqual(free);
@@ -89,8 +88,8 @@ describe("Refract Prism theme features", () => {
   });
 
   it("knows which uploads need Prism", () => {
-    const paid = ["bg-x.gif", "bg-x.mp4", "bg-x.webm", "au-x.mp3", "cu-x.png"];
-    const free = ["bg-x.webp", "bg-x.jpg", "bn-x.gif", "im-x.gif", "av-x.webp"];
+    const paid = ["bg-x.gif", "bg-x.mp4", "bg-x.webm", "cu-x.png"];
+    const free = ["bg-x.webp", "bg-x.jpg", "bn-x.gif", "im-x.gif", "av-x.webp", "au-x.mp3"];
     expect(paid.filter((k) => !isPlusMedia(k))).toEqual([]);
     expect(free.filter(isPlusMedia)).toEqual([]);
   });

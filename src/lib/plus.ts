@@ -4,8 +4,8 @@ import { defaultTheme, type Theme } from "@/lib/validation/theme";
 
 /**
  * Which parts of a theme need Refract Prism. A free page should look finished, so colours, layouts,
- * templates, a banner, a background picture and a few of each effect are free. Prism is the show:
- * everything that moves or plays, every effect and font, and the owner's own cursor.
+ * templates, a banner, a background picture, music and a few of each effect are free. Prism is the
+ * show: moving backgrounds, every effect and font, and the owner's own cursor.
  */
 
 export const FREE_FONTS = ["geist", "serif", "mono", "grotesk", "rounded", "condensed"] as const;
@@ -26,7 +26,7 @@ export const isPlusEffect = <K extends TieredEffect>(key: K, value: Theme["effec
   !(FREE_EFFECTS[key] as readonly string[]).includes(value);
 
 /** Uploads that are Refract Prism whatever the file. Backgrounds only are when they move. */
-export const PLUS_MEDIA_KINDS = ["au", "cu"] as const;
+export const PLUS_MEDIA_KINDS = ["cu"] as const;
 export const isPlusMedia = (key: string) =>
   (PLUS_MEDIA_KINDS as readonly string[]).includes(mediaKind(key)) ||
   (mediaKind(key) === "bg" && isMoving(key));
@@ -48,7 +48,6 @@ export function plusFeaturesIn(theme: Theme): string[] {
   if (fx.tilt) out.push("3D tilt");
   if (fx.spotlight) out.push("spotlight");
   if (movingBackground(theme)) out.push("moving background");
-  if (theme.music) out.push("music");
   return out;
 }
 
@@ -65,7 +64,6 @@ export function withoutPlus(theme: Theme): Theme {
     font: isPlusFont(theme.font) ? defaultTheme.font : theme.font,
     background: movingBackground(theme) ? defaultTheme.background : theme.background,
     cursor: null,
-    music: null,
     style:
       theme.style.heading && isPlusFont(theme.style.heading)
         ? { ...theme.style, heading: null }

@@ -109,7 +109,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                     : `Subscription renews ${when(live.currentPeriodEnd)}.`
                   : gift
                     ? "A gift from the Refract team. Enjoy!"
-                    : "One page with every block and layout, a banner, a background picture and simple effects."}
+                    : "One page with every block and layout, a banner, a background picture, music and simple effects."}
             </p>
           </div>
           {live || hasHistory ? (

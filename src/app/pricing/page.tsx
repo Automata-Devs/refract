@@ -16,7 +16,7 @@ import { CURSORS, FONTS, LAYOUTS, NAME_EFFECTS, PARTICLES, TRAILS } from "@/lib/
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `${site.name} is free. ${billing.name} adds video backgrounds, music, every effect and font, and more pages.`,
+  description: `${site.name} is free. ${billing.name} adds video backgrounds, your own cursor, every effect and font, and more pages.`,
   alternates: { canonical: "/pricing" },
 };
 
@@ -34,9 +34,8 @@ const GROUPS: { title: string; rows: [string, Cell, Cell][] }[] = [
   {
     title: "Your look",
     rows: [
-      ["Background picture and banner", true, true],
+      ["Background picture, banner and music", true, true],
       ["GIF and video backgrounds", can("free", "plusLook"), can("plus", "plusLook")],
-      ["Music on your page", can("free", "plusLook"), can("plus", "plusLook")],
       ["Your own cursor", can("free", "plusLook"), can("plus", "plusLook")],
       ["A bio that types itself", can("free", "plusLook"), can("plus", "plusLook")],
       ["Name effects", ...effect("name", NAME_EFFECTS)],
@@ -105,7 +104,7 @@ export default function PricingPage() {
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-pretty text-ink-300">
           {billing.onSale
-            ? `A free page is a finished page. ${billing.name} adds the show: video backgrounds, music, your own cursor and every effect. You pay once and keep it.`
+            ? `A free page is a finished page. ${billing.name} adds the show: video backgrounds, your own cursor, a bio that types itself and every effect. You pay once and keep it.`
             : `${billing.name} isn't on sale yet. During the beta every account gets all of it for free.`}
         </p>
 

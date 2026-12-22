@@ -197,8 +197,8 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: billing.onSale ? (
       <>
         Yes. Your page, every block, analytics and messages are free, with no card needed.{" "}
-        {billing.name} ({formatPrice(billing.price)} once) adds video backgrounds, music, your own
-        cursor, every effect and font, and up to {PLUS_PAGES} pages.{" "}
+        {billing.name} ({formatPrice(billing.price)} once) adds video backgrounds, your own cursor,
+        every effect and font, and up to {PLUS_PAGES} pages.{" "}
         <Link href="/pricing" className="underline underline-offset-2 hover:text-ink-100">
           See pricing
         </Link>
