@@ -2,6 +2,7 @@ import { Check, Minus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BadgeArt } from "@/components/profile/badges";
 import { PrismDemo } from "@/components/site/prism-demo";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
@@ -136,7 +137,10 @@ export default function PricingPage() {
                     </span>
                   </th>
                   <th scope="col" className="w-[30%] pb-5 pl-3 font-normal">
-                    <span className="block text-sm text-ink-300">{billing.name}</span>
+                    <span className="flex items-center gap-1.5 text-sm text-ink-300 max-sm:flex-col max-sm:items-start">
+                      <BadgeArt badge="prism" className="size-4 shrink-0" />
+                      {billing.name}
+                    </span>
                     <span className="font-display text-3xl leading-none tracking-tight sm:text-5xl">
                       {formatPrice(billing.price)}
                     </span>

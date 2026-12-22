@@ -1,5 +1,6 @@
 import { Check, CircleAlert, PartyPopper } from "lucide-react";
 import type { Metadata } from "next";
+import { BadgeArt } from "@/components/profile/badges";
 import { PlusTag } from "@/components/plus-tag";
 import { site } from "@/config/site";
 import { billing, formatPrice, PLUS_PERKS } from "@/config/billing";
@@ -97,7 +98,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs text-ink-400">Your plan</p>
-            <h2 id="plan-heading" className="mt-1 font-display text-3xl tracking-tight">
+            <h2
+              id="plan-heading"
+              className="mt-1 flex items-center gap-2 font-display text-3xl tracking-tight"
+            >
+              {plan === "plus" ? <BadgeArt badge="prism" className="size-7" /> : null}
               {plan === "plus" ? billing.name : "Free"}
             </h2>
             <p className="mt-1.5 text-sm text-ink-400">
