@@ -1,4 +1,4 @@
-// Proposal, not used by the bot yet: solid icons in the way Discord draws its own, lit through a prism. One chunky
+// Proposal, not used by the bot yet: one set of drawings in three styles (STYLES): Refract's glass, Discord's solid, and a mix. One chunky
 // shape on a 24 grid with the detail cut out of it. Under each sits the same outline in dark grey,
 // so the cut-outs and edge stay clear in the light theme and disappear into the dark one.
 //
@@ -144,22 +144,50 @@ const stroke = ([d, w], color, extra = 0) =>
 
 /** Refract's violet, a step lighter so it stays bright on Discord's dark theme and on its buttons. */
 const VIOLET = "#b3a6ff";
+const ALL = "M-6 -6H40V30H-6Z";
+/** The prism cut: one slanted line at the same angle in every icon. `x` moves it per icon. */
+const past = (x) => `M${17.1 + x} -6H40V30H${6.9 + x}Z`;
 
-/**
- * The twist: every icon is lit through a prism. Past one slanted line, at the same angle in all of
- * them, white turns to violet. `x` moves the line where the middle isn't the best place for it.
- */
-export function svg(name, icon) {
-  const { f = [], k = [], c = [], cf = [], t = "", x = 0 } = icon;
-  const E = 1.5;
-  const place = `translate(12 12) scale(.96) translate(-12 -12) ${t}`;
-  const under =
-    f.map((d) => `<path d="${d}" fill="${EDGE}" stroke="${EDGE}" stroke-width="${E}"/>`).join("") +
-    k.map((s) => stroke(s, EDGE, E)).join("");
+/** Solid shape with its details cut out, as Discord draws icons. */
+function solid(id, { f = [], k = [], c = [], cf = [] }, place, paint) {
   const shape =
     f.map((d) => `<path d="${d}" fill="#fff"/>`).join("") +
     k.map((s) => stroke(s, "#fff")).join("") +
     c.map((s) => stroke(s, "#000")).join("") +
     cf.map((d) => `<path d="${d}" fill="#000"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><mask id="${name}" maskUnits="userSpaceOnUse" x="-6" y="-6" width="36" height="36"><g transform="${place}">${shape}</g></mask><g transform="${place}">${under}</g><g mask="url(#${name})"><path d="M-6 -6H30V30H-6Z" fill="#fff"/><path d="M${17.1 + x} -6H40V30H${6.9 + x}Z" fill="${VIOLET}"/></g></svg>`;
+  return `<mask id="${id}m" maskUnits="userSpaceOnUse" x="-6" y="-6" width="46" height="36"><g transform="${place}">${shape}</g></mask><g mask="url(#${id}m)">${paint}</g>`;
+}
+
+/** The site's soft glass: a white outline, light caught in the glass behind it, details in line. */
+function glass(id, { f = [], k = [], c = [], cf = [] }, place) {
+  const LINE = 1.9;
+  const panes = f
+    .map(
+      (d, n) =>
+        `<clipPath id="${id}p${n}"><path d="${d}"/></clipPath><path d="${d}" fill="url(#${id}g)"/><path d="${d}" clip-path="url(#${id}p${n})" stroke="#fff" stroke-width="${LINE * 2}"/>`,
+    )
+    .join("");
+  return `<linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="6" y1="1" x2="18" y2="23"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="${VIOLET}" stop-opacity=".55"/><stop offset="1" stop-color="#8f7bff" stop-opacity=".85"/></linearGradient><g transform="${place}">${panes}${k.map(([d, w]) => stroke([d, Math.min(w, 2.2)], "#fff")).join("")}${c.map(([d, w]) => stroke([d, w > 2.7 ? 2.4 : Math.min(w, LINE)], "#fff")).join("")}${cf.map((d) => `<path d="${d}" fill="#fff"/>`).join("")}</g>`;
+}
+
+export const STYLES = {
+  refract: (id, icon, place) => glass(id, icon, place),
+  discord: (id, icon, place) => solid(id, icon, place, `<path d="${ALL}" fill="#fff"/>`),
+  mix: (id, icon, place) =>
+    solid(
+      id,
+      icon,
+      place,
+      `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="14" y1="2" x2="18" y2="22"><stop stop-color="#d9d2ff"/><stop offset="1" stop-color="#8f7bff"/></linearGradient><path d="${ALL}" fill="#fff"/><path d="${past(icon.x ?? 0)}" fill="url(#${id}v)"/>`,
+    ),
+};
+
+export function svg(name, icon, style = "mix") {
+  const { f = [], k = [], t = "" } = icon;
+  const E = 1.5;
+  const place = `translate(12 12) scale(.96) translate(-12 -12) ${t}`;
+  const under =
+    f.map((d) => `<path d="${d}" fill="${EDGE}" stroke="${EDGE}" stroke-width="${E}"/>`).join("") +
+    k.map((s) => stroke(s, EDGE, E)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="${place}">${under}</g>${STYLES[style](`${style}-${name}`, icon, place)}</svg>`;
 }
