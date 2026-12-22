@@ -11,11 +11,18 @@ import { billing } from "@/config/billing";
 import { cn } from "@/lib/cn";
 import { contrast } from "@/lib/color";
 import { patternSwatch } from "@/lib/pattern";
-import { isPlusEffect, isPlusFont, listFeatures, plusFeaturesIn } from "@/lib/plus";
+import {
+  isPlusEffect,
+  isPlusFont,
+  listFeatures,
+  plusFeaturesIn,
+  type TieredEffect,
+} from "@/lib/plus";
 import { FONT_LABELS, FONT_VARS, HEAD_WEIGHT, swatchBackground, themeVars } from "@/lib/themes";
 import {
   AVATAR_FRAMES,
   AVATAR_SHAPES,
+  BIO_EFFECTS,
   BUTTON_SHADOWS,
   BUTTON_SHAPES,
   BUTTONS,
@@ -225,10 +232,7 @@ export function AppearanceEditor({
   const locked = plus ? [] : plusFeaturesIn(theme);
   const name = data.displayName.trim() || data.slug;
   // Premium options stay pickable on the free plan so people can preview them.
-  const opt = <K extends "name" | "particles" | "cursor" | "trail">(
-    key: K,
-    v: Theme["effects"][K],
-  ) => ({
+  const opt = <K extends TieredEffect>(key: K, v: Theme["effects"][K]) => ({
     value: v,
     label: !plus && isPlusEffect(key, v) ? `${LABELS[v]} (${billing.name})` : LABELS[v],
   });
@@ -406,12 +410,11 @@ export function AppearanceEditor({
           />
           {uploadingBg || bg.type === "media" ? (
             <div className="grid gap-4">
-              {plus ? null : <PlusUpload what="Uploaded backgrounds" />}
               <MediaUpload
-                locked={!plus}
+                stills={!plus}
                 kind="bg"
                 label="Background file"
-                hint="An image, GIF or short muted video (MP4 or WebM)."
+                hint={plus ? "An image, GIF or short muted video (MP4 or WebM)." : "An image."}
                 value={bg.type === "media" ? bg.key : null}
                 onChange={(key) => {
                   setUploadingBg(!key);
@@ -427,6 +430,7 @@ export function AppearanceEditor({
                   });
                 }}
               />
+              {plus ? null : <PlusUpload what="GIF and video backgrounds" />}
               {bg.type === "media" ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Slider
@@ -805,6 +809,14 @@ export function AppearanceEditor({
               onChange={(name) => setFx({ name })}
             />
           </Field>
+          <Field label="Bio effect">
+            <Select
+              label="Bio effect"
+              value={effects.bio}
+              options={BIO_EFFECTS.map((v) => opt("bio", v))}
+              onChange={(bio) => setFx({ bio })}
+            />
+          </Field>
           <Field label="Particles">
             <Select
               label="Particles"
@@ -831,7 +843,8 @@ export function AppearanceEditor({
           </Field>
         </div>
         <p className="-mt-3 text-sm text-ink-300">
-          Cursor effects only show on your live page, with a mouse.
+          Cursor effects only show on your live page, with a mouse. A typed bio shows one line at a
+          time, so give it a few lines.
         </p>
         <div className="grid gap-5">
           <Switch
@@ -855,21 +868,20 @@ export function AppearanceEditor({
         <section aria-labelledby="media-heading" className="grid gap-5">
           <div>
             <h2 id="media-heading" className="font-medium">
-              Banner and music
+              Banner, music and cursor
             </h2>
             <p className="mt-1 text-sm text-ink-300">
               Music never plays by itself: visitors get a play button.
             </p>
           </div>
-          {plus ? null : <PlusUpload what="Banners and music" />}
           <MediaUpload
-            locked={!plus}
             kind="bn"
             label="Banner"
             hint="A wide image or GIF across the top of your page."
             value={theme.banner?.key ?? null}
             onChange={(key) => set({ banner: key ? { key } : null })}
           />
+          {plus ? null : <PlusUpload what="Music and your own cursor" />}
           <MediaUpload
             locked={!plus}
             kind="au"
@@ -889,6 +901,14 @@ export function AppearanceEditor({
               onChange={(e) => set({ music: { ...theme.music!, title: e.target.value } })}
             />
           ) : null}
+          <MediaUpload
+            locked={!plus}
+            kind="cu"
+            label="Your own cursor"
+            hint="A small square picture, see-through if you like. Its top left corner is the tip. It replaces the cursor picked under Motion."
+            value={theme.cursor?.key ?? null}
+            onChange={(key) => set({ cursor: key ? { key } : null })}
+          />
         </section>
         <section
           aria-labelledby="entrance-heading"

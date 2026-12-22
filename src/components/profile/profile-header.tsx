@@ -11,6 +11,7 @@ import { Badges } from "./badges";
 import { LivePresence } from "./presence";
 import { MusicPlayer } from "./music-player";
 import { SocialRow } from "./social-row";
+import { TypedBio } from "./typed-bio";
 import { editable, type ProfileViewData } from "./types";
 
 const visibleBadges = (data: ProfileViewData) =>
@@ -270,15 +271,17 @@ function Bio({
   className?: string;
 }) {
   if (!data.bio) return null;
+  const typed = data.theme.motion && data.theme.effects.bio === "typewriter";
   return (
     <p
       className={cn(
         "text-[0.9375em] leading-relaxed break-words whitespace-pre-line text-(--p-muted)",
+        typed && "relative w-full",
         className,
       )}
       {...editable(preview, "bio")}
     >
-      {data.bio}
+      {typed ? <TypedBio text={data.bio} /> : data.bio}
     </p>
   );
 }

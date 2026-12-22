@@ -65,6 +65,8 @@ export const LINK_HOVERS = ["lift", "glow", "shine", "none"] as const;
 export const CURSORS = ["default", "dot", "ring", "glow", "crosshair"] as const;
 export const TRAILS = ["none", "sparkle", "comet", "bubbles", "hearts"] as const;
 export const NAME_EFFECTS = ["none", "typewriter", "glitch", "gradient", "glow", "wave"] as const;
+/** How the bio shows: all at once, or typed out a line at a time. */
+export const BIO_EFFECTS = ["none", "typewriter"] as const;
 export const PARTICLES = [
   "none",
   "snow",
@@ -116,6 +118,7 @@ export const effectsSchema = z.object({
   cursor: z.enum(CURSORS).catch("default").default("default"),
   trail: z.enum(TRAILS).catch("none").default("none"),
   name: z.enum(NAME_EFFECTS).catch("none").default("none"),
+  bio: z.enum(BIO_EFFECTS).catch("none").default("none"),
   particles: z.enum(PARTICLES).catch("none").default("none"),
   avatarFrame: z.enum(AVATAR_FRAMES).catch("gradient").default("gradient"),
   avatarShape: z.enum(AVATAR_SHAPES).catch("circle").default("circle"),
@@ -161,6 +164,12 @@ export const themeSchema = z.object({
   effects: effectsSchema.prefault({}),
   banner: z
     .object({ key: mediaKey("bn") })
+    .nullable()
+    .catch(null)
+    .default(null),
+  /** An uploaded picture used as the mouse pointer. Replaces `effects.cursor` while it's set. */
+  cursor: z
+    .object({ key: mediaKey("cu") })
     .nullable()
     .catch(null)
     .default(null),

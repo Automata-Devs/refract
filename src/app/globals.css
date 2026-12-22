@@ -509,6 +509,11 @@
     border-color: transparent;
   }
 }
+.p-caret {
+  margin-left: 0.1em;
+  border-right: 2px solid var(--accent);
+  animation: p-caret 0.9s step-end infinite;
+}
 .p-name-glitch {
   position: relative;
 }
@@ -570,6 +575,10 @@
   html[data-cursor] * {
     cursor: none !important;
   }
+}
+html[data-pointer],
+html[data-pointer] * {
+  cursor: var(--p-pointer) !important;
 }
 .p-cursor {
   position: fixed;

@@ -261,16 +261,16 @@ export function Looks({
 }) {
   const [turn, setTurn] = useState<number | null>(null);
   const content = withFiller(data);
-  const { motion, banner, music, enter } = theme;
+  const { motion, banner, cursor, music, enter } = theme;
   const mixes = useMemo(
     () =>
       turn === null
         ? []
-        : refractions({ motion, banner, music, enter } as Theme, turn, {
+        : refractions({ motion, banner, cursor, music, enter } as Theme, turn, {
             plus,
             photo: !!data.avatarKey,
           }),
-    [turn, motion, banner, music, enter, plus, data.avatarKey],
+    [turn, motion, banner, cursor, music, enter, plus, data.avatarKey],
   );
   const shown = TEMPLATES.filter((t) => audience === "all" || t.for.includes(audience));
   return (
@@ -348,7 +348,7 @@ export function Looks({
         ))}
       </ul>
       <p className="text-xs text-ink-400">
-        Your banner, music, enter screen and motion setting stay as they are.
+        Your banner, cursor picture, music, enter screen and motion setting stay as they are.
       </p>
     </>
   );

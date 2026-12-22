@@ -1,23 +1,23 @@
 import { billing } from "@/config/billing";
 import { can } from "@/config/plans";
-import { PLUS_MEDIA_KINDS } from "@/lib/plus";
+import { isPlusMedia, PLUS_MEDIA_KINDS } from "@/lib/plus";
 import { bannedNow } from "@/server/bans";
 import { planOf } from "@/server/billing";
 import { NextResponse } from "next/server";
 import { imageInfo, stripJpegMetadata } from "@/lib/image";
-import { gifSize, MEDIA_KINDS, type MediaKind, sniff, stripId3 } from "@/lib/media";
+import { gifSize, MEDIA_KINDS, type MediaKind, pngSize, sniff, stripId3 } from "@/lib/media";
 import { audit, recentActions } from "@/server/audit";
 import { newMediaKey, putMedia } from "@/server/media";
 import { screenImage } from "@/server/automod";
 import { getSession } from "@/server/session";
 
 const UPLOADS_PER_DAY = 25;
-const KINDS = ["bg", "bn", "au", "im"] as const satisfies readonly MediaKind[];
+const KINDS = ["bg", "bn", "au", "cu", "im"] as const satisfies readonly MediaKind[];
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 /**
- * Uploads a background, banner, music track or image. A route handler rather than a server
+ * Uploads a background, banner, music track, cursor or image. A route handler rather than a server
  * action because server action bodies are capped at 1 MB. Returns the new key; the caller then
  * saves it into the theme or a block, which checks the key belongs to the same user.
  */
@@ -34,11 +34,9 @@ export async function POST(req: Request) {
   const kind = form?.get("kind");
   const file = form?.get("file");
   if (!KINDS.includes(kind as (typeof KINDS)[number])) return fail("Unknown upload type");
-  if (
-    (PLUS_MEDIA_KINDS as readonly string[]).includes(kind as string) &&
-    !can(planOf(session.user), "plusLook")
-  ) {
-    return fail(`Backgrounds, banners and music are part of ${billing.name}.`, 403);
+  const plus = can(planOf(session.user), "plusLook");
+  if (!plus && (PLUS_MEDIA_KINDS as readonly string[]).includes(kind as string)) {
+    return fail(`Music and your own cursor are part of ${billing.name}.`, 403);
   }
   if (!(file instanceof File) || file.size === 0) return fail("Choose a file");
   const spec = MEDIA_KINDS[kind as (typeof KINDS)[number]];
@@ -54,7 +52,16 @@ export async function POST(req: Request) {
   if (!format || !(spec.formats as readonly string[]).includes(format)) {
     return fail(`That file type isn't supported for a ${spec.label}.`);
   }
-  if (format === "jpg" || format === "webp") {
+  if (!plus && isPlusMedia(`${kind}-.${format}`)) {
+    return fail(`GIF and video backgrounds are part of ${billing.name}. Pictures are free.`, 403);
+  }
+  if (format === "png" || kind === "cu") {
+    const size = format === "png" ? pngSize(bytes) : imageInfo(bytes);
+    // Browsers ignore cursors larger than this.
+    if (!size?.width || !size.height || size.width > 128 || size.height > 128) {
+      return fail("A cursor can be up to 128 pixels on each side.");
+    }
+  } else if (format === "jpg" || format === "webp") {
     const info = imageInfo(bytes);
     if (!info || info.width > 4096 || info.height > 4096) {
       return fail("That image couldn't be processed. Try a JPG or PNG under 4096 pixels.");
@@ -72,7 +79,7 @@ export async function POST(req: Request) {
   const key = newMediaKey(kind as MediaKind, format);
   // Images are checked by AI before they're stored. Video and audio aren't checked automatically;
   // people can still report them.
-  if (format === "jpg" || format === "webp" || format === "gif") {
+  if (format === "jpg" || format === "webp" || format === "png" || format === "gif") {
     const mime = format === "jpg" ? "image/jpeg" : `image/${format}`;
     const refused = await screenImage(session.user, bytes, mime, { mediaKey: key });
     if (refused) return fail(refused, 422);

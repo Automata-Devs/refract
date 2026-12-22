@@ -170,10 +170,13 @@ function step(kind: Effects["particles"], p: Particle, w: number, h: number) {
 export function ProfileEffects({
   effects,
   accent,
+  cursorUrl,
   contained = false,
 }: {
   effects: Effects;
   accent: string;
+  /** The owner's own pointer picture. Replaces `effects.cursor`. */
+  cursorUrl?: string;
   /** Inside the dashboard preview: particles only, sized to the parent. */
   contained?: boolean;
 }) {
@@ -182,7 +185,21 @@ export function ProfileEffects({
   const cursor = useRef<HTMLDivElement>(null);
   const { particles, trail } = effects;
   const pointerFx = !contained;
-  const customCursor = pointerFx && effects.cursor !== "default" && effects.cursor !== "crosshair";
+  const pointer = cursorUrl ? "default" : effects.cursor;
+  const customCursor = pointerFx && pointer !== "default" && pointer !== "crosshair";
+
+  // The browser draws this one itself, so it never lags behind the mouse. It isn't motion, so it
+  // also shows for visitors who prefer less of that.
+  useEffect(() => {
+    if (!pointerFx || !cursorUrl) return;
+    const root = document.documentElement;
+    root.style.setProperty("--p-pointer", `url("${cursorUrl}") 0 0, auto`);
+    root.dataset.pointer = "";
+    return () => {
+      root.style.removeProperty("--p-pointer");
+      delete root.dataset.pointer;
+    };
+  }, [pointerFx, cursorUrl]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -300,8 +317,8 @@ export function ProfileEffects({
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const card = document.querySelector<HTMLElement>("[data-profile-card]");
     const dot = cursor.current;
-    if (customCursor) document.documentElement.dataset.cursor = effects.cursor;
-    if (effects.cursor === "crosshair") document.documentElement.style.cursor = "crosshair";
+    if (customCursor) document.documentElement.dataset.cursor = pointer;
+    if (pointer === "crosshair") document.documentElement.style.cursor = "crosshair";
     let raf = 0;
     let x = -100;
     let y = -100;
@@ -337,7 +354,7 @@ export function ProfileEffects({
       document.documentElement.style.cursor = "";
       if (card) card.style.transform = "";
     };
-  }, [pointerFx, customCursor, effects.cursor, effects.tilt, effects.spotlight]);
+  }, [pointerFx, customCursor, pointer, effects.tilt, effects.spotlight]);
 
   return (
     <>
@@ -351,7 +368,7 @@ export function ProfileEffects({
         <canvas ref={trailCanvas} aria-hidden className="pointer-events-none fixed inset-0 z-50" />
       ) : null}
       {customCursor ? (
-        <div ref={cursor} aria-hidden className={`p-cursor p-cursor-${effects.cursor}`} />
+        <div ref={cursor} aria-hidden className={`p-cursor p-cursor-${pointer}`} />
       ) : null}
     </>
   );

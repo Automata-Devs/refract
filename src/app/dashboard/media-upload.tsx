@@ -6,7 +6,14 @@ import { useId, useRef, useState } from "react";
 import { acceptFor, isVideo, MEDIA_KINDS, type MediaKind } from "@/lib/media";
 
 /** Longest side, in pixels, that still images are scaled down to before upload. */
-const MAX_SIDE: Record<MediaKind, number> = { av: 640, bg: 2400, bn: 1800, au: 0, im: 1600 };
+const MAX_SIDE: Record<MediaKind, number> = {
+  av: 640,
+  bg: 2400,
+  bn: 1800,
+  au: 0,
+  cu: 48,
+  im: 1600,
+};
 
 /**
  * Re-encodes still images in the browser: smaller files, and the canvas drops EXIF data such as
@@ -27,6 +34,11 @@ async function prepare(file: File, kind: MediaKind): Promise<Blob> {
     new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
   const webp = await encode("image/webp");
   if (webp?.type === "image/webp") return webp;
+  if (kind === "cu") {
+    // JPEG would fill the see-through parts in.
+    const png = await encode("image/png");
+    if (png) return png;
+  }
   const jpeg = await encode("image/jpeg");
   if (!jpeg) throw new Error("encode failed");
   return jpeg;
@@ -50,6 +62,7 @@ export function MediaUpload({
   onChange,
   hint,
   locked,
+  stills,
 }: {
   kind: MediaKind;
   label: string;
@@ -58,6 +71,8 @@ export function MediaUpload({
   hint?: string;
   /** Uploading is off (a Refract Prism upload on the free plan); removing still works. */
   locked?: boolean;
+  /** Pictures only: GIFs and videos need Refract Prism here. */
+  stills?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -81,7 +96,11 @@ export function MediaUpload({
               <video src={`/media/${value}`} muted className="size-full object-cover" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/media/${value}`} alt="" className="size-full object-cover" />
+              <img
+                src={`/media/${value}`}
+                alt=""
+                className={kind === "cu" ? "max-h-12" : "size-full object-cover"}
+              />
             )}
           </span>
         ) : null}
@@ -113,7 +132,7 @@ export function MediaUpload({
           ref={input}
           type="file"
           hidden
-          accept={acceptFor(kind)}
+          accept={acceptFor(kind, stills)}
           aria-label={`${label} file`}
           onChange={async (e) => {
             const file = e.target.files?.[0];

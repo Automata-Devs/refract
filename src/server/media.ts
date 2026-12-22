@@ -42,7 +42,7 @@ export async function deleteMedia(key: string | null | undefined) {
 /** Every media key mentioned in a value (theme, block data), wherever it's nested. */
 export function keysIn(value: unknown): string[] {
   const text = JSON.stringify(value ?? null);
-  return [...text.matchAll(/"((?:av|bg|bn|au|im)-[0-9a-f-]{36}\.[a-z0-9]{3,4})"/g)]
+  return [...text.matchAll(/"((?:av|bg|bn|au|cu|im)-[0-9a-f-]{36}\.[a-z0-9]{3,4})"/g)]
     .map((m) => m[1])
     .filter((k) => MEDIA_KEY.test(k));
 }

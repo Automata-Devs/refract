@@ -1,4 +1,4 @@
-import { limit } from "./plans";
+import { historyLabel, limit } from "./plans";
 
 /**
  * Refract Prism is sold through Polar (polar.sh), the merchant of record: it charges the card,
@@ -23,26 +23,50 @@ export const formatPrice = (amount: number) =>
     maximumFractionDigits: amount % 1 ? 2 : 0,
   }).format(amount);
 
-/** What Refract Prism adds, for the pricing and billing pages. Keep in step with config/plans.ts. */
+/**
+ * What Refract Prism adds, most wanted first: the homepage shows the first few. Keep in step with
+ * config/plans.ts and lib/plus.ts.
+ */
 export const PLUS_PERKS = [
   {
-    title: "Premium effects",
-    body: "Cursors, cursor trails, particles, name effects, 3D tilt and spotlight.",
+    title: "A page that moves",
+    body: "Put a GIF or a video behind your page, and add a track visitors can play.",
   },
-  { title: "Every font", body: "Eight more typefaces on top of the four free ones." },
   {
-    title: "Your own media",
-    body: "Upload an image or video background, a banner and a music track.",
+    title: "Every effect",
+    body: "All the name effects, particles, cursors and trails, plus 3D tilt and a spotlight.",
   },
-  { title: "Up to 5 pages", body: "Free accounts get one page." },
-  { title: "No Refract badge", body: "Hide the logo at the bottom of your page." },
+  {
+    title: "Your own cursor",
+    body: "Upload a small picture and it becomes the mouse pointer on your page.",
+  },
+  {
+    title: "A bio that types itself",
+    body: "Your lines appear one after another, letter by letter.",
+  },
+  { title: "Every font", body: "Pixel, retro, handwritten and the rest of the display fonts." },
+  {
+    title: `Up to ${limit("plus", "profiles")} pages`,
+    body: "Each with its own address, links and look, all on one account.",
+  },
+  {
+    title: "Your name, not ours",
+    body: "Hide the Refract logo, and choose the title, text and picture people see when you share your link.",
+  },
+  { title: "Private pages", body: "Lock a whole page behind a password." },
+  {
+    title: `${historyLabel("plus")} of analytics`,
+    body: `Free pages keep ${historyLabel("free")}. You can also download your numbers.`,
+  },
+  { title: "The Prism badge", body: "It sits next to your name. Take it off if you'd rather not." },
 ] as const;
 
 /** Always free, so the pricing page can say so. */
 export const FREE_PERKS = [
-  "Every block type, links and socials",
-  "Templates, colours and the four core fonts",
-  "Analytics for the last 30 days",
+  "Every block type and every layout",
+  "Your own banner and background picture",
+  "Snow, stars, a glowing name and other simple effects",
+  `Analytics for the last ${historyLabel("free")}`,
   "Messages, badges and the Discord bot",
 ] as const;
 

@@ -9,6 +9,8 @@ export const MEDIA_KINDS = {
   bg: { label: "background", formats: ["webp", "jpg", "gif", "mp4", "webm"], maxBytes: 20 << 20 },
   bn: { label: "banner", formats: ["webp", "jpg", "gif"], maxBytes: 8 << 20 },
   au: { label: "music", formats: ["mp3", "ogg", "m4a"], maxBytes: 15 << 20 },
+  /** Kept as a PNG where the browser can't make WebP, so see-through parts stay see-through. */
+  cu: { label: "cursor", formats: ["webp", "png"], maxBytes: 1 << 20 },
   im: { label: "image", formats: ["webp", "jpg", "gif"], maxBytes: 8 << 20 },
 } as const;
 
@@ -18,6 +20,7 @@ export type MediaFormat = (typeof MEDIA_KINDS)[MediaKind]["formats"][number];
 export const MEDIA_TYPES: Record<MediaFormat, string> = {
   webp: "image/webp",
   jpg: "image/jpeg",
+  png: "image/png",
   gif: "image/gif",
   mp4: "video/mp4",
   webm: "video/webm",
@@ -26,7 +29,8 @@ export const MEDIA_TYPES: Record<MediaFormat, string> = {
   m4a: "audio/mp4",
 };
 
-export const MEDIA_KEY = /^(av|bg|bn|au|im)-[0-9a-f-]{36}\.(webp|jpg|gif|mp4|webm|mp3|ogg|m4a)$/;
+export const MEDIA_KEY =
+  /^(av|bg|bn|au|cu|im)-[0-9a-f-]{36}\.(webp|jpg|png|gif|mp4|webm|mp3|ogg|m4a)$/;
 
 /**
  * Where a stored file is served. Made-up profiles on the marketing pages use pictures from
@@ -37,12 +41,16 @@ export const mediaUrl = (key: string) => (key.startsWith("/samples/") ? key : `/
 export const mediaKind = (key: string) => key.slice(0, 2) as MediaKind;
 export const mediaFormat = (key: string) => key.slice(key.lastIndexOf(".") + 1) as MediaFormat;
 export const isVideo = (key: string) => /\.(mp4|webm)$/.test(key);
+/** Whether a stored file moves: a video or a GIF. */
+export const isMoving = (key: string) => /\.(gif|mp4|webm)$/.test(key);
 
-/** Which accept= list a file input should offer for a kind. */
-export function acceptFor(kind: MediaKind) {
-  const f = MEDIA_KINDS[kind].formats as readonly string[];
+/** Which accept= list a file input should offer for a kind; `stills` leaves out GIFs and video. */
+export function acceptFor(kind: MediaKind, stills = false) {
+  const f = (MEDIA_KINDS[kind].formats as readonly string[]).filter(
+    (x) => !stills || !isMoving(`.${x}`),
+  );
   return [
-    f.includes("jpg") ? "image/jpeg,image/png,image/webp,image/avif" : "",
+    f.includes("webp") ? "image/jpeg,image/png,image/webp,image/avif" : "",
     f.includes("gif") ? "image/gif" : "",
     f.includes("mp4") ? "video/mp4,video/webm" : "",
     f.includes("mp3") ? "audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,.m4a" : "",
@@ -58,6 +66,7 @@ const ascii = (b: Uint8Array, o: number, n: number) =>
 export function sniff(b: Uint8Array): MediaFormat | null {
   if (ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WEBP") return "webp";
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b[0] === 0x89 && ascii(b, 1, 7) === "PNG\r\n\x1a\n") return "png";
   if (ascii(b, 0, 6) === "GIF87a" || ascii(b, 0, 6) === "GIF89a") return "gif";
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return "webm";
   if (ascii(b, 4, 4) === "ftyp") {
@@ -73,6 +82,13 @@ export function sniff(b: Uint8Array): MediaFormat | null {
 /** GIF logical screen size, for rejecting absurd dimensions. */
 export function gifSize(b: Uint8Array) {
   return { width: b[6] | (b[7] << 8), height: b[8] | (b[9] << 8) };
+}
+
+/** PNG size, from the header chunk every PNG starts with. */
+export function pngSize(b: Uint8Array) {
+  if (ascii(b, 12, 4) !== "IHDR" || b.length < 24) return null;
+  const u32 = (o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+  return { width: u32(16), height: u32(20) };
 }
 
 /** Drops a leading ID3v2 tag (title, artist, sometimes cover art or comments) from an MP3. */

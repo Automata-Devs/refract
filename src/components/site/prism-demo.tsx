@@ -15,7 +15,7 @@ const prism: Theme = {
   motion: true,
   font: "tech",
   style: { ...base.style, heading: "wide" },
-  effects: { ...base.effects, name: "gradient", particles: "fireflies", tilt: true },
+  effects: { ...base.effects, name: "glitch", bio: "typewriter", particles: "fireflies" },
 };
 /** What the same page shows on a free account: the function live pages use, not a mock-up. */
 const free = withoutPlus(prism);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gifSize, MEDIA_KEY, sniff, stripId3 } from "./media";
+import { acceptFor, gifSize, MEDIA_KEY, pngSize, sniff, stripId3 } from "./media";
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(
@@ -41,6 +41,19 @@ describe("stripId3", () => {
     const broken = bytes("ID3", [4, 0, 0, 0, 0, 0x7f, 0x7f]);
     expect(stripId3(broken)).toBe(broken);
   });
+});
+
+it("recognises a PNG and reads its size", () => {
+  const png = bytes([0x89], "PNG\r\n\x1a\n", [0, 0, 0, 13], "IHDR", [0, 0, 0, 48, 0, 0, 1, 0]);
+  expect(sniff(png)).toBe("png");
+  expect(pngSize(png)).toEqual({ width: 48, height: 256 });
+  expect(pngSize(png.subarray(0, 14))).toBeNull();
+});
+
+it("offers pictures only where moving backgrounds aren't included", () => {
+  expect(acceptFor("bg")).toContain("video/mp4");
+  expect(acceptFor("bg", true)).toBe("image/jpeg,image/png,image/webp,image/avif");
+  expect(acceptFor("cu")).toBe("image/jpeg,image/png,image/webp,image/avif");
 });
 
 it("reads GIF dimensions", () => {

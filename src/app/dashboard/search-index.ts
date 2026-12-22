@@ -162,9 +162,14 @@ const groups: Group[] = [
       { title: "Glass blur", find: "Glass blur", keywords: ["frosted", "backdrop"] },
       { title: "Show @username", find: "Show @username", keywords: ["handle"] },
       {
-        title: "Banner and music",
-        find: "Banner and music",
+        title: "Banner, music and cursor",
+        find: "Banner, music and cursor",
         keywords: ["header image", "cover", "song", "audio", "mp3"],
+      },
+      {
+        title: "Your own cursor",
+        find: "Your own cursor",
+        keywords: ["mouse", "pointer", "upload", "custom"],
       },
       {
         title: "Enter screen",
@@ -177,6 +182,7 @@ const groups: Group[] = [
         find: "Name effect",
         keywords: ["glow", "shimmer", "typewriter", "glitch", "sparkle"],
       },
+      { title: "Bio effect", find: "Bio effect", keywords: ["typewriter", "typing", "animated"] },
       { title: "Particles", find: "Particles", keywords: ["snow", "stars", "fireflies", "petals"] },
       { title: "Avatar shape", find: "Avatar shape", keywords: ["circle", "hexagon"] },
       { title: "Avatar frame", find: "Avatar frame", keywords: ["ring", "border", "decoration"] },

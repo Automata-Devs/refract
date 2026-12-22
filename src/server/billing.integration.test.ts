@@ -157,8 +157,9 @@ describe.skipIf(!hasDb)("Refract Prism purchases", async () => {
     const { readTheme } = await import("@/lib/validation/theme");
     const theme = readTheme({
       font: "pixel",
-      effects: { cursor: "ring", tilt: true },
+      effects: { cursor: "ring", particles: "snow", tilt: true },
       banner: { key: "bn-0b8f2f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b.webp" },
+      music: { key: "au-0b8f2f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b.mp3", title: "Song" },
     });
     await db()
       .update(profile)
@@ -169,6 +170,7 @@ describe.skipIf(!hasDb)("Refract Prism purchases", async () => {
     let page = await profiles.getPublicProfile(slug);
     expect(page?.theme).toMatchObject({ font: "pixel" });
     expect(page?.extras.hideBranding).toBe(true);
+    expect(page?.premium).toBe(true);
 
     // Lapsed: the stored theme stays, the page shows the free version.
     await billing.applyOrder({
@@ -182,12 +184,16 @@ describe.skipIf(!hasDb)("Refract Prism purchases", async () => {
     const shown = page!.theme as {
       font: string;
       banner: unknown;
+      music: unknown;
       effects: { cursor: string; tilt: boolean };
     };
     expect(shown.font).not.toBe("pixel");
-    expect(shown.banner).toBeNull();
-    expect(shown.effects).toMatchObject({ cursor: "default", tilt: false });
+    expect(shown.music).toBeNull();
+    // A banner and simple effects are free, so they stay.
+    expect(shown.banner).toEqual(theme.banner);
+    expect(shown.effects).toMatchObject({ cursor: "default", particles: "snow", tilt: false });
     expect(page?.extras.hideBranding).toBe(false);
+    expect(page?.premium).toBe(false);
     const [stored] = await db()
       .select({ theme: profile.theme })
       .from(profile)

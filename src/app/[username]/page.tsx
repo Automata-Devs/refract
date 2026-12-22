@@ -130,7 +130,13 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
   const page = (
     <div style={themeVars(theme)} className={`${geist.variable} flex flex-1 flex-col`}>
       <ProfileBackground theme={theme} />
-      {theme.motion ? <ProfileEffects effects={theme.effects} accent={theme.accent} /> : null}
+      {theme.motion ? (
+        <ProfileEffects
+          effects={theme.effects}
+          accent={theme.accent}
+          cursorUrl={theme.cursor ? mediaUrl(theme.cursor.key) : undefined}
+        />
+      ) : null}
       <ViewBeacon profileId={p.id} />
       <main
         className={cn(

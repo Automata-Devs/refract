@@ -197,8 +197,8 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: billing.onSale ? (
       <>
         Yes. Your page, every block, analytics and messages are free, with no card needed.{" "}
-        {billing.name} ({formatPrice(billing.price)} once) adds premium effects, every font, your
-        own background, banner and music, up to {PLUS_PAGES} pages and no {site.name} badge.{" "}
+        {billing.name} ({formatPrice(billing.price)} once) adds video backgrounds, music, your own
+        cursor, every effect and font, and up to {PLUS_PAGES} pages.{" "}
         <Link href="/pricing" className="underline underline-offset-2 hover:text-ink-100">
           See pricing
         </Link>
@@ -369,12 +369,12 @@ export default function Home() {
               <Plan
                 name={billing.name}
                 text="Pay once and keep it. There is no subscription."
-                perks={PLUS_PERKS.map((p) => `${p.title}. ${p.body}`)}
+                perks={PLUS_PERKS.slice(0, 6).map((p) => `${p.title}. ${p.body}`)}
               />
             </div>
             <p className="mt-8 text-ink-300">
               <Link href="/pricing" className={link}>
-                Compare them on the pricing page
+                See everything side by side
               </Link>
             </p>
           </section>

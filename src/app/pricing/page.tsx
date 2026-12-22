@@ -10,45 +10,77 @@ import { billing, formatPrice } from "@/config/billing";
 import { inClosedBeta } from "@/config/early-access";
 import { can, historyLabel, limit } from "@/config/plans";
 import { site } from "@/config/site";
-import { FREE_FONTS, plusFeaturesIn } from "@/lib/plus";
+import { FREE_EFFECTS, FREE_FONTS, plusFeaturesIn, type TieredEffect } from "@/lib/plus";
 import { TEMPLATES } from "@/lib/themes";
-import { FONTS, LAYOUTS } from "@/lib/validation/theme";
+import { CURSORS, FONTS, LAYOUTS, NAME_EFFECTS, PARTICLES, TRAILS } from "@/lib/validation/theme";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `${site.name} is free. ${billing.name} adds premium effects, every font, your own media and more pages.`,
+  description: `${site.name} is free. ${billing.name} adds video backgrounds, music, every effect and font, and more pages.`,
   alternates: { canonical: "/pricing" },
 };
 
 type Cell = ReactNode | boolean;
 
-/** Every number comes from the plan settings the app itself uses. */
-const ROWS: [string, Cell, Cell][] = [
-  ["Pages", limit("free", "profiles"), limit("plus", "profiles")],
-  ["Links and blocks on a page", limit("free", "blocks"), limit("plus", "blocks")],
-  ["Visitors", "No limit", "No limit"],
-  ["Layouts", LAYOUTS.length, LAYOUTS.length],
-  ["Templates", TEMPLATES.filter((t) => !plusFeaturesIn(t.full).length).length, TEMPLATES.length],
-  ["Fonts", FREE_FONTS.length, FONTS.length],
-  ["Passwords, schedules and click limits on links", true, true],
-  ["Analytics history", historyLabel("free"), historyLabel("plus")],
-  ["Download your analytics", can("free", "analyticsExport"), can("plus", "analyticsExport")],
-  ["Keep a page out of search engines", true, true],
-  [
-    "Your own share title, text and picture",
-    can("free", "sharePreview"),
-    can("plus", "sharePreview"),
-  ],
-  ["Lock a whole page with a password", can("free", "pageLock"), can("plus", "pageLock")],
-  ["QR code and share picture", true, true],
-  ["Cursors, trails, particles and name effects", can("free", "plusLook"), can("plus", "plusLook")],
-  ["Your own background, banner and music", can("free", "plusLook"), can("plus", "plusLook")],
-  [
-    "Longest address",
-    `${limit("free", "usernameLength")} characters`,
-    `${limit("plus", "usernameLength")} characters`,
-  ],
-  [`Hide the ${site.name} badge`, can("free", "removeBranding"), can("plus", "removeBranding")],
+const of = (some: number, all: number) => `${some} of ${all}`;
+/** How many of an effect's styles each plan gets, not counting "off". */
+const effect = (key: TieredEffect, all: readonly string[]): [Cell, Cell] => {
+  const free = FREE_EFFECTS[key].length - 1;
+  return [free ? of(free, all.length - 1) : false, `All ${all.length - 1}`];
+};
+
+/** Only what differs. Every number comes from the settings the app itself uses. */
+const GROUPS: { title: string; rows: [string, Cell, Cell][] }[] = [
+  {
+    title: "Your look",
+    rows: [
+      ["Background picture and banner", true, true],
+      ["GIF and video backgrounds", can("free", "plusLook"), can("plus", "plusLook")],
+      ["Music on your page", can("free", "plusLook"), can("plus", "plusLook")],
+      ["Your own cursor", can("free", "plusLook"), can("plus", "plusLook")],
+      ["A bio that types itself", can("free", "plusLook"), can("plus", "plusLook")],
+      ["Name effects", ...effect("name", NAME_EFFECTS)],
+      ["Particles", ...effect("particles", PARTICLES)],
+      ["Cursors", ...effect("cursor", CURSORS)],
+      ["Cursor trails", ...effect("trail", TRAILS)],
+      ["3D tilt and spotlight", can("free", "plusLook"), can("plus", "plusLook")],
+      ["Fonts", of(FREE_FONTS.length, FONTS.length), `All ${FONTS.length}`],
+      [
+        "Templates",
+        of(TEMPLATES.filter((t) => !plusFeaturesIn(t.full).length).length, TEMPLATES.length),
+        `All ${TEMPLATES.length}`,
+      ],
+    ],
+  },
+  {
+    title: "Your pages",
+    rows: [
+      ["Pages", limit("free", "profiles"), limit("plus", "profiles")],
+      [
+        "Longest address",
+        `${limit("free", "usernameLength")} characters`,
+        `${limit("plus", "usernameLength")} characters`,
+      ],
+      [`Hide the ${site.name} logo`, can("free", "removeBranding"), can("plus", "removeBranding")],
+      [
+        "Your own share title, text and picture",
+        can("free", "sharePreview"),
+        can("plus", "sharePreview"),
+      ],
+      ["Lock a whole page with a password", can("free", "pageLock"), can("plus", "pageLock")],
+      ["Analytics history", historyLabel("free"), historyLabel("plus")],
+      ["Download your analytics", can("free", "analyticsExport"), can("plus", "analyticsExport")],
+      [`${billing.name} badge`, false, true],
+    ],
+  },
+];
+
+const ALWAYS = [
+  `All ${LAYOUTS.length} layouts and every colour setting`,
+  `${limit("free", "blocks")} links and blocks on each page, with no limit on visitors`,
+  "Passwords, schedules and click limits on single links",
+  "A QR code and a share picture for every page",
+  "Keeping a page out of search engines",
 ];
 
 function Value({ value }: { value: Cell }) {
@@ -73,9 +105,23 @@ export default function PricingPage() {
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-pretty text-ink-300">
           {billing.onSale
-            ? `A free page is a finished page. ${billing.name} is a single payment for people who want more show, or more than one page. There is no subscription, so nothing renews.`
+            ? `A free page is a finished page. ${billing.name} adds the show: video backgrounds, music, your own cursor and every effect. You pay once and keep it.`
             : `${billing.name} isn't on sale yet. During the beta every account gets all of it for free.`}
         </p>
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/signup" className={buttonClass({ size: "lg" })}>
+            {cta}
+          </Link>
+          {billing.onSale ? (
+            <Link
+              href="/dashboard/billing"
+              className={buttonClass({ size: "lg", variant: "glass" })}
+            >
+              Get {billing.name}
+            </Link>
+          ) : null}
+        </div>
 
         <div className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-16 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-20">
           <div>
@@ -98,37 +144,45 @@ export default function PricingPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {ROWS.map(([label, free, plus]) => (
-                  <tr key={label} className="border-t border-white/10">
-                    <th scope="row" className="py-3.5 pr-2 font-normal text-ink-200">
-                      {label}
+              {GROUPS.map((g) => (
+                <tbody key={g.title}>
+                  <tr>
+                    <th
+                      scope="rowgroup"
+                      colSpan={3}
+                      className="pt-9 pb-3 font-display text-2xl font-normal tracking-tight"
+                    >
+                      {g.title}
                     </th>
-                    <td className="py-3.5 pl-3 text-ink-300">
-                      <Value value={free} />
-                    </td>
-                    <td className="py-3.5 pl-3">
-                      <Value value={plus} />
-                    </td>
                   </tr>
-                ))}
-              </tbody>
+                  {g.rows.map(([label, free, plus]) => (
+                    <tr key={label} className="border-t border-white/10">
+                      <th scope="row" className="py-3 pr-2 font-normal text-ink-200">
+                        {label}
+                      </th>
+                      <td className="py-3 pl-3 text-ink-300">
+                        <Value value={free} />
+                      </td>
+                      <td className="py-3 pl-3">
+                        <Value value={plus} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/signup" className={buttonClass({ size: "lg" })}>
-                {cta}
-              </Link>
-              {billing.onSale ? (
-                <Link
-                  href="/dashboard/billing"
-                  className={buttonClass({ size: "lg", variant: "glass" })}
-                >
-                  Get {billing.name}
-                </Link>
-              ) : null}
+            <h2 className="mt-12 font-display text-2xl tracking-tight">Free for everyone</h2>
+            <ul className="mt-3 grid list-disc gap-1.5 pl-5 text-ink-300 marker:text-ink-400">
+              {ALWAYS.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="max-lg:order-first">
+            <div className="lg:sticky lg:top-24">
+              <PrismDemo name={billing.name} />
             </div>
           </div>
-          <PrismDemo name={billing.name} />
         </div>
 
         <div className="mt-16 grid max-w-2xl gap-4 text-pretty text-ink-300">
