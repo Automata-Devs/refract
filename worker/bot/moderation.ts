@@ -3,7 +3,9 @@ import {
   caseLine,
   caseNotice,
   COLOR,
+  caseIcon,
   done,
+  say,
   problem,
   tag,
   type CaseKind,
@@ -69,7 +71,7 @@ async function act(
   await run();
   // Kicked and banned members were told before they left (see noticeBeforeLeaving).
   const saved = await bot.recordCase(base, !opts.notifyFirst);
-  return done(`**${tag(target.user)}**: ${kindPast(kind)} (case #${saved.id}).`);
+  return say(`${caseIcon(kind)} **${tag(target.user)}**: ${kindPast(kind)} (case #${saved.id}).`);
 }
 
 const kindPast = (kind: CaseKind) =>
@@ -232,7 +234,9 @@ async function purge(bot: Bot, i: Interaction): Promise<MessageData> {
       },
     ],
   });
-  return done(`Deleted ${picked.length} message${picked.length === 1 ? "" : "s"}.`);
+  return say(
+    `${icon("rf_trash")} Deleted ${picked.length} message${picked.length === 1 ? "" : "s"}.`,
+  );
 }
 
 /** /ban, /kick, /timeout and the rest. Null for commands that aren't moderation. */

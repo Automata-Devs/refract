@@ -51,12 +51,12 @@ export async function onLevelMessage(bot: Bot, m: Message) {
   if (l.announce !== "off") {
     const channel = l.announce === "channel" && l.channel ? l.channel : m.channel_id;
     await bot.post(channel, {
-      content: levelMessage(
+      content: `${icon("rf_levelup")} ${levelMessage(
         l.message,
         m.author.id,
         m.member?.nick ?? m.author.global_name ?? m.author.username,
         is,
-      ),
+      )}`,
       allowed_mentions: { users: [m.author.id] },
     });
   }

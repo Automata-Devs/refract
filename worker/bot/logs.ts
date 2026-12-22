@@ -148,7 +148,7 @@ export async function onLogEvent(bot: Bot, t: string, d: unknown) {
       const age = Date.now() - snowflakeTime(m.user.id);
       return logEvent(bot, "members", {
         author: { name: `${tag(m.user)} joined`, icon_url: avatarUrl(m.user, 64) },
-        description: `<@${m.user.id}>${g.memberCount ? ` · member #${g.memberCount}` : ""}`,
+        description: `${icon("rf_join")} <@${m.user.id}>${g.memberCount ? ` · member #${g.memberCount}` : ""}`,
         color: COLOR.green,
         fields: [
           {
@@ -168,7 +168,7 @@ export async function onLogEvent(bot: Bot, t: string, d: unknown) {
       const roles = known?.roles.filter((r) => r !== g.id) ?? [];
       return logEvent(bot, "members", {
         author: { name: `${tag(m.user)} left`, icon_url: avatarUrl(m.user, 64) },
-        description: `<@${m.user.id}>${known?.joined ? ` · joined ${stamp(Date.parse(known.joined), "R")}` : ""}`,
+        description: `${icon("rf_leave")} <@${m.user.id}>${known?.joined ? ` · joined ${stamp(Date.parse(known.joined), "R")}` : ""}`,
         color: COLOR.gray,
         fields: roles.length
           ? [{ name: "Roles", value: clip(roles.map((r) => `<@&${r}>`).join(" "), 1000) }]

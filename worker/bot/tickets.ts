@@ -179,7 +179,7 @@ function startClose(bot: Bot, i: Interaction, reason: string | null): Reply {
   bot.ctx.waitUntil(
     closeTicket(bot, ticket.channelId, me, reason).catch((error) =>
       bot.post(ticket.channelId, {
-        content: `${icon("rf_warning")} The ticket couldn't be closed: ${friendly(error)}`,
+        content: `${icon("rf_cross")} The ticket couldn't be closed: ${friendly(error)}`,
       }),
     ),
   );

@@ -1,101 +1,229 @@
-// The Refract bot's own emoji, drawn like the profile badges (src/components/profile/badge-art.ts):
-// rounded glass on a 24 grid, a light-to-dark gradient, a white highlight from the top and a white
-// mark. render.mjs turns these into the PNGs the bot uploads to Discord.
+// The Refract bot's own emoji, drawn like the site's white icons (src/components/icons/paths.ts):
+// a 24 grid, rounded strokes, soft corners, a faint glass fill behind part of the shape and solid
+// dots. `s` strokes, `g` glass, `d` dots, as there. render.mjs draws them white with a soft dark
+// edge, so they read in Discord's light theme as well as its dark one.
 
-const H = (id) =>
-  `<radialGradient id="${id}h" cx="12" cy="4" r="11" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
-const G = (id, a, b, mid) =>
-  `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="20" y2="22"><stop offset="0" stop-color="${a}"/>${mid ? `<stop offset="0.5" stop-color="${mid}"/>` : ""}<stop offset="1" stop-color="${b}"/></linearGradient>`;
-/** A glass shape: the gradient fill and the highlight over it. */
-const glass = (id, d) => `<path d="${d}" fill="url(#${id})"/><path d="${d}" fill="url(#${id}h)"/>`;
-const mark = (d, w = 2.3) =>
-  `<path d="${d}" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
-
-const CIRCLE = "M2.6 12a9.4 9.4 0 1 1 18.8 0 9.4 9.4 0 1 1-18.8 0Z";
-const TRIANGLE =
-  "M10.1 3.4a2.2 2.2 0 0 1 3.8 0l8.2 14.3a2.2 2.2 0 0 1-1.9 3.3H3.8a2.2 2.2 0 0 1-1.9-3.3Z";
+const CIRCLE = "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z";
 const LOCK_BODY =
-  "M6.2 10.2h11.6a2.4 2.4 0 0 1 2.4 2.4v6.6a2.4 2.4 0 0 1-2.4 2.4H6.2a2.4 2.4 0 0 1-2.4-2.4v-6.6a2.4 2.4 0 0 1 2.4-2.4Z";
-const KEYHOLE = `<circle cx="12" cy="14.6" r="1.7" fill="#fff"/><path d="M12 15.4v2.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`;
+  "M6.5 10.5H17.5A2 2 0 0 1 19.5 12.5V18.5A2 2 0 0 1 17.5 20.5H6.5A2 2 0 0 1 4.5 18.5V12.5A2 2 0 0 1 6.5 10.5Z";
+const MEDAL = "M6.5 15.5A5.5 5.5 0 1 0 17.5 15.5A5.5 5.5 0 1 0 6.5 15.5Z";
+const RIBBON = ["M8.5 3.5h-2l3 6.6", "M15.5 3.5h2l-3 6.6", "M10 3.5h4"];
+const USER_HEAD = "M6.5 8A3.5 3.5 0 1 0 13.5 8A3.5 3.5 0 1 0 6.5 8Z";
 
-/** Same medal as the "second" and "third" badges, in gold with a 1. */
-const medal = (id, metal, ribbon, digit, dark) =>
-  `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="6" y1="9" x2="18" y2="22"><stop offset="0" stop-color="${metal[0]}"/><stop offset="1" stop-color="${metal[1]}"/></linearGradient><linearGradient id="${id}r" gradientUnits="userSpaceOnUse" x1="6" y1="2" x2="18" y2="10"><stop offset="0" stop-color="${ribbon[0]}"/><stop offset="1" stop-color="${ribbon[1]}"/></linearGradient>${H(id)}</defs><path d="M5.8 2.2h4.2l3.4 7.8H9.2Z" fill="url(#${id}r)" stroke="url(#${id}r)" stroke-width=".8" stroke-linejoin="round"/><path d="M18.2 2.2H14l-3.4 7.8h4.2Z" fill="url(#${id}r)" stroke="url(#${id}r)" stroke-width=".8" stroke-linejoin="round"/><path d="M18.2 2.2H14l-3.4 7.8h4.2Z" fill="#000" fill-opacity=".18"/>${glass(id, "M5.4 15.2A6.6 6.6 0 1 1 18.6 15.2A6.6 6.6 0 1 1 5.4 15.2Z")}<circle cx="12" cy="15.2" r="5" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/><path d="${digit}" stroke="${dark ?? "#fff"}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
-
-/** name → [what it stands in for, drawing]. Names are what Discord shows; keep the rf_ prefix. */
+/** name → [the ordinary emoji it stands in for, { s, g, d }]. Keep the rf_ prefix. */
 export const EMOJI = {
-  rf_check: [
-    "✅",
-    (id) =>
-      `<defs>${G(id, "#86f9cb", "#0fa36f")}${H(id)}</defs>${glass(id, CIRCLE)}${mark("M7.6 12.3l3 3 5.8-6.2", 2.4)}`,
-  ],
+  // Answers
+  rf_check: ["✅", { s: [CIRCLE, "M8 12.2l2.7 2.7 5.3-5.4"], g: [CIRCLE], d: [] }],
+  rf_cross: ["❌", { s: [CIRCLE, "M9 9l6 6", "M15 9l-6 6"], g: [CIRCLE], d: [] }],
   rf_warning: [
     "⚠️",
-    (id) =>
-      `<defs>${G(id, "#ffe08a", "#f08c00")}${H(id)}</defs>${glass(id, TRIANGLE)}${mark("M12 9v4.6", 2.3)}<circle cx="12" cy="17.1" r="1.35" fill="#fff"/>`,
+    {
+      s: ["M10.3 4.4a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3Z", "M12 9.5v4"],
+      g: ["M10.3 4.4a2 2 0 0 1 3.4 0l7.3 12.7a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3Z"],
+      d: [[12, 16.6]],
+    },
+  ],
+  rf_info: ["ℹ️", { s: [CIRCLE, "M12 11v5.5"], g: [CIRCLE], d: [[12, 7.9]] }],
+
+  // Moderation
+  rf_shield: [
+    "🛡️",
+    {
+      s: ["M12 3 19 6v5.5c0 4.5-3 7.6-7 9.5-4-1.9-7-5-7-9.5V6Z", "M9 12l2 2 4-4"],
+      g: ["M12 3 19 6v5.5c0 4.5-3 7.6-7 9.5-4-1.9-7-5-7-9.5V6Z"],
+      d: [],
+    },
+  ],
+  rf_ban: [
+    "🔨",
+    {
+      // A gavel drawn upright, then tilted (t) so it's raised over the block (b), which stays level.
+      s: [
+        "M9.3 4H14.7A1.3 1.3 0 0 1 16 5.3V7.7A1.3 1.3 0 0 1 14.7 9H9.3A1.3 1.3 0 0 1 8 7.7V5.3A1.3 1.3 0 0 1 9.3 4Z",
+        "M10.4 4v5",
+        "M13.6 4v5",
+        "M12 9v8.5",
+      ],
+      g: ["M10.4 4H13.6V9H10.4Z"],
+      d: [],
+      t: "translate(13.5 9.5) rotate(-45) translate(-12 -11)",
+      b: ["M5 17.5H10A1 1 0 0 1 11 18.5V20.5H4V18.5A1 1 0 0 1 5 17.5Z", "M3 20.5h9"],
+    },
+  ],
+  rf_kick: [
+    "👢",
+    {
+      s: ["M10.5 3.5h-4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4", "M10 12h10", "M16.5 8.5 20 12l-3.5 3.5"],
+      g: ["M10.5 3.5h-4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4Z"],
+      d: [],
+    },
+  ],
+  rf_timeout: [
+    "⏳",
+    {
+      s: [
+        "M6.5 3.5h11",
+        "M6.5 20.5h11",
+        "M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5",
+        "M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5",
+      ],
+      g: ["M8.5 18.5c.8-2.3 3.5-3.2 3.5-4.5 0 1.3 2.7 2.2 3.5 4.5Z"],
+      d: [],
+    },
   ],
   rf_lock: [
     "🔒",
-    (id) =>
-      `<defs>${G(id, "#c9bcff", "#6b4dff")}${H(id)}</defs><path d="M8 10.4V7.6a4 4 0 0 1 8 0v2.8" stroke="url(#${id})" stroke-width="2.3" stroke-linecap="round"/>${glass(id, LOCK_BODY)}${KEYHOLE}`,
+    { s: [LOCK_BODY, "M8 10.5V8a4 4 0 0 1 8 0v2.5", "M12 14.5v2"], g: [LOCK_BODY], d: [] },
   ],
   rf_unlock: [
     "🔓",
-    (id) =>
-      `<defs>${G(id, "#86f9cb", "#0fa36f")}${H(id)}</defs><path d="M8 10.4V7.6a4 4 0 0 1 7.7-1.5" stroke="url(#${id})" stroke-width="2.3" stroke-linecap="round"/>${glass(id, LOCK_BODY)}${KEYHOLE}`,
+    { s: [LOCK_BODY, "M8 10.5V8a4 4 0 0 1 7.7-1.5", "M12 14.5v2"], g: [LOCK_BODY], d: [] },
   ],
-  rf_add: [
-    "➕",
-    (id) =>
-      `<defs>${G(id, "#8fd3ff", "#3d7bff")}${H(id)}</defs>${glass(id, CIRCLE)}${mark("M12 7.6v8.8M7.6 12h8.8", 2.4)}`,
+  rf_trash: [
+    "🗑️",
+    {
+      s: [
+        "M4 6.5h16",
+        "M9.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v1.5",
+        "M6 6.5l.9 12.2a2 2 0 0 0 2 1.8h6.2a2 2 0 0 0 2-1.8L18 6.5",
+        "M10 10.5v6",
+        "M14 10.5v6",
+      ],
+      g: ["M6 6.5l.9 12.2a2 2 0 0 0 2 1.8h6.2a2 2 0 0 0 2-1.8L18 6.5Z"],
+      d: [],
+    },
   ],
-  rf_remove: [
-    "➖",
-    (id) =>
-      `<defs>${G(id, "#ff9585", "#d9183f")}${H(id)}</defs>${glass(id, CIRCLE)}${mark("M7.6 12h8.8", 2.4)}`,
+
+  // People and tickets
+  rf_add: ["➕", { s: [CIRCLE, "M12 8v8", "M8 12h8"], g: [CIRCLE], d: [] }],
+  rf_remove: ["➖", { s: [CIRCLE, "M8 12h8"], g: [CIRCLE], d: [] }],
+  rf_join: [
+    "📥",
+    {
+      s: [
+        USER_HEAD,
+        "M3.5 20c0-3.3 2.9-5.5 6.5-5.5 1.3 0 2.5.3 3.5.8",
+        "M18.5 13.5v6",
+        "M15.5 16.5h6",
+      ],
+      g: [USER_HEAD],
+      d: [],
+    },
+  ],
+  rf_leave: [
+    "📤",
+    {
+      s: [USER_HEAD, "M3.5 20c0-3.3 2.9-5.5 6.5-5.5 1.3 0 2.5.3 3.5.8", "M15.5 16.5h6"],
+      g: [USER_HEAD],
+      d: [],
+    },
   ],
   rf_ticket: [
     "🎫",
-    (id) =>
-      `<defs>${G(id, "#d6ccff", "#8f7bff", "#a796ff")}${H(id)}</defs>${glass(id, "M4.4 5.6h15.2a2 2 0 0 1 2 2v2.3a2.1 2.1 0 0 0 0 4.2v2.3a2 2 0 0 1-2 2H4.4a2 2 0 0 1-2-2v-2.3a2.1 2.1 0 0 0 0-4.2V7.6a2 2 0 0 1 2-2Z")}<path d="M15.6 7.4v9.2" stroke="#fff" stroke-opacity=".75" stroke-width="1.2" stroke-linecap="round" stroke-dasharray=".1 2.2"/><path d="M9.2 8.6l.95 1.95 2.15.3-1.55 1.5.37 2.13-1.92-1-1.92 1 .37-2.13-1.55-1.5 2.15-.3Z" fill="#fff" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/>`,
+    {
+      s: [
+        "M3.5 7.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5Z",
+        "M14.5 8v1",
+        "M14.5 11.5v1",
+        "M14.5 15v1",
+      ],
+      g: [
+        "M3.5 7.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5Z",
+      ],
+      d: [],
+    },
   ],
+
+  // Fun and utility
   rf_party: [
     "🎉",
-    (id) =>
-      `<defs>${G(id, "#ffb3e6", "#e0379b")}${H(id)}</defs>${glass(id, "M3.2 20.3l4.6-12.1a1 1 0 0 1 1.65-.36l6.98 6.98a1 1 0 0 1-.36 1.65L3.98 21.07a.6.6 0 0 1-.78-.78Z")}<path d="M6.1 12.4l5.5 5.5M4.8 16l3.2 3.2" stroke="#fff" stroke-opacity=".8" stroke-width="1.3" stroke-linecap="round"/><path d="M13.6 6.4c.9-1.2.6-2.6-.4-3.4M17.6 10.4c1.2-.9 2.6-.6 3.4.4" stroke="#ffc21a" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.8" cy="4.4" r="1.25" fill="#8f7bff"/><circle cx="20.4" cy="7.2" r=".9" fill="#3d9bff"/><circle cx="15.6" cy="2.6" r=".8" fill="#0fc98a"/><circle cx="21.2" cy="13.4" r=".85" fill="#ff7a59"/>`,
+    {
+      s: [
+        "M4 20l4.3-11.3a.8.8 0 0 1 1.3-.3l6 6a.8.8 0 0 1-.3 1.3Z",
+        "M14 6.5c.8-1 .6-2.3-.3-3",
+        "M17.5 10c1-.8 2.3-.6 3 .3",
+        "M16 4.5l.5-1",
+        "M19.5 7.5l1-.5",
+      ],
+      g: ["M4 20l4.3-11.3a.8.8 0 0 1 1.3-.3l6 6a.8.8 0 0 1-.3 1.3Z"],
+      d: [
+        [19.5, 4.5],
+        [12, 4],
+        [20, 13.5],
+      ],
+    },
+  ],
+  rf_gift: [
+    "🎁",
+    {
+      s: [
+        "M5 8H19A1.5 1.5 0 0 1 20.5 9.5V11A1.5 1.5 0 0 1 19 12.5H5A1.5 1.5 0 0 1 3.5 11V9.5A1.5 1.5 0 0 1 5 8Z",
+        "M5 12.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5",
+        "M12 8v13",
+        "M12 8C10.5 4 6.5 4 6.5 6.25S9 8 12 8Z",
+        "M12 8c1.5-4 5.5-4 5.5-1.75S15 8 12 8Z",
+      ],
+      g: [
+        "M5 8H19A1.5 1.5 0 0 1 20.5 9.5V11A1.5 1.5 0 0 1 19 12.5H5A1.5 1.5 0 0 1 3.5 11V9.5A1.5 1.5 0 0 1 5 8Z",
+      ],
+      d: [],
+    },
   ],
   rf_alarm: [
     "⏰",
-    (id) =>
-      `<defs>${G(id, "#8fd3ff", "#3d7bff")}${H(id)}</defs><path d="M3.4 6.6a3.3 3.3 0 0 1 4-2.8M20.6 6.6a3.3 3.3 0 0 0-4-2.8M7 20.6l-1.2 1.4M17 20.6l1.2 1.4" stroke="url(#${id})" stroke-width="2" stroke-linecap="round"/>${glass(id, "M3.9 13a8.1 8.1 0 1 1 16.2 0 8.1 8.1 0 1 1-16.2 0Z")}${mark("M12 8.6V13l2.9 2", 2.2)}`,
+    {
+      s: [
+        "M4.5 13a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0Z",
+        "M12 9.5V13l2.5 1.5",
+        "M3.5 6.5l3-2.5",
+        "M20.5 6.5l-3-2.5",
+      ],
+      g: ["M4.5 13a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0Z"],
+      d: [],
+    },
   ],
-  rf_first: [
-    "🥇",
-    (id) =>
-      medal(id, ["#fff09a", "#e09a00"], ["#8fd0ff", "#3d7bff"], "M10.6 13l1.8-1.3V18.4", "#8a5200"),
+  rf_bell: [
+    "🔔",
+    {
+      s: ["M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5Z", "M10 20.5a2 2 0 0 0 4 0"],
+      g: ["M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5Z"],
+      d: [],
+    },
   ],
+  rf_levelup: ["⬆️", { s: [CIRCLE, "M12 16.5v-9", "M8 11.5l4-4 4 4"], g: [CIRCLE], d: [] }],
+  rf_first: ["🥇", { s: [...RIBBON, MEDAL, "M11 13.8l1.5-1.1v5.6"], g: [MEDAL], d: [] }],
   rf_second: [
     "🥈",
-    (id) =>
-      medal(
-        id,
-        ["#ffffff", "#9aa4b2"],
-        ["#8fd0ff", "#3d7bff"],
-        "M10.1 13.4a1.95 1.95 0 0 1 3.8.5c0 1.5-3.8 2.4-3.8 4.2h3.9",
-        "#5b6575",
-      ),
+    {
+      s: [...RIBBON, MEDAL, "M10.3 13.9a1.8 1.8 0 0 1 3.5.4c0 1.4-3.5 2.2-3.5 3.9h3.6"],
+      g: [MEDAL],
+      d: [],
+    },
   ],
   rf_third: [
     "🥉",
-    (id) =>
-      medal(
-        id,
-        ["#ffd7b5", "#b86a33"],
-        ["#ffa79a", "#e0505a"],
-        "M10.3 12.1h3.6L12 14.3a1.9 1.9 0 1 1-1.7 2.9",
-      ),
+    { s: [...RIBBON, MEDAL, "M10.4 12.9h3.3l-1.8 2a1.8 1.8 0 1 1-1.6 2.7"], g: [MEDAL], d: [] },
   ],
 };
 
-export const svg = (draw, id = "e") =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">${draw(id)}</svg>`;
+const W = 1.9;
+const shapes = ({ s, g, d }, color, extra, glass) =>
+  g.map((p) => `<path d="${p}" fill="${color}" fill-opacity="${glass}"/>`).join("") +
+  s
+    .map(
+      (p) =>
+        `<path d="${p}" stroke="${color}" stroke-width="${W + extra}" stroke-linecap="round" stroke-linejoin="round"/>`,
+    )
+    .join("") +
+  d
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${1.2 + extra / 2}" fill="${color}"/>`)
+    .join("");
+
+/** `t` tilts the drawing; `b` are strokes drawn level, outside the tilt. */
+const layer = (icon, color, extra, glass) =>
+  `<g transform="${icon.t ?? ""}">${shapes(icon, color, extra, glass)}</g>` +
+  shapes({ s: icon.b ?? [], g: icon.b ? [icon.b[0]] : [], d: [] }, color, extra, glass);
+
+/** White icon over a soft dark edge: nearly invisible on Discord's dark theme, an outline on light. */
+export const svg = (icon) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><g opacity=".72">${layer(icon, "#1e1f22", 1.9, 0.35)}</g>${layer(icon, "#fff", 0, 0.2)}</svg>`;

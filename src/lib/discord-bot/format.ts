@@ -1,5 +1,5 @@
 import { formatDuration, stamp } from "./time";
-import { icon } from "./emoji";
+import { icon, type IconName } from "./emoji";
 
 /** Embeds and messages the bot posts, kept pure so they can be tested. */
 
@@ -103,6 +103,19 @@ const CASE_STYLE: Record<CaseKind, { label: string; color: number; verb: string 
   automod: { label: "AI auto-mod", color: COLOR.orange, verb: "flagged by auto-mod in" },
 };
 
+const CASE_ICON: Record<CaseKind, IconName> = {
+  ban: "rf_ban",
+  unban: "rf_unlock",
+  kick: "rf_kick",
+  timeout: "rf_timeout",
+  untimeout: "rf_check",
+  warn: "rf_warning",
+  automod: "rf_shield",
+};
+
+/** The bot's emoji for a kind of case. */
+export const caseIcon = (kind: CaseKind) => icon(CASE_ICON[kind]);
+
 export const caseLabel = (kind: CaseKind) => CASE_STYLE[kind].label;
 
 /** The mod-log entry for a case. */
@@ -127,7 +140,7 @@ export function caseEmbed(c: ModCase): Embed {
 /** The DM a member gets about an action, so they know what happened and why. */
 export function caseNotice(c: ModCase, server: string): MessageData {
   const style = CASE_STYLE[c.kind];
-  const lines = [`You were **${style.verb} ${server}**.`];
+  const lines = [`${caseIcon(c.kind)} You were **${style.verb} ${server}**.`];
   if (c.durationMs) lines.push(`For: ${formatDuration(c.durationMs)}`);
   lines.push(`Reason: ${c.reason ? clip(c.reason, 1000) : "No reason given"}`);
   return {

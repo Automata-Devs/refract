@@ -9,9 +9,9 @@ mkdirSync(`${out}/png`, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 128, height: 128 } });
 const images = {};
-for (const [name, [, draw]] of Object.entries(EMOJI)) {
+for (const [name, [, icon]] of Object.entries(EMOJI)) {
   await page.setContent(
-    `<style>html,body{margin:0;background:transparent}svg{display:block;width:128px;height:128px}</style>${svg(draw)}`,
+    `<style>html,body{margin:0;background:transparent}svg{display:block;width:128px;height:128px}</style>${svg(icon)}`,
   );
   const png = await page.locator("svg").screenshot({ omitBackground: true });
   writeFileSync(`${out}/png/${name}.png`, png);

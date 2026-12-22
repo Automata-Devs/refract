@@ -50,7 +50,7 @@ const enterButton = (disabled = false) => [
         type: 2,
         style: 1,
         label: disabled ? "Ended" : "Enter",
-        emoji: buttonIcon("rf_party"),
+        emoji: buttonIcon("rf_gift"),
         custom_id: "giveaway:enter",
         disabled,
       },
