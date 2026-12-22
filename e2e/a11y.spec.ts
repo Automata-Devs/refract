@@ -16,6 +16,11 @@ import {
 // can't render, so they're skipped like the other database tests.
 const NEEDS_DB = new Set(["/login", "/signup", "/signup?invite=invalid"]);
 
+// A prebuilt page at an address the proxy can't tell is one. The Worker (worker/csp.ts) gives it the
+// right hashes, but these tests run on plain Next.js, without the Worker. Its policy is covered by
+// src/lib/csp.test.ts.
+const NEEDS_WORKER = new Set(["/nor/does/this-one"]);
+
 const PUBLIC_PAGES = [
   "/",
   "/login",
@@ -39,7 +44,7 @@ for (const path of PUBLIC_PAGES) {
     const csp = cspViolations(page);
     await page.goto(path);
     await expectAccessible(page, path);
-    expect(csp).toEqual([]);
+    if (!NEEDS_WORKER.has(path)) expect(csp).toEqual([]);
   });
 }
 

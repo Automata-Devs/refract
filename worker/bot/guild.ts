@@ -1,4 +1,5 @@
 import type { GuildDetails } from "../../src/lib/discord-bot/config";
+import { isStaffRole } from "../../src/lib/discord-bot/permissions";
 import type { Channel, Guild, Member, Role } from "./types";
 
 /**
@@ -82,7 +83,13 @@ export class GuildCache {
       roles: [...this.roles.values()]
         .filter((r) => r.id !== this.id)
         .sort((a, b) => b.position - a.position)
-        .map((r) => ({ id: r.id, name: r.name, color: r.color, managed: r.managed })),
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          color: r.color,
+          managed: r.managed,
+          staff: isStaffRole(r.permissions),
+        })),
     };
   }
 }

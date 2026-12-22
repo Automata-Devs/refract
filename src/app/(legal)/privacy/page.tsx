@@ -111,8 +111,9 @@ export default function PrivacyPage() {
           <tr>
             <td>
               In the Refract Discord server: your Discord user ID and name, moderation cases
-              (warnings, timeouts, kicks, bans, with the reason), XP, tickets you open, reminders
-              and giveaway entries. If server logs are on, a copy of each message you send there.
+              (warnings, timeouts, kicks, bans, with the reason), messages members report to staff
+              and who reported them, XP, tickets you open, reminders and giveaway entries. If server
+              logs are on, a copy of each message you send there.
             </td>
             <td>
               Running the server: moderation and its history, logging deleted and edited messages so

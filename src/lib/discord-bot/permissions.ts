@@ -17,8 +17,10 @@ export const PERM = {
   EMBED_LINKS: bit(14),
   ATTACH_FILES: bit(15),
   READ_MESSAGE_HISTORY: bit(16),
+  MENTION_EVERYONE: bit(17),
   MANAGE_NICKNAMES: bit(27),
   MANAGE_ROLES: bit(28),
+  MANAGE_WEBHOOKS: bit(29),
   CREATE_PUBLIC_THREADS: bit(35),
   SEND_MESSAGES_IN_THREADS: bit(38),
   MODERATE_MEMBERS: bit(40),
@@ -35,6 +37,31 @@ export function hasPerm(bits: string | null | undefined, name: PermName) {
   const b = BigInt(bits);
   return (b & PERM.ADMINISTRATOR) !== ZERO || (b & PERM[name]) !== ZERO;
 }
+
+/** Whether `bits` has everything in `needed` (another bit string). */
+export function hasAll(bits: string | null | undefined, needed: string) {
+  if (!bits) return false;
+  const b = BigInt(bits);
+  return (b & PERM.ADMINISTRATOR) !== ZERO || (b & BigInt(needed)) === BigInt(needed);
+}
+
+/** Permissions nobody should be able to give themselves from the role menu. */
+const STAFF_BITS = BigInt(
+  perms(
+    "KICK_MEMBERS",
+    "BAN_MEMBERS",
+    "ADMINISTRATOR",
+    "MANAGE_CHANNELS",
+    "MANAGE_GUILD",
+    "MANAGE_MESSAGES",
+    "MENTION_EVERYONE",
+    "MANAGE_NICKNAMES",
+    "MANAGE_ROLES",
+    "MANAGE_WEBHOOKS",
+    "MODERATE_MEMBERS",
+  ),
+);
+export const isStaffRole = (bits: string) => (BigInt(bits) & STAFF_BITS) !== ZERO;
 
 /** What the bot needs in the server for everything to work. Used for the invite link. */
 export const BOT_PERMISSIONS = perms(

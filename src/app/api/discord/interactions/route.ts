@@ -22,7 +22,7 @@ const SITE_COMMANDS = new Set(["profile", "link"]);
  * The bot's answer, for its server's commands, buttons and forms. It answers quickly (slow work
  * is deferred inside the bot), so this only waits as long as Discord allows.
  */
-async function forwardToBot(body: string) {
+async function forwardToBot(body: string, type: number) {
   const answer = await Promise.race([
     botInteraction(JSON.parse(body)).catch((error) => {
       console.error("discord bot interaction failed", error);
@@ -31,6 +31,9 @@ async function forwardToBot(body: string) {
     new Promise<"slow">((r) => setTimeout(() => r("slow"), QUICK_MS + 500)),
   ]);
   if (answer && answer !== "slow") return NextResponse.json(answer);
+  // Suggestions while typing can't be answered with a message.
+  if (type === INTERACTION.AUTOCOMPLETE)
+    return NextResponse.json({ type: RESPONSE.AUTOCOMPLETE, data: { choices: [] } });
   return NextResponse.json({
     type: RESPONSE.MESSAGE,
     data: notice(
@@ -62,7 +65,7 @@ export async function POST(req: Request) {
   }
   if (i.type === INTERACTION.PING) return NextResponse.json({ type: RESPONSE.PONG });
   if (i.type !== INTERACTION.COMMAND || !SITE_COMMANDS.has(i.data?.name ?? ""))
-    return forwardToBot(body);
+    return forwardToBot(body, i.type);
 
   const work = answerCommand(i).catch((error) => {
     console.error("discord command failed", error);

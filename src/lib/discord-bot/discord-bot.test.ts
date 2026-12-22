@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { desiredRules, INVITE_PATTERN, planRules, PREFIX } from "./automod";
-import { SERVER_COMMANDS } from "./commands";
+import { commandGroups, SERVER_COMMANDS } from "./commands";
 import { botConfig, readConfig } from "./config";
 import { caseEmbed, pickWinners, pollAnswers, ticketName, transcript } from "./format";
 import { bar, levelFor, levelMessage, rewardRoles, totalXpFor, xpToNext } from "./levels";
@@ -149,11 +149,21 @@ describe("settings", () => {
       tickets: { staffRoles: ["123456789012345678", "x"] },
     });
     expect(c.moderation.logChannel).toBeNull();
-    expect(c.moderation.warnLimit).toBe(0);
+    expect(c.moderation.warnSteps).toEqual([]);
     expect(c.tickets.staffRoles).toEqual([]);
     expect(c.leveling.enabled).toBe(false);
     expect(readConfig(undefined).automod.spam).toBe(true);
     expect(botConfig.parse({}).guildId).toBeNull();
+  });
+});
+
+describe("settings from before there were several warning steps", () => {
+  it("keeps the automatic timeout", () => {
+    const c = readConfig({ moderation: { warnLimit: 3, warnTimeoutMinutes: 120 } });
+    expect(c.moderation.warnSteps).toEqual([{ warnings: 3, action: "timeout", minutes: 120 }]);
+    // Removing the step later must not bring it back.
+    const cleared = { ...c, moderation: { ...c.moderation, warnSteps: [] } };
+    expect(readConfig(cleared).moderation.warnSteps).toEqual([]);
   });
 });
 
@@ -218,6 +228,11 @@ describe("commands", () => {
     const names = SERVER_COMMANDS.map((c) => c.name);
     expect(new Set(names).size).toBe(names.length);
     for (const c of SERVER_COMMANDS) {
+      if (!("description" in c)) {
+        // Right-click commands: any short name, no description or options.
+        expect(c.name.length).toBeLessThanOrEqual(32);
+        continue;
+      }
       expect(c.name).toMatch(/^[a-z0-9_-]{1,32}$/);
       expect(c.description.length).toBeLessThanOrEqual(100);
       const opts = ("options" in c ? c.options : []) as {
@@ -266,5 +281,19 @@ describe("the bot's own emoji", async () => {
     expect(buttonIcon("ticket")).toEqual({ emoji: { id: "222", name: "ticket" } });
     expect(icon("lock")).toBe("");
     setIconIds({});
+  });
+});
+
+describe("the command list", () => {
+  it("covers every typed command, and hides staff ones from members", () => {
+    const typed = SERVER_COMMANDS.filter((c) => "description" in c).map((c) => c.name);
+    const names = (permissions?: string | null) =>
+      commandGroups(permissions).flatMap((g) => g.commands.map((c) => c.name));
+    expect(names().sort()).toEqual([...typed].sort());
+    expect(names("0")).toContain("rank");
+    expect(names("0")).not.toContain("ban");
+    expect(names(null)).not.toContain("ban");
+    expect(names(perms("ADMINISTRATOR"))).toContain("ban");
+    expect(names(perms("KICK_MEMBERS"))).toContain("kick");
   });
 });

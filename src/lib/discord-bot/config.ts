@@ -13,15 +13,39 @@ const ids = (max: number) => z.array(snowflake).max(max).catch([]).default([]);
 const text = (max: number, fallback: string) =>
   z.string().trim().max(max).catch(fallback).default(fallback);
 
-export const moderationConfig = z.object({
+export const warnStep = z.object({
+  /** Active warnings that trigger it. */
+  warnings: z.number().int().min(1).max(20),
+  action: z.enum(["timeout", "kick", "ban"]),
+  /** How long a timeout or ban lasts; 0 bans for good. Kicks ignore it. */
+  minutes: z.number().int().min(0).max(525_600),
+});
+export type WarnStep = z.infer<typeof warnStep>;
+
+const moderationFields = z.object({
   /** Where every moderation action is recorded. */
   logChannel: channel,
   /** Tell members by DM when they're warned, timed out, kicked or banned. */
   dmMembers: z.boolean().catch(true).default(true),
-  /** Time a member out automatically once they reach this many active warnings (0: never). */
-  warnLimit: z.number().int().min(0).max(20).catch(0).default(0),
-  warnTimeoutMinutes: z.number().int().min(1).max(40_320).catch(60).default(60),
+  /** What happens by itself as warnings add up. */
+  warnSteps: z.array(warnStep).max(5).catch([]).default([]),
+  /** Warnings stop counting after this many days (0: never). */
+  warnExpiryDays: z.number().int().min(0).max(365).catch(0).default(0),
+  /** Where messages members report arrive (the mod log when empty). */
+  reportChannel: channel,
 });
+
+/** Settings saved before there were several steps had one: a timeout at `warnLimit` warnings. */
+export const moderationConfig = z.preprocess((v) => {
+  const old = v as { warnLimit?: unknown; warnTimeoutMinutes?: unknown; warnSteps?: unknown };
+  if (!v || typeof v !== "object" || old.warnSteps !== undefined || !old.warnLimit) return v;
+  return {
+    ...v,
+    warnSteps: [
+      { warnings: old.warnLimit, action: "timeout", minutes: old.warnTimeoutMinutes ?? 60 },
+    ],
+  };
+}, moderationFields);
 
 export const automodConfig = z.object({
   enabled: z.boolean().catch(false).default(false),
@@ -71,6 +95,8 @@ export const ticketsConfig = z.object({
   transcriptChannel: channel,
   panelTitle: text(100, "Need help?"),
   panelText: text(1000, "Press the button below to open a private ticket with the staff team."),
+  /** What a ticket can be about. With any, the button becomes a menu of them. */
+  topics: z.array(z.string().trim().min(1).max(50)).max(10).catch([]).default([]),
   /** Tickets one member can have open at a time. */
   maxOpen: z.number().int().min(1).max(5).catch(1).default(1),
 });
@@ -93,6 +119,25 @@ export const levelingConfig = z.object({
   noXpRoles: ids(10),
 });
 
+export const welcomeConfig = z.object({
+  /** Where newcomers are welcomed (off when empty). */
+  channel,
+  message: text(1000, "Welcome to {server}, {user}! You're member #{count}."),
+  /** Sent to newcomers by DM (off when empty). */
+  dm: text(1000, ""),
+  /** Posted in the same channel when someone leaves (off when empty). */
+  goodbye: text(300, ""),
+  /** Given to everyone who joins. */
+  autoRoles: ids(10),
+});
+
+export const rolesConfig = z.object({
+  title: text(100, "Pick your roles"),
+  text: text(1000, "Press the button to choose which roles you want."),
+  /** Roles members can give themselves. */
+  roles: ids(25),
+});
+
 export const botConfig = z.object({
   guildId: snowflake.nullable().catch(null).default(null),
   moderation: moderationConfig
@@ -102,6 +147,8 @@ export const botConfig = z.object({
   logs: logsConfig.catch(logsConfig.parse({})).default(logsConfig.parse({})),
   tickets: ticketsConfig.catch(ticketsConfig.parse({})).default(ticketsConfig.parse({})),
   leveling: levelingConfig.catch(levelingConfig.parse({})).default(levelingConfig.parse({})),
+  welcome: welcomeConfig.catch(welcomeConfig.parse({})).default(welcomeConfig.parse({})),
+  roles: rolesConfig.catch(rolesConfig.parse({})).default(rolesConfig.parse({})),
 });
 
 export type BotConfig = z.infer<typeof botConfig>;
@@ -113,13 +160,21 @@ export const SECTIONS = {
   logs: logsConfig,
   tickets: ticketsConfig,
   leveling: levelingConfig,
+  welcome: welcomeConfig,
+  roles: rolesConfig,
 } as const satisfies Record<BotSection, z.ZodType>;
 
 export const readConfig = (saved: unknown): BotConfig => botConfig.parse(saved ?? {});
 
 /** What the admin console needs to show pickers for the server's channels and roles. */
 export type GuildChannel = { id: string; name: string; type: number; parent: string | null };
-export type GuildRole = { id: string; name: string; color: number; managed: boolean };
+export type GuildRole = {
+  id: string;
+  name: string;
+  color: number;
+  managed: boolean;
+  staff: boolean;
+};
 export type GuildSummary = { id: string; name: string; icon: string | null };
 export type GuildDetails = GuildSummary & {
   memberCount: number | null;

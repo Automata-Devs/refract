@@ -10,6 +10,7 @@ import {
 import {
   caseEmbed,
   caseNotice,
+  clip,
   EPHEMERAL,
   problem,
   tag,
@@ -20,19 +21,31 @@ import {
 import type { Upload } from "../../src/lib/discord-bot/api";
 import { onAutomodMember, onAutomodMessage, onAutomodMessageUpdate, syncAutomod } from "./automod";
 import { GuildCache } from "./guild";
-import { onLevelMessage, levelCommand } from "./leveling";
+import { onLevelMessage, levelCommand, levelComponent } from "./leveling";
 import { logEvent, onLogEvent } from "./logs";
-import { moderationCommand } from "./moderation";
+import { helpCommand } from "./help";
+import { moderationCommand, tempBanTick, unbanChoices } from "./moderation";
+import { reportCommand, reportComponent, reportModal } from "./reports";
 import { type ConsoleLevel, Store } from "./store";
 import { ticketComponent, ticketCommand, ticketModal, onTicketChannelDelete } from "./tickets";
 import {
   reminderTick,
+  giveawayChoices,
   giveawayTick,
   utilityCommand,
   utilityComponent,
   utilityModal,
 } from "./utility";
-import { INTERACTION, REPLY, type Guild, type Interaction, type Option, type Reply } from "./types";
+import { onGoodbye, onWelcome, roleComponent } from "./welcome";
+import {
+  INTERACTION,
+  REPLY,
+  type User,
+  type Guild,
+  type Interaction,
+  type Option,
+  type Reply,
+} from "./types";
 import { emojiPending, loadEmoji, recheckEmoji, syncEmoji } from "./emoji";
 import { icon } from "../../src/lib/discord-bot/emoji";
 
@@ -110,6 +123,8 @@ export class Bot {
   problems: { at: number; where: string; message: string }[] = [];
   events: Record<string, number> = {};
   commandsSyncedAt: number | null = null;
+  /** Discord's ids of the server commands, so /help can link to them. */
+  commandIds: Record<string, string> = {};
 
   constructor(
     readonly ctx: DurableObjectState,
@@ -141,6 +156,7 @@ export class Bot {
 
   async load() {
     this.config = readConfig(await this.ctx.storage.get("config"));
+    this.commandIds = (await this.ctx.storage.get<Record<string, string>>("commandIds")) ?? {};
     await loadEmoji(this);
   }
 
@@ -215,7 +231,10 @@ export class Bot {
     );
     if (notify && this.config.moderation.dmMembers && c.kind !== "unban")
       await this.dm(c.userId, caseNotice(saved, this.guild?.name ?? "the server"));
-    await this.post(this.config.moderation.logChannel, { embeds: [caseEmbed(saved)] });
+    const post = await this.post(this.config.moderation.logChannel, {
+      embeds: [caseEmbed(saved)],
+    });
+    if (post) this.store.setCasePost(saved.id, post.channel_id, post.id);
     return saved;
   }
 
@@ -306,8 +325,17 @@ export class Bot {
         // Logged first, so the join or change shows before any alert about it.
         await onLogEvent(this, t, d);
         await onAutomodMember(this, m, t === "GUILD_MEMBER_ADD");
+        // After the check, so someone it kicks isn't welcomed.
+        if (t === "GUILD_MEMBER_ADD") await onWelcome(this, m);
         return;
       }
+      case "GUILD_MEMBER_REMOVE":
+        await onLogEvent(this, t, d);
+        await onGoodbye(this, (d as { user: User }).user);
+        return;
+      case "GUILD_BAN_REMOVE":
+        this.store.clearTempBan((d as { user: User }).user.id);
+        break;
     }
     await onLogEvent(this, t, d);
   }
@@ -341,14 +369,17 @@ export class Bot {
     const guildId = this.config.guildId;
     if (!guildId || !this.appId) return "The bot isn't connected to a server yet.";
     const body = JSON.stringify(SERVER_COMMANDS);
-    const version = await hash(`${this.appId}:${guildId}:${body}`);
+    // "ids": registered since the bot started keeping the commands' ids.
+    const version = await hash(`ids:${this.appId}:${guildId}:${body}`);
     if (!force && (await this.ctx.storage.get("serverCommands")) === version) return null;
     try {
-      await this.api(
+      const saved = await this.api<{ id: string; name: string }[]>(
         "PUT",
         `/applications/${this.appId}/guilds/${guildId}/commands`,
         SERVER_COMMANDS,
       );
+      this.commandIds = Object.fromEntries((saved ?? []).map((c) => [c.name, c.id]));
+      await this.ctx.storage.put("commandIds", this.commandIds);
       await this.ctx.storage.put("serverCommands", version);
       this.commandsSyncedAt = Date.now();
       this.say("info", "commands", `Server commands registered in ${guildId}`);
@@ -392,6 +423,8 @@ export class Bot {
       ["Server log", c.logs.channel],
       ["AutoMod alerts", c.automod.alertChannel],
       ["Ticket transcripts", c.tickets.transcriptChannel],
+      ["Reports", c.moderation.reportChannel],
+      ["Welcome", c.welcome.channel],
       ["Level-ups", c.leveling.announce === "channel" ? c.leveling.channel : null],
     ].filter((x): x is [string, string] => !!x[1]);
     const out: { name: string; ok: boolean; error: string | null }[] = [];
@@ -434,6 +467,7 @@ export class Bot {
     if (!this.guild)
       return privately(problem("The bot is still starting up. Try again in a few seconds."));
     try {
+      if (i.type === INTERACTION.AUTOCOMPLETE) return this.suggest(i);
       if (i.type === INTERACTION.COMMAND) {
         const name = i.data?.name ?? "";
         this.say("info", "commands", `/${name} used by ${this.invoker(i).tag}`);
@@ -442,6 +476,8 @@ export class Bot {
           (await ticketCommand(this, name, i)) ??
           (await utilityCommand(this, name, i)) ??
           (await levelCommand(this, name, i)) ??
+          reportCommand(this, name, i) ??
+          helpCommand(this, name, i) ??
           privately(problem("That command isn't available any more."))
         );
       }
@@ -450,12 +486,16 @@ export class Bot {
         return (
           (await ticketComponent(this, id, i)) ??
           (await utilityComponent(this, id, i)) ??
+          (await reportComponent(this, id, i)) ??
+          (await roleComponent(this, id, i)) ??
+          levelComponent(this, id) ??
           privately(problem("That button no longer works."))
         );
       if (i.type === INTERACTION.MODAL)
         return (
           (await ticketModal(this, id, i)) ??
           (await utilityModal(this, id, i)) ??
+          (await reportModal(this, id, i)) ??
           privately(problem("That form no longer works."))
         );
       return privately(problem("Nothing to do here."));
@@ -463,6 +503,22 @@ export class Bot {
       this.report(`/${i.data?.name ?? i.data?.custom_id ?? "interaction"}`, error);
       return privately(problem(friendly(error)));
     }
+  }
+
+  /** Choices for the option someone is typing. */
+  private suggest(i: Interaction): Reply {
+    const options = i.data?.options?.flatMap((o) => [o, ...(o.options ?? [])]) ?? [];
+    const typed = String(options.find((o) => o.focused)?.value ?? "").trim();
+    const found =
+      i.data?.name === "unban"
+        ? unbanChoices(this, typed)
+        : i.data?.name === "giveaway"
+          ? giveawayChoices(this, i.data.options?.[0]?.name === "reroll", typed)
+          : [];
+    return {
+      type: REPLY.AUTOCOMPLETE,
+      data: { choices: found.slice(0, 25).map((c) => ({ ...c, name: clip(c.name, 100) })) },
+    };
   }
 
   /** The person behind an interaction. */
@@ -478,9 +534,11 @@ export class Bot {
     // A big clean-up of the application's emoji goes on in steps, one per run.
     if (this.appId && (await emojiPending(this))) await syncEmoji(this);
     if (!this.config.guildId) return;
-    await Promise.all([reminderTick(this, now), giveawayTick(this, now)]).catch((e) =>
-      this.report("timers", e),
-    );
+    await Promise.all([
+      reminderTick(this, now),
+      giveawayTick(this, now),
+      tempBanTick(this, now),
+    ]).catch((e) => this.report("timers", e));
     if (now - this.lastPrune > 3_600_000) {
       this.lastPrune = now;
       this.store.pruneMessages(now);

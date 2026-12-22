@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Alert } from "@/components/ui/alert";
 import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
-import { SERVER_COMMANDS } from "@/lib/discord-bot/commands";
+import { commandGroups, MENU, SERVER_COMMANDS } from "@/lib/discord-bot/commands";
 import { BOT_PERMISSIONS, missingPerms, type PermName } from "@/lib/discord-bot/permissions";
 import { env } from "@/lib/env";
 import { botDiagnostics, botState } from "@/server/discord-bot";
@@ -31,31 +31,6 @@ const NEEDED: [PermName, string][] = [
   ["READ_MESSAGE_HISTORY", "Read Message History"],
 ];
 
-const COMMAND_GROUPS = [
-  {
-    title: "Moderation",
-    names: [
-      "ban",
-      "unban",
-      "kick",
-      "timeout",
-      "untimeout",
-      "warn",
-      "warnings",
-      "purge",
-      "slowmode",
-      "lock",
-      "unlock",
-    ],
-  },
-  { title: "Tickets", names: ["ticket"] },
-  {
-    title: "Utility",
-    names: ["poll", "remind", "giveaway", "announce", "serverinfo", "userinfo", "avatar"],
-  },
-  { title: "Leveling", names: ["rank", "leaderboard", "xp"] },
-];
-
 export default async function DiscordBotPage() {
   await requireAdmin();
   const [state, diagnostics] = await Promise.all([
@@ -72,7 +47,7 @@ export default async function DiscordBotPage() {
       <div className="grid gap-6">
         <PageHeader
           title="Discord bot"
-          description="Moderation, AutoMod, logs, tickets, utility and leveling for the Refract server."
+          description="Runs the Refract server: moderation, reports, tickets, welcomes, roles and levels."
         />
         <Alert tone="info">
           The bot runs on the deployed site only, so its settings aren&apos;t available here.
@@ -88,7 +63,7 @@ export default async function DiscordBotPage() {
     <div className="grid gap-6">
       <PageHeader
         title="Discord bot"
-        description="Moderation, AutoMod, logs, tickets, utility and leveling for the Refract server."
+        description="Runs the Refract server: moderation, reports, tickets, welcomes, roles and levels."
       >
         {invite ? (
           <a
@@ -190,6 +165,8 @@ export default async function DiscordBotPage() {
               "Logs",
               "Tickets",
               "Leveling",
+              "Welcome",
+              "Roles",
               "Commands",
             ].map((s) => (
               <a
@@ -218,23 +195,21 @@ export default async function DiscordBotPage() {
               <p className="mt-1 text-sm text-ink-400">
                 Staff commands only show for members with the matching Discord permission. Change
                 who can use what in Server Settings → Integrations → Refract. /profile and /link
-                work everywhere.
+                work everywhere. Right-click a message for “{MENU.REPORT}”, or a member for “
+                {MENU.HISTORY}”.
               </p>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
-              {COMMAND_GROUPS.map((g) => (
+              {commandGroups().map((g) => (
                 <div key={g.title}>
                   <h3 className="text-xs font-medium text-ink-400">{g.title}</h3>
                   <ul className="mt-2 grid gap-1 text-sm">
-                    {g.names.map((n) => {
-                      const c = SERVER_COMMANDS.find((x) => x.name === n);
-                      return c ? (
-                        <li key={n}>
-                          <code className="text-ink-100">/{n}</code>{" "}
-                          <span className="text-ink-400">{c.description}</span>
-                        </li>
-                      ) : null;
-                    })}
+                    {g.commands.map((c) => (
+                      <li key={c.name}>
+                        <code className="text-ink-100">/{c.name}</code>{" "}
+                        <span className="text-ink-400">{c.description}</span>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               ))}

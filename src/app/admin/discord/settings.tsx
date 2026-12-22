@@ -16,20 +16,32 @@ import type {
   GuildChannel,
   GuildDetails,
   GuildRole,
+  WarnStep,
 } from "@/lib/discord-bot/config";
+import { formatDuration } from "@/lib/discord-bot/time";
 import { Select, Switch } from "../../dashboard/controls";
-import { postPanel, saveBotSettings, syncAutomodRules } from "./actions";
+import { postPanel, postRoles, saveBotSettings, syncAutomodRules } from "./actions";
 
 const TEXT = [0, 5];
 const CATEGORY = [4];
 
-const SECTION_ORDER: BotSection[] = ["moderation", "automod", "logs", "tickets", "leveling"];
+const SECTION_ORDER: BotSection[] = [
+  "moderation",
+  "automod",
+  "logs",
+  "tickets",
+  "leveling",
+  "welcome",
+  "roles",
+];
 const SECTION_NAME: Record<BotSection, string> = {
   moderation: "Moderation",
   automod: "AutoMod",
   logs: "Server logs",
   tickets: "Tickets",
   leveling: "Leveling",
+  welcome: "Welcome",
+  roles: "Role menu",
 };
 
 type Picker = { channels: GuildChannel[]; roles: GuildRole[] };
@@ -268,15 +280,134 @@ function ListField({
 
 const grid = "grid gap-4 sm:grid-cols-2";
 
+const LENGTHS = [10, 60, 360, 1440, 10_080, 40_320];
+
+/** How long a timeout or ban lasts, from a short list plus whatever is set already. */
+function LengthSelect({
+  value,
+  onChange,
+  forever,
+}: {
+  value: number;
+  onChange: (minutes: number) => void;
+  forever: boolean;
+}) {
+  const minutes = [...new Set([...LENGTHS, ...(value ? [value] : [])])].sort((a, b) => a - b);
+  return (
+    <Select
+      label="For how long"
+      value={String(value)}
+      options={[
+        ...minutes.map((m) => ({ value: String(m), label: `for ${formatDuration(m * 60_000)}` })),
+        ...(forever ? [{ value: "0", label: "for good" }] : []),
+      ]}
+      onChange={(v) => onChange(Number(v))}
+    />
+  );
+}
+
+/** What happens by itself at 3 warnings, at 5, and so on. */
+function WarnSteps({ value, onChange }: { value: WarnStep[]; onChange: (v: WarnStep[]) => void }) {
+  const change = (n: number, patch: Partial<WarnStep>) =>
+    onChange(value.map((s, i) => (i === n ? { ...s, ...patch } : s)));
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1.5 text-sm font-medium text-ink-200">When warnings add up</legend>
+      {value.length === 0 ? (
+        <p className="text-sm text-ink-400">
+          Nothing happens by itself. Add a step to change that.
+        </p>
+      ) : null}
+      {value.map((s, n) => (
+        <div key={n} className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink-400">At</span>
+          <input
+            type="number"
+            aria-label="Warnings"
+            min={1}
+            max={20}
+            value={s.warnings}
+            onChange={(e) =>
+              change(n, { warnings: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })
+            }
+            className="h-10 w-16 rounded-(--radius-control) border border-white/10 bg-ink-900/70 px-2 text-sm text-ink-100"
+          />
+          <span className="text-sm text-ink-400">warnings,</span>
+          <div className="w-32">
+            <Select
+              label="What happens"
+              value={s.action}
+              options={[
+                { value: "timeout", label: "time out" },
+                { value: "kick", label: "kick" },
+                { value: "ban", label: "ban" },
+              ]}
+              onChange={(action) =>
+                change(n, {
+                  action,
+                  // Only a ban can last for good, and a timeout at most 28 days.
+                  minutes: action === "timeout" ? Math.min(s.minutes || 60, 40_320) : s.minutes,
+                })
+              }
+            />
+          </div>
+          {s.action !== "kick" ? (
+            <div className="w-40">
+              <LengthSelect
+                value={s.minutes}
+                forever={s.action === "ban"}
+                onChange={(minutes) => change(n, { minutes })}
+              />
+            </div>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Remove this step"
+            onClick={() => onChange(value.filter((_, i) => i !== n))}
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </Button>
+        </div>
+      ))}
+      {value.length < 5 ? (
+        <div>
+          <Button
+            variant="glass"
+            size="sm"
+            onClick={() =>
+              onChange([
+                ...value,
+                {
+                  warnings: Math.min(20, Math.max(1, ...value.map((s) => s.warnings)) + 2),
+                  action: "timeout",
+                  minutes: 60,
+                },
+              ])
+            }
+          >
+            <Plus className="size-4" aria-hidden /> Add a step
+          </Button>
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
 export function BotSettings({ config, guild }: { config: BotConfig; guild: GuildDetails }) {
   const pick: Picker = { channels: guild.channels, roles: guild.roles.filter((r) => !r.managed) };
   const textChannels = pick.channels
     .filter((c) => TEXT.includes(c.type))
     .map((c) => ({ id: c.id, name: `#${c.name}` }));
   const roles = pick.roles.map((r) => ({ id: r.id, name: r.name, color: r.color }));
+  const selfRoles = pick.roles
+    .filter((r) => !r.staff)
+    .map((r) => ({ id: r.id, name: r.name, color: r.color }));
   const automodSync = useAction();
   const panel = useAction();
   const [panelChannel, setPanelChannel] = useState<string | null>(null);
+  const rolePanel = useAction();
+  const [roleChannel, setRoleChannel] = useState<string | null>(null);
   const router = useRouter();
   const [saved, setSaved] = useState(config);
   const [draft, setDraft] = useState(config);
@@ -323,7 +454,7 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
         id="moderation"
         {...bind("moderation")}
         title="Moderation"
-        description="/ban, /kick, /timeout, /warn, /warnings, /purge, /slowmode, /lock and /unlock. Every action gets a case number in the mod log."
+        description="Bans, timeouts, warnings and the rest. Every action gets a case number in the mod log, and /case looks one up or corrects its reason."
       >
         {(v, set) => (
           <div className="grid gap-4">
@@ -334,6 +465,13 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
                 onChange={(logChannel) => set({ logChannel })}
                 channels={pick.channels}
               />
+              <ChannelSelect
+                label="Reported messages go to"
+                value={v.reportChannel}
+                onChange={(reportChannel) => set({ reportChannel })}
+                channels={pick.channels}
+                none="Mod log channel"
+              />
             </div>
             <Switch
               label="Tell members by DM"
@@ -341,21 +479,15 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
               checked={v.dmMembers}
               onChange={(dmMembers) => set({ dmMembers })}
             />
+            <WarnSteps value={v.warnSteps} onChange={(warnSteps) => set({ warnSteps })} />
             <div className={grid}>
               <NumberInput
-                label="Automatic timeout at this many warnings"
-                hint="0 turns it off."
-                value={v.warnLimit}
+                label="Warnings stop counting after (days)"
+                hint="0 keeps them counting forever. They stay in the history either way."
+                value={v.warnExpiryDays}
                 min={0}
-                max={20}
-                onChange={(warnLimit) => set({ warnLimit })}
-              />
-              <NumberInput
-                label="Timeout length (minutes)"
-                value={v.warnTimeoutMinutes}
-                min={1}
-                max={40320}
-                onChange={(warnTimeoutMinutes) => set({ warnTimeoutMinutes })}
+                max={365}
+                onChange={(warnExpiryDays) => set({ warnExpiryDays })}
               />
             </div>
           </div>
@@ -647,6 +779,13 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
               onChange={(staffRoles) => set({ staffRoles })}
               max={10}
             />
+            <ListField
+              label="Topics"
+              hint="One per line, up to 10. Members then pick one from a menu instead of pressing a button. Post the message again after changing these."
+              rows={3}
+              value={v.topics}
+              onChange={(topics) => set({ topics: [...new Set(topics)].slice(0, 10) })}
+            />
           </div>
         )}
       </Section>
@@ -780,6 +919,110 @@ export function BotSettings({ config, guild }: { config: BotConfig; guild: Guild
                 max={10}
               />
             </div>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        id="welcome"
+        {...bind("welcome")}
+        title="Welcome"
+        description="Greets people who join and gives them their first roles. {user} mentions them, {name} is their name, {server} this server and {count} the number of members."
+      >
+        {(v, set) => (
+          <div className="grid gap-4">
+            <div className={grid}>
+              <ChannelSelect
+                label="Welcome channel"
+                value={v.channel}
+                onChange={(channel) => set({ channel })}
+                channels={pick.channels}
+                none="Off"
+              />
+            </div>
+            <TextareaField
+              label="Welcome message"
+              rows={3}
+              value={v.message}
+              maxLength={1000}
+              onChange={(e) => set({ message: e.target.value })}
+            />
+            <TextareaField
+              label="Also send them this by DM"
+              hint="Leave empty to send nothing."
+              rows={3}
+              value={v.dm}
+              maxLength={1000}
+              onChange={(e) => set({ dm: e.target.value })}
+            />
+            <Field
+              label="When someone leaves"
+              hint="Posted in the welcome channel. Leave empty to post nothing."
+              value={v.goodbye}
+              maxLength={300}
+              onChange={(e) => set({ goodbye: e.target.value })}
+            />
+            <MultiPick
+              label="Roles everyone gets on joining"
+              hint="Roles that can moderate or manage the server aren't listed. Keep the Refract role above these."
+              items={selfRoles}
+              value={v.autoRoles}
+              onChange={(autoRoles) => set({ autoRoles })}
+              max={10}
+            />
+          </div>
+        )}
+      </Section>
+
+      <Section
+        id="roles"
+        {...bind("roles")}
+        title="Role menu"
+        description="A message with a button where members choose their own roles, such as pings or interests."
+        extra={
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-56">
+              <ChannelSelect
+                label="Post the role menu in"
+                value={roleChannel}
+                onChange={setRoleChannel}
+                channels={pick.channels}
+                none="Pick a channel"
+              />
+            </div>
+            <Button
+              variant="glass"
+              disabled={!roleChannel || rolePanel.pending}
+              onClick={() => rolePanel.run(() => postRoles({ channelId: roleChannel }))}
+            >
+              {rolePanel.pending ? "Posting…" : "Post role menu"}
+            </Button>
+          </div>
+        }
+      >
+        {(v, set) => (
+          <div className="grid gap-4">
+            <Field
+              label="Title"
+              value={v.title}
+              maxLength={100}
+              onChange={(e) => set({ title: e.target.value })}
+            />
+            <TextareaField
+              label="Text"
+              rows={2}
+              value={v.text}
+              maxLength={1000}
+              onChange={(e) => set({ text: e.target.value })}
+            />
+            <MultiPick
+              label="Roles to choose from"
+              hint="Roles that can moderate or manage the server aren't listed. Keep the Refract role above these."
+              items={selfRoles}
+              value={v.roles}
+              onChange={(picked) => set({ roles: picked })}
+              max={25}
+            />
           </div>
         )}
       </Section>

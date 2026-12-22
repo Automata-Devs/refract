@@ -1,10 +1,13 @@
-import { perms } from "./permissions";
+import { hasAll, perms } from "./permissions";
 
 /**
  * The bot's commands in Refract's own server, registered there only (the global /profile and
  * /link live in lib/discord.ts). Staff commands are hidden from members who lack the permission;
  * server admins can change who sees what in Server Settings → Integrations.
  */
+
+/** Right-click commands (Apps in the menu of a person or message) take no description. */
+export const MENU = { REPORT: "Report to staff", HISTORY: "Moderation history" } as const;
 
 const T = { SUB: 1, STRING: 3, INTEGER: 4, BOOLEAN: 5, USER: 6, CHANNEL: 7, ROLE: 8 } as const;
 const TEXT_CHANNELS = [0, 5];
@@ -22,6 +25,13 @@ const reason = (required = false) => ({
   required,
   max_length: 400,
 });
+const caseNumber = {
+  type: T.INTEGER,
+  name: "case",
+  description: "The case number",
+  required: true,
+  min_value: 1,
+};
 const channel = (description: string) => ({
   type: T.CHANNEL,
   name: "channel",
@@ -56,6 +66,13 @@ export const SERVER_COMMANDS = [
           { name: "Last 7 days", value: 604800 },
         ],
       },
+      {
+        type: T.STRING,
+        name: "duration",
+        description: "Lift the ban by itself after this long, like 3d or 2w",
+        required: false,
+        max_length: 20,
+      },
     ],
   },
   {
@@ -67,9 +84,9 @@ export const SERVER_COMMANDS = [
       {
         type: T.STRING,
         name: "user_id",
-        description: "The banned user's ID",
+        description: "Pick a banned member, or paste their user ID",
         required: true,
-        max_length: 22,
+        autocomplete: true,
       },
       reason(),
     ],
@@ -143,6 +160,26 @@ export const SERVER_COMMANDS = [
         name: "clear",
         description: "Remove all of someone's warnings",
         options: [user("Whose warnings")],
+      },
+    ],
+  },
+  {
+    name: "case",
+    description: "Look up or correct a moderation case",
+    default_member_permissions: perms("MODERATE_MEMBERS"),
+    ...server,
+    options: [
+      {
+        type: T.SUB,
+        name: "view",
+        description: "Show one case",
+        options: [caseNumber],
+      },
+      {
+        type: T.SUB,
+        name: "reason",
+        description: "Change a case's reason, in the mod log too",
+        options: [caseNumber, reason(true)],
       },
     ],
   },
@@ -227,6 +264,8 @@ export const SERVER_COMMANDS = [
     ],
   },
   // Utility
+  { name: "help", description: "What the bot can do", ...server },
+  { name: "reminders", description: "See and cancel your reminders", ...server },
   {
     name: "poll",
     description: "Start a poll",
@@ -327,9 +366,9 @@ export const SERVER_COMMANDS = [
           {
             type: T.STRING,
             name: "message_id",
-            description: "The giveaway message's ID",
+            description: "Pick a giveaway, or paste its message ID",
             required: true,
-            max_length: 22,
+            autocomplete: true,
           },
         ],
       },
@@ -341,9 +380,9 @@ export const SERVER_COMMANDS = [
           {
             type: T.STRING,
             name: "message_id",
-            description: "The giveaway message's ID",
+            description: "Pick a giveaway, or paste its message ID",
             required: true,
-            max_length: 22,
+            autocomplete: true,
           },
         ],
       },
@@ -416,6 +455,79 @@ export const SERVER_COMMANDS = [
       },
     ],
   },
+  // Right-click menus
+  { type: 3, name: MENU.REPORT, ...server },
+  {
+    type: 2,
+    name: MENU.HISTORY,
+    default_member_permissions: perms("MODERATE_MEMBERS"),
+    ...server,
+  },
 ] as const;
 
-export type ServerCommand = (typeof SERVER_COMMANDS)[number]["name"];
+/** For /help and the admin console. The right-click commands are explained in words there. */
+export const COMMAND_GROUPS: { title: string; names: string[] }[] = [
+  {
+    title: "Moderation",
+    names: [
+      "ban",
+      "unban",
+      "kick",
+      "timeout",
+      "untimeout",
+      "warn",
+      "warnings",
+      "case",
+      "purge",
+      "slowmode",
+      "lock",
+      "unlock",
+    ],
+  },
+  { title: "Tickets", names: ["ticket"] },
+  {
+    title: "Utility",
+    names: [
+      "help",
+      "poll",
+      "remind",
+      "reminders",
+      "giveaway",
+      "announce",
+      "serverinfo",
+      "userinfo",
+      "avatar",
+    ],
+  },
+  { title: "Levels", names: ["rank", "leaderboard", "xp"] },
+];
+
+type CommandInfo = {
+  name: string;
+  description: string;
+  staff: boolean;
+  /** Commands with subcommands can't be linked to by their name alone. */
+  hasSubcommands: boolean;
+};
+
+/** The groups with their commands' details. With `permissions`, only those that member can use. */
+export function commandGroups(permissions?: string | null) {
+  return COMMAND_GROUPS.map((g) => ({
+    title: g.title,
+    commands: g.names.flatMap((name): CommandInfo[] => {
+      const c = SERVER_COMMANDS.find((x) => x.name === name);
+      if (!c || !("description" in c)) return [];
+      const need = "default_member_permissions" in c ? c.default_member_permissions : null;
+      if (permissions !== undefined && need && !hasAll(permissions, need)) return [];
+      const options: readonly { type: number }[] = "options" in c ? c.options : [];
+      return [
+        {
+          name,
+          description: c.description,
+          staff: !!need,
+          hasSubcommands: options.some((o) => o.type === T.SUB),
+        },
+      ];
+    }),
+  })).filter((g) => g.commands.length);
+}

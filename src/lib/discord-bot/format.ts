@@ -4,7 +4,7 @@ import { icon, type IconName } from "./emoji";
 /** Embeds and messages the bot posts, kept pure so they can be tested. */
 
 export const COLOR = {
-  brand: 0x8f7bff,
+  brand: 0xd4ff4f,
   red: 0xf05454,
   orange: 0xf0a254,
   yellow: 0xf5d04c,
@@ -161,6 +161,17 @@ export type CachedMessage = {
   attachments: string[];
   created: number;
 };
+
+/** Fills in a welcome or goodbye message: {user}, {name}, {server}, {count}. */
+export const greeting = (
+  template: string,
+  v: { userId: string; name: string; server: string; count: number | null },
+) =>
+  template
+    .replaceAll("{user}", `<@${v.userId}>`)
+    .replaceAll("{server}", v.server)
+    .replaceAll("{count}", v.count === null ? "?" : v.count.toLocaleString("en-US"))
+    .replaceAll("{name}", v.name);
 
 /** A plain-text record of messages, oldest first, for ticket transcripts and bulk deletes. */
 export function transcript(

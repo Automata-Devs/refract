@@ -9,6 +9,7 @@ import {
   botConsole,
   chooseBotGuild,
   clearBotConsole,
+  postRolePanel,
   postTicketPanel,
   registerServerCommands,
   testBotChannels,
@@ -73,6 +74,15 @@ export async function postPanel(input: unknown): Promise<ActionResult> {
   return guarded(async () => {
     const error = await postTicketPanel(parsed.data.channelId);
     return error ? { ok: false, error } : { ok: true, message: "Posted the ticket panel." };
+  });
+}
+
+export async function postRoles(input: unknown): Promise<ActionResult> {
+  const parsed = z.object({ channelId: snowflake }).safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  return guarded(async () => {
+    const error = await postRolePanel(parsed.data.channelId);
+    return error ? { ok: false, error } : { ok: true, message: "Posted the role menu." };
   });
 }
 

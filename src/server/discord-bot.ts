@@ -34,6 +34,7 @@ type Stub = {
   saveSection(section: BotSection, value: unknown): Promise<string | null>;
   chooseGuild(guildId: string): Promise<void>;
   postTicketPanel(channelId: string): Promise<string | null>;
+  postRolePanel(channelId: string): Promise<string | null>;
   resyncAutomod(): Promise<string | null>;
   retry(): Promise<BotStatus>;
   diagnostics(): Promise<BotDiagnostics>;
@@ -95,6 +96,7 @@ export const saveBotSection = (section: BotSection, value: unknown) =>
   withBot((s) => s.saveSection(section, value));
 export const chooseBotGuild = (guildId: string) => withBot((s) => s.chooseGuild(guildId));
 export const postTicketPanel = (channelId: string) => withBot((s) => s.postTicketPanel(channelId));
+export const postRolePanel = (channelId: string) => withBot((s) => s.postRolePanel(channelId));
 export const resyncAutomod = () => withBot((s) => s.resyncAutomod());
 export const retryBot = () => withBot((s) => s.retry());
 export const registerServerCommands = () => withBot((s) => s.registerServerCommands());

@@ -1,5 +1,6 @@
-import { friendly } from "../../src/lib/discord-bot/api";
+import { DiscordError, detail, friendly } from "../../src/lib/discord-bot/api";
 import {
+  caseEmbed,
   caseLine,
   caseNotice,
   COLOR,
@@ -16,17 +17,19 @@ import { formatDuration, parseDuration } from "../../src/lib/discord-bot/time";
 import { privately, readOptions, type Bot } from "./bot";
 import type { Interaction, Member, Overwrite, Reply, User } from "./types";
 import { icon } from "../../src/lib/discord-bot/emoji";
+import { MENU } from "../../src/lib/discord-bot/commands";
 
 const MAX_TIMEOUT_MS = 28 * 86_400_000;
+const MAX_TEMP_BAN_MS = 365 * 86_400_000;
 const LOCK_BITS = PERM.SEND_MESSAGES | PERM.SEND_MESSAGES_IN_THREADS | PERM.CREATE_PUBLIC_THREADS;
 
-type Target = { id: string; user: User; member: Member | null };
+export type Target = { id: string; user: User; member: Member | null };
 
 /**
  * Who may act on the target: the moderator must outrank them, and so must the bot (Discord would
  * refuse otherwise, with a less helpful error). Null when it's fine.
  */
-function rankProblem(bot: Bot, i: Interaction, target: Target): string | null {
+export function rankProblem(bot: Bot, i: Interaction, target: Target): string | null {
   const g = bot.guild!;
   const me = bot.invoker(i);
   if (target.id === me.id) return "You can't do that to yourself.";
@@ -94,6 +97,7 @@ async function noticeBeforeLeaving(
   kind: CaseKind,
   target: Target,
   reason: string | null,
+  durationMs: number | null = null,
 ) {
   if (!bot.config.moderation.dmMembers) return;
   await bot.dm(
@@ -107,7 +111,7 @@ async function noticeBeforeLeaving(
         modId: "",
         modTag: "",
         reason,
-        durationMs: null,
+        durationMs,
         created: Date.now(),
       },
       bot.guild?.name ?? "the server",
@@ -124,29 +128,158 @@ export async function timeoutMember(bot: Bot, userId: string, ms: number, reason
   );
 }
 
-/** Times a member out automatically when their warnings reach the limit. */
-async function escalate(bot: Bot, target: Target) {
-  const { warnLimit, warnTimeoutMinutes } = bot.config.moderation;
-  if (!warnLimit || !target.member) return null;
-  const count = bot.store.activeWarnings(target.id);
-  if (count < warnLimit) return null;
-  const ms = warnTimeoutMinutes * 60_000;
-  const reason = `Reached ${count} warnings`;
+/** Someone as the target of an action, for buttons that only carry their id. */
+export async function fetchTarget(bot: Bot, userId: string): Promise<Target> {
   try {
-    await timeoutMember(bot, target.id, ms, reason);
+    const member = await bot.api<Member & { user: User }>(
+      "GET",
+      `/guilds/${bot.config.guildId}/members/${userId}`,
+    );
+    return { id: userId, user: member.user, member };
+  } catch (error) {
+    // Left the server: still someone with a history. Any other failure must stop the action, or
+    // it would skip the check of who outranks whom.
+    if (!(error instanceof DiscordError) || error.status !== 404) throw error;
+    return { id: userId, user: await bot.api<User>("GET", `/users/${userId}`), member: null };
+  }
+}
+
+/** A member's warnings that still count, leaving out expired ones. */
+export function activeWarnings(bot: Bot, userId: string) {
+  const days = bot.config.moderation.warnExpiryDays;
+  return bot.store.activeWarnings(userId, days ? Date.now() - days * 86_400_000 : 0);
+}
+
+/** Bans someone, for good or for `ms`, and remembers when to lift it. */
+async function ban(bot: Bot, target: Target, ms: number | null, reason: string, seconds = 0) {
+  await bot.api(
+    "PUT",
+    `/guilds/${bot.config.guildId}/bans/${target.id}`,
+    { delete_message_seconds: seconds },
+    { reason },
+  );
+  if (ms) bot.store.setTempBan(target.id, tag(target.user), Date.now() + ms);
+  else bot.store.clearTempBan(target.id);
+}
+
+/** Does what the settings say for someone's number of warnings: the highest step they reached. */
+async function escalate(bot: Bot, target: Target) {
+  if (!target.member) return null;
+  const count = activeWarnings(bot, target.id);
+  const step = bot.config.moderation.warnSteps
+    .filter((s) => s.warnings <= count)
+    .sort((a, b) => b.warnings - a.warnings)[0];
+  if (!step) return null;
+  const reason = `Reached ${count} warnings`;
+  const ms =
+    step.action === "kick"
+      ? null
+      : step.action === "timeout"
+        ? Math.min((step.minutes || 60) * 60_000, MAX_TIMEOUT_MS)
+        : step.minutes * 60_000 || null;
+  try {
+    if (step.action === "timeout") await timeoutMember(bot, target.id, ms!, reason);
+    else {
+      await noticeBeforeLeaving(bot, step.action, target, reason, ms);
+      if (step.action === "ban") await ban(bot, target, ms, reason);
+      else
+        await bot.api("DELETE", `/guilds/${bot.config.guildId}/members/${target.id}`, undefined, {
+          reason,
+        });
+    }
+    await bot.recordCase(
+      {
+        kind: step.action,
+        userId: target.id,
+        userTag: tag(target.user),
+        modId: bot.selfId ?? "0",
+        modTag: "Refract (automatic)",
+        reason,
+        durationMs: ms,
+      },
+      step.action === "timeout",
+    );
+    return `They reached ${count} warnings, so they're ${kindPast(step.action)}${ms ? ` for ${formatDuration(ms)}` : ""}.`;
+  } catch (error) {
+    return `They reached ${count} warnings, but the automatic ${step.action} failed: ${friendly(error)}`;
+  }
+}
+
+/** Warns someone and does what their number of warnings calls for. */
+export async function warnMember(bot: Bot, i: Interaction, target: Target, reason: string | null) {
+  const result = await act(bot, i, "warn", target, reason, async () => undefined);
+  const count = activeWarnings(bot, target.id);
+  const extra = await escalate(bot, target);
+  return {
+    ...result,
+    content: `${result.content} They now have ${count} active warning${count === 1 ? "" : "s"}.${extra ? `\n${extra}` : ""}`,
+  };
+}
+
+export const timeoutWithCase = (
+  bot: Bot,
+  i: Interaction,
+  target: Target,
+  ms: number,
+  reason: string | null,
+) =>
+  act(
+    bot,
+    i,
+    "timeout",
+    target,
+    reason,
+    () => timeoutMember(bot, target.id, ms, audit(bot, i, reason)),
+    { durationMs: ms },
+  );
+
+/** Lifts bans whose time is up. */
+export async function tempBanTick(bot: Bot, now: number) {
+  for (const b of bot.store.dueTempBans(now)) {
+    const reason = "The ban's time is up";
+    try {
+      await bot.api("DELETE", `/guilds/${bot.config.guildId}/bans/${b.userId}`, undefined, {
+        reason,
+      });
+    } catch (error) {
+      // Lifted by hand already: nothing left to do. Anything else is tried again in 10 minutes.
+      if (error instanceof DiscordError && error.status === 404) bot.store.clearTempBan(b.userId);
+      else {
+        bot.store.setTempBan(b.userId, b.tag, now + 600_000);
+        bot.say("warn", "moderation", `Couldn't lift ${b.tag}'s ban: ${detail(error)}`);
+      }
+      continue;
+    }
+    bot.store.clearTempBan(b.userId);
     await bot.recordCase({
-      kind: "timeout",
-      userId: target.id,
-      userTag: tag(target.user),
+      kind: "unban",
+      userId: b.userId,
+      userTag: b.tag,
       modId: bot.selfId ?? "0",
       modTag: "Refract (automatic)",
       reason,
-      durationMs: ms,
+      durationMs: null,
     });
-    return `They reached ${count} warnings, so they're timed out for ${formatDuration(ms)}.`;
-  } catch (error) {
-    return `They reached ${count} warnings, but the automatic timeout failed: ${friendly(error)}`;
   }
+}
+
+/** Someone's warnings and actions, for /warnings list and the right-click menu. */
+export function history(bot: Bot, user: User): MessageData {
+  const cases = bot.store.casesFor(user.id);
+  const active = activeWarnings(bot, user.id);
+  return {
+    embeds: [
+      {
+        title: `${tag(user)}'s history`,
+        description: cases.length
+          ? cases.map(caseLine).join("\n\n").slice(0, 4000)
+          : `No moderation history. ${icon("party")}`,
+        color: COLOR.brand,
+        footer: { text: `${active} active warning${active === 1 ? "" : "s"}. ID ${user.id}` },
+      },
+    ],
+    allowed_mentions: { parse: [] },
+  };
 }
 
 function overwriteFor(bot: Bot, channelId: string, id: string): Overwrite {
@@ -162,13 +295,23 @@ async function setLock(bot: Bot, i: Interaction, lock: boolean): Promise<Message
   const reason = o.string("reason");
   const everyone = bot.config.guildId!;
   const current = overwriteFor(bot, channelId, everyone);
-  const deny = lock ? BigInt(current.deny) | LOCK_BITS : BigInt(current.deny) & ~LOCK_BITS;
-  await bot.api(
-    "PUT",
-    `/channels/${channelId}/permissions/${everyone}`,
-    { type: 0, allow: current.allow, deny: deny.toString() },
-    { reason: audit(bot, i, reason) },
-  );
+  // Some channels never let everyone talk: locking and unlocking one mustn't open it up.
+  const before = lock ? null : bot.store.takeLock(channelId);
+  const keep = before === null ? BigInt(0) : BigInt(before) & LOCK_BITS;
+  const deny = lock ? BigInt(current.deny) | LOCK_BITS : (BigInt(current.deny) & ~LOCK_BITS) | keep;
+  try {
+    await bot.api(
+      "PUT",
+      `/channels/${channelId}/permissions/${everyone}`,
+      { type: 0, allow: current.allow, deny: deny.toString() },
+      { reason: audit(bot, i, reason) },
+    );
+  } catch (error) {
+    // Still locked: keep what to go back to for the next try.
+    if (before !== null) bot.store.saveLock(channelId, before);
+    throw error;
+  }
+  if (lock) bot.store.saveLock(channelId, current.deny);
   await bot.post(channelId, {
     embeds: [
       {
@@ -237,6 +380,10 @@ async function purge(bot: Bot, i: Interaction): Promise<MessageData> {
   return say(`${icon("trash")} Deleted ${picked.length} message${picked.length === 1 ? "" : "s"}.`);
 }
 
+/** Names banned members while /unban is being typed. */
+export const unbanChoices = (bot: Bot, typed: string) =>
+  bot.store.banned(typed).map((b) => ({ name: `${b.tag} (${b.userId})`, value: b.userId }));
+
 /** /ban, /kick, /timeout and the rest. Null for commands that aren't moderation. */
 export async function moderationCommand(
   bot: Bot,
@@ -255,22 +402,22 @@ export async function moderationCommand(
       const why = rankProblem(bot, i, target);
       if (why) return privately(problem(why));
       const seconds = o.number("delete_messages") ?? 0;
+      const length = o.string("duration");
+      const ms = length ? parseDuration(length) : null;
+      if (length && (!ms || ms < 60_000))
+        return privately(problem("Give a duration of at least a minute, like `3d` or `2w`."));
+      if (ms && ms > MAX_TEMP_BAN_MS)
+        return privately(problem("Temporary bans can last at most a year. Leave it out for good."));
       return bot.later(i, async () => {
-        if (target.member) await noticeBeforeLeaving(bot, "ban", target, reason);
+        if (target.member) await noticeBeforeLeaving(bot, "ban", target, reason, ms);
         return act(
           bot,
           i,
           "ban",
           target,
           reason,
-          () =>
-            bot.api(
-              "PUT",
-              `/guilds/${guildId}/bans/${target.id}`,
-              { delete_message_seconds: seconds },
-              { reason: audit(bot, i, reason) },
-            ),
-          { notifyFirst: true },
+          () => ban(bot, target, ms, audit(bot, i, reason), seconds),
+          { notifyFirst: true, durationMs: ms },
         );
       });
     }
@@ -279,11 +426,12 @@ export async function moderationCommand(
       if (!/^\d{15,22}$/.test(id)) return privately(problem("That isn't a Discord user ID."));
       return bot.later(i, async () => {
         const user = await bot.api<User>("GET", `/users/${id}`);
-        return act(bot, i, "unban", { id, user, member: null }, reason, () =>
-          bot.api("DELETE", `/guilds/${guildId}/bans/${id}`, undefined, {
+        return act(bot, i, "unban", { id, user, member: null }, reason, async () => {
+          await bot.api("DELETE", `/guilds/${guildId}/bans/${id}`, undefined, {
             reason: audit(bot, i, reason),
-          }),
-        );
+          });
+          bot.store.clearTempBan(id);
+        });
       });
     }
     case "kick": {
@@ -316,17 +464,7 @@ export async function moderationCommand(
         return privately(problem("Discord allows timeouts of up to 28 days."));
       const why = rankProblem(bot, i, target);
       if (why) return privately(problem(why));
-      return bot.later(i, () =>
-        act(
-          bot,
-          i,
-          "timeout",
-          target,
-          reason,
-          () => timeoutMember(bot, target.id, ms, audit(bot, i, reason)),
-          { durationMs: ms },
-        ),
-      );
+      return bot.later(i, () => timeoutWithCase(bot, i, target, ms, reason));
     }
     case "untimeout": {
       if (!need(target)) return privately(problem("Pick someone."));
@@ -352,36 +490,41 @@ export async function moderationCommand(
       if (target.user.bot) return privately(problem("Bots can't be warned."));
       const why = rankProblem(bot, i, target);
       if (why) return privately(problem(why));
+      return bot.later(i, () => warnMember(bot, i, target, reason));
+    }
+    case MENU.HISTORY: {
+      const user = i.data?.resolved?.users?.[i.data.target_id ?? ""];
+      return user ? privately(history(bot, user)) : privately(problem("Pick someone."));
+    }
+    case "case": {
+      const id = o.number("case") ?? 0;
+      if (!bot.store.case(id)) return privately(problem(`There's no case #${id}.`));
+      if (o.sub === "view")
+        return privately({
+          embeds: [caseEmbed(bot.store.case(id)!)],
+          allowed_mentions: { parse: [] },
+        });
       return bot.later(i, async () => {
-        const result = await act(bot, i, "warn", target, reason, async () => undefined);
-        const count = bot.store.activeWarnings(target.id);
-        const extra = await escalate(bot, target);
-        return {
-          ...result,
-          content: `${result.content} They now have ${count} active warning${count === 1 ? "" : "s"}.${extra ? `\n${extra}` : ""}`,
-        };
+        const saved = bot.store.setReason(id, reason ?? "")!;
+        bot.say("info", "moderation", `Case #${id}'s reason changed by ${bot.invoker(i).tag}`);
+        const post = bot.store.casePost(id);
+        if (!post) return done(`Changed the reason of case #${id}.`);
+        try {
+          await bot.api("PATCH", `/channels/${post.channelId}/messages/${post.messageId}`, {
+            embeds: [caseEmbed(saved)],
+          });
+          return done(`Changed the reason of case #${id}, in the mod log too.`);
+        } catch (error) {
+          return done(
+            `Changed the reason of case #${id}, but not in the mod log: ${friendly(error)}`,
+          );
+        }
       });
     }
     case "warnings": {
       if (o.sub === "list") {
         if (!need(target)) return privately(problem("Pick someone."));
-        const cases = bot.store.casesFor(target.id);
-        const active = bot.store.activeWarnings(target.id);
-        return privately({
-          embeds: [
-            {
-              title: `${tag(target.user)}'s history`,
-              description: cases.length
-                ? cases.map(caseLine).join("\n\n").slice(0, 4000)
-                : `No moderation history. ${icon("party")}`,
-              color: COLOR.brand,
-              footer: {
-                text: `${active} active warning${active === 1 ? "" : "s"} · ID ${target.id}`,
-              },
-            },
-          ],
-          allowed_mentions: { parse: [] },
-        });
+        return privately(history(bot, target.user));
       }
       if (o.sub === "remove") {
         const id = o.number("case") ?? 0;

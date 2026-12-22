@@ -5,12 +5,12 @@
  */
 
 /** Discord's interaction and response types we use. */
-export const INTERACTION = { PING: 1, COMMAND: 2 } as const;
-export const RESPONSE = { PONG: 1, MESSAGE: 4, DEFERRED: 5 } as const;
+export const INTERACTION = { PING: 1, COMMAND: 2, AUTOCOMPLETE: 4 } as const;
+export const RESPONSE = { PONG: 1, MESSAGE: 4, DEFERRED: 5, AUTOCOMPLETE: 8 } as const;
 /** Message flag: only the person who ran the command sees the answer. */
 export const EPHEMERAL = 64;
 /** Refract violet, as a Discord embed colour. */
-export const BRAND_COLOR = 0x8f7bff;
+export const BRAND_COLOR = 0xd4ff4f;
 
 const OPTION = { STRING: 3, USER: 6 } as const;
 

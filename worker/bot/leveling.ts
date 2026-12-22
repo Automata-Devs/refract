@@ -1,5 +1,12 @@
 import { detail } from "../../src/lib/discord-bot/api";
-import { avatarUrl, COLOR, done, problem, tag } from "../../src/lib/discord-bot/format";
+import {
+  avatarUrl,
+  COLOR,
+  done,
+  problem,
+  tag,
+  type MessageData,
+} from "../../src/lib/discord-bot/format";
 import {
   bar,
   levelFor,
@@ -10,7 +17,7 @@ import {
   XP_COOLDOWN_MS,
 } from "../../src/lib/discord-bot/levels";
 import { privately, readOptions, reply, type Bot } from "./bot";
-import type { Interaction, Message, Reply } from "./types";
+import { REPLY, type Interaction, type Message, type Reply } from "./types";
 import { icon } from "../../src/lib/discord-bot/emoji";
 
 /** Gives and takes reward roles to match a member's level. */
@@ -63,6 +70,55 @@ export async function onLevelMessage(bot: Bot, m: Message) {
   await applyRewards(bot, m.author.id, is, roles);
 }
 
+const PAGE = 10;
+
+/** One page of the leaderboard, with buttons when there are more. */
+function leaderboard(bot: Bot, page: number): MessageData {
+  const total = bot.store.levelCount();
+  const last = Math.max(0, Math.ceil(total / PAGE) - 1);
+  const at = Math.min(Math.max(0, page), last);
+  const top = bot.store.top(PAGE, at * PAGE);
+  const medal = [icon("first"), icon("second"), icon("third")];
+  const button = (label: string, to: number, disabled: boolean) => ({
+    type: 2,
+    style: 2,
+    label,
+    custom_id: `levels:${to}`,
+    disabled,
+  });
+  return {
+    embeds: [
+      {
+        title: `${bot.guild!.name} leaderboard`,
+        color: COLOR.brand,
+        description: top.length
+          ? top
+              .map((r, n) => {
+                const place = at * PAGE + n;
+                return `${medal[place] || `\`${place + 1}.\``} <@${r.userId}> level **${levelFor(r.xp).level}** (${r.xp.toLocaleString("en-US")} XP)`;
+              })
+              .join("\n")
+          : "Nobody has earned XP yet. Start chatting!",
+        ...(last ? { footer: { text: `Page ${at + 1} of ${last + 1}` } } : {}),
+      },
+    ],
+    components: last
+      ? [
+          {
+            type: 1,
+            components: [button("Previous", at - 1, at === 0), button("Next", at + 1, at === last)],
+          },
+        ]
+      : [],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+export function levelComponent(bot: Bot, id: string): Reply | null {
+  const page = id.match(/^levels:(-?\d+)$/)?.[1];
+  return page === undefined ? null : { type: REPLY.UPDATE, data: leaderboard(bot, Number(page)) };
+}
+
 export async function levelCommand(bot: Bot, name: string, i: Interaction): Promise<Reply | null> {
   const o = readOptions(i);
   const me = bot.invoker(i);
@@ -101,25 +157,7 @@ export async function levelCommand(bot: Bot, name: string, i: Interaction): Prom
     case "leaderboard": {
       if (!bot.config.leveling.enabled)
         return privately(problem("Leveling is switched off in this server."));
-      const top = bot.store.top(10);
-      const medal = [icon("first"), icon("second"), icon("third")];
-      return reply({
-        embeds: [
-          {
-            title: `${bot.guild!.name} leaderboard`,
-            color: COLOR.brand,
-            description: top.length
-              ? top
-                  .map(
-                    (r, n) =>
-                      `${medal[n] ?? `\`${n + 1}.\``} <@${r.userId}> · level **${levelFor(r.xp).level}** · ${r.xp.toLocaleString("en-US")} XP`,
-                  )
-                  .join("\n")
-              : "Nobody has earned XP yet. Start chatting!",
-          },
-        ],
-        allowed_mentions: { parse: [] },
-      });
+      return reply(leaderboard(bot, 0));
     }
     case "xp": {
       const target = o.user("user");

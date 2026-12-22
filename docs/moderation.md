@@ -91,3 +91,22 @@ The privacy policy states these same periods, so keep the two in step.
 
 - The pages show `contactEmail` next to the contact form; set it to `null` to show only the form.
 - When the text changes, update `lastUpdated`. The terms promise 30 days' notice for material changes.
+
+## The Discord server bot
+
+The bot moderates the Refract Discord server separately from the website: a ban there doesn't touch
+the Refract account, and the other way round. It runs in the `DiscordGateway` Durable Object
+(`worker/bot/`), keeps its data in that object's SQLite, and is set up in **Admin → Discord bot**.
+
+- **Cases.** Every action gets a number and a post in the mod log. `/case view` looks one up,
+  `/case reason` corrects it, in the mod log too.
+- **Temporary bans.** `/ban duration:3d`. The bot lifts them itself, checking every 30 seconds, and
+  tries again 10 minutes later if Discord refuses. A permanent ban or `/unban` cancels the timer.
+- **Warning steps.** Up to five, such as a timeout at 3 and a ban at 5. The highest step reached
+  applies to each new warning. Warnings can stop counting after a number of days; they stay in the
+  history.
+- **Reports.** Members right-click a message, then **Apps → Report to staff**. It goes to the report
+  channel (or the mod log) with buttons to act on it. The buttons check the same permissions and
+  role order as the commands. The reported person isn't told who reported them.
+- **Roles.** The role menu and the roles given on joining never hand out a role that can moderate or
+  manage the server (`isStaffRole`), even if it gained those permissions after it was picked.

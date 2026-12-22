@@ -8,6 +8,7 @@ import {
   tag,
   ticketName,
   transcript,
+  type Embed,
   type MessageData,
 } from "../../src/lib/discord-bot/format";
 import { hasPerm, PERM } from "../../src/lib/discord-bot/permissions";
@@ -30,7 +31,7 @@ const BOT_ALLOW = (BigInt(STAFF_ALLOW) | PERM.MANAGE_CHANNELS).toString();
 /** How many messages a transcript keeps at most. */
 const TRANSCRIPT_LIMIT = 1000;
 
-/** The embed with the "Open a ticket" button, posted from the admin console. */
+/** The embed members open a ticket from, posted from the admin console: a button, or a menu of topics. */
 export function ticketPanel(bot: Bot): MessageData {
   const t = bot.config.tickets;
   return {
@@ -39,24 +40,60 @@ export function ticketPanel(bot: Bot): MessageData {
       {
         type: 1,
         components: [
-          {
-            type: 2,
-            style: 1,
-            label: "Open a ticket",
-            ...buttonIcon("ticket"),
-            custom_id: "ticket:open",
-          },
+          t.topics.length
+            ? {
+                type: 3,
+                custom_id: "ticket:topic",
+                placeholder: "What do you need help with?",
+                options: [...new Set(t.topics)].map((topic) => ({ label: topic, value: topic })),
+              }
+            : {
+                type: 2,
+                style: 1,
+                label: "Open a ticket",
+                ...buttonIcon("ticket"),
+                custom_id: "ticket:open",
+              },
         ],
       },
     ],
   };
 }
 
+const openAlready = (bot: Bot, userId: string) => {
+  const open = bot.store.openTickets(userId).filter((c) => bot.guild?.channels.has(c));
+  return open.length >= bot.config.tickets.maxOpen
+    ? problem(`You already have an open ticket: ${open.map((c) => `<#${c}>`).join(", ")}`)
+    : null;
+};
+
+const ticketButtons = (claimed: boolean) => [
+  {
+    type: 1,
+    components: [
+      {
+        type: 2,
+        style: 2,
+        label: claimed ? "Let go" : "Claim",
+        ...buttonIcon(claimed ? "remove" : "check"),
+        custom_id: "ticket:claim",
+      },
+      { type: 2, style: 4, label: "Close", ...buttonIcon("lock"), custom_id: "ticket:close" },
+    ],
+  },
+];
+
 const isStaff = (bot: Bot, i: Interaction) =>
   bot.invoker(i).roles.some((r) => bot.config.tickets.staffRoles.includes(r)) ||
   hasPerm(i.member?.permissions, "MANAGE_CHANNELS");
 
-async function openTicket(bot: Bot, i: Interaction, subject: string, details: string) {
+async function openTicket(
+  bot: Bot,
+  i: Interaction,
+  subject: string,
+  details: string,
+  topic: string | null,
+) {
   const t = bot.config.tickets;
   const me = bot.invoker(i);
   const guildId = bot.config.guildId!;
@@ -68,7 +105,7 @@ async function openTicket(bot: Bot, i: Interaction, subject: string, details: st
       name: ticketName(number, me.user.username),
       type: 0,
       parent_id: t.category,
-      topic: clip(`Ticket #${number} for ${me.tag}: ${subject}`, 1024),
+      topic: clip(`Ticket #${number} for ${me.tag}: ${topic ? `${topic}, ` : ""}${subject}`, 1024),
       permission_overwrites: [
         { id: guildId, type: 0, deny: PERM.VIEW_CHANNEL.toString(), allow: "0" },
         { id: me.id, type: 1, allow: MEMBER_ALLOW, deny: "0" },
@@ -87,22 +124,10 @@ async function openTicket(bot: Bot, i: Interaction, subject: string, details: st
         title: `Ticket #${number}: ${clip(subject, 200)}`,
         description: `${details ? `${clip(details, 3000)}\n\n` : ""}Staff will be with you soon. Press **Close** when you're done.`,
         color: COLOR.brand,
+        fields: topic ? [{ name: "Topic", value: topic, inline: true }] : undefined,
       },
     ],
-    components: [
-      {
-        type: 1,
-        components: [
-          {
-            type: 2,
-            style: 4,
-            label: "Close",
-            ...buttonIcon("lock"),
-            custom_id: "ticket:close",
-          },
-        ],
-      },
-    ],
+    components: ticketButtons(false),
   });
   return done(`Your ticket is open: <#${channel.id}>`);
 }
@@ -138,9 +163,10 @@ async function closeTicket(
     name: `ticket-${String(ticket.number).padStart(4, "0")}.txt`,
     data: transcript(lines, `Ticket #${ticket.number}: ${ticket.subject}`),
   };
+  const claimedBy = bot.store.ticketClaim(channelId);
   const summary = {
     title: `Ticket #${ticket.number} closed`,
-    description: `**${clip(ticket.subject, 200)}**\nOpened by <@${ticket.userId}> ${stamp(ticket.created, "R")} · closed by <@${closedBy.id}>${reason ? `\n**Reason:** ${clip(reason, 500)}` : ""}`,
+    description: `**${clip(ticket.subject, 200)}**\nOpened by <@${ticket.userId}> ${stamp(ticket.created, "R")} · closed by <@${closedBy.id}>${claimedBy ? `\nHandled by <@${claimedBy}>` : ""}${reason ? `\n**Reason:** ${clip(reason, 500)}` : ""}`,
     color: COLOR.gray,
     footer: { text: `${lines.length} messages` },
     timestamp: new Date().toISOString(),
@@ -235,18 +261,17 @@ export async function ticketCommand(bot: Bot, name: string, i: Interaction): Pro
 }
 
 export async function ticketComponent(bot: Bot, id: string, i: Interaction): Promise<Reply | null> {
-  if (id === "ticket:open") {
+  if (id === "ticket:open" || id === "ticket:topic") {
     const t = bot.config.tickets;
     if (!t.enabled) return privately(problem("Tickets are switched off right now."));
-    const open = bot.store.openTickets(bot.invoker(i).id).filter((c) => bot.guild?.channels.has(c));
-    if (open.length >= t.maxOpen)
-      return privately(
-        problem(`You already have an open ticket: ${open.map((c) => `<#${c}>`).join(", ")}`),
-      );
+    const already = openAlready(bot, bot.invoker(i).id);
+    if (already) return privately(already);
+    // A button posted before there were topics opens a ticket without one.
+    const topic = id === "ticket:topic" ? (i.data?.values?.[0] ?? "") : "";
     return {
       type: REPLY.MODAL,
       data: {
-        custom_id: "ticket:form",
+        custom_id: `ticket:form:${topic}`,
         title: "Open a ticket",
         components: [
           {
@@ -280,6 +305,28 @@ export async function ticketComponent(bot: Bot, id: string, i: Interaction): Pro
       },
     };
   }
+  if (id === "ticket:claim") {
+    const ticket = bot.store.ticket(i.channel_id ?? "");
+    if (!ticket) return privately(problem("This ticket is already closed."));
+    if (!isStaff(bot, i)) return privately(problem("Only staff can claim a ticket."));
+    const me = bot.invoker(i);
+    const holder = bot.store.ticketClaim(ticket.channelId);
+    if (holder && holder !== me.id)
+      return privately(problem(`<@${holder}> is already on this ticket.`));
+    const claimed = !holder;
+    bot.store.claimTicket(ticket.channelId, claimed ? me.id : null);
+    const [embed] = (i.message?.embeds ?? []) as Embed[];
+    const fields = (embed?.fields ?? []).filter((f) => f.name !== "Handled by");
+    if (claimed) fields.push({ name: "Handled by", value: `<@${me.id}>`, inline: true });
+    return {
+      type: REPLY.UPDATE,
+      data: {
+        embeds: [{ ...embed, fields }],
+        components: ticketButtons(claimed),
+        allowed_mentions: { parse: [] },
+      },
+    };
+  }
   if (id === "ticket:close") {
     if (!bot.store.ticket(i.channel_id ?? ""))
       return privately(problem("This ticket is already closed."));
@@ -302,7 +349,8 @@ export async function ticketComponent(bot: Bot, id: string, i: Interaction): Pro
 }
 
 export async function ticketModal(bot: Bot, id: string, i: Interaction): Promise<Reply | null> {
-  if (id !== "ticket:form") return null;
+  if (!id.startsWith("ticket:form")) return null;
+  const topic = id.slice("ticket:form:".length) || null;
   const field = (name: string) =>
     i.data?.components
       ?.flatMap((r) => r.components)
@@ -311,5 +359,9 @@ export async function ticketModal(bot: Bot, id: string, i: Interaction): Promise
   const subject = field("subject");
   const details = field("details");
   if (!bot.config.tickets.enabled) return privately(problem("Tickets are switched off right now."));
-  return bot.later(i, () => openTicket(bot, i, subject || "Support", details));
+  return bot.later(i, async () => {
+    // Checked again: the form can be open in two windows.
+    const already = openAlready(bot, bot.invoker(i).id);
+    return already ?? openTicket(bot, i, subject || "Support", details, topic);
+  });
 }

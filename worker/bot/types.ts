@@ -75,6 +75,8 @@ export type Option = {
   type: number;
   value?: string | number | boolean;
   options?: Option[];
+  /** In autocomplete: the one being typed. */
+  focused?: boolean;
 };
 
 export type Interaction = {
@@ -88,18 +90,23 @@ export type Interaction = {
   member?: Member & { user: User; permissions: string };
   user?: User;
   app_permissions?: string;
-  message?: { id: string; channel_id: string; embeds?: unknown[] };
+  message?: { id: string; channel_id: string; embeds?: unknown[]; components?: unknown[] };
   data?: {
     name?: string;
     options?: Option[];
     custom_id?: string;
     component_type?: number;
+    /** What was picked in a menu. */
+    values?: string[];
+    /** The person or message a right-click command was used on. */
+    target_id?: string;
     components?: { components: { custom_id: string; value: string }[] }[];
     resolved?: {
       users?: Record<string, User>;
       members?: Record<string, Member>;
       channels?: Record<string, Channel>;
       roles?: Record<string, Role>;
+      messages?: Record<string, Message>;
     };
   };
 };
@@ -112,6 +119,7 @@ export const REPLY = {
   DEFERRED: 5,
   DEFERRED_UPDATE: 6,
   UPDATE: 7,
+  AUTOCOMPLETE: 8,
   MODAL: 9,
 } as const;
 

@@ -65,6 +65,8 @@ function setup(env: Record<string, unknown> = {}) {
 let calls: Call[] = [];
 let messageId = 0;
 let pictureFetches: string[] = [];
+/** Requests with this method get a 403, to see what the bot does when Discord refuses. */
+let refuse: string | null = null;
 
 /**
  * A fake Workers AI: Llama Guard flags text with "hateword", and the vision model reads the
@@ -91,6 +93,7 @@ function fakeAi() {
 beforeEach(() => {
   calls = [];
   pictureFetches = [];
+  refuse = null;
   messageId = 0;
   vi.stubGlobal(
     "fetch",
@@ -109,6 +112,7 @@ beforeEach(() => {
       }
       const path = url.replace("https://discord.com/api/v10", "");
       const method = init.method ?? "GET";
+      if (method === refuse) return new Response("{}", { status: 403 });
       let body: unknown = init.body;
       if (typeof body === "string") body = JSON.parse(body);
       else if (body instanceof FormData) body = JSON.parse(String(body.get("payload_json")));
@@ -152,6 +156,8 @@ beforeEach(() => {
           author: { id: USER.target, username: "target" },
           content: "look",
         });
+      if (method === "GET" && path === `/guilds/${G}/members/${USER.target}`)
+        return json({ user: user(USER.target, "target"), roles: [ROLE.member] });
       return new Response(null, { status: 204 });
     }),
   );
@@ -743,5 +749,400 @@ describe("the AI check", () => {
     );
     // Nothing was flagged (the fake user has no banner): no action.
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+});
+
+describe("moderation tools", () => {
+  const onTarget = (name: string, more: unknown[] = []) =>
+    command(name, [{ name: "user", type: 6, value: USER.target }, ...more], {
+      resolved: targetResolved,
+    }) as never;
+  const lifted = () =>
+    calls.filter((c) => c.method === "DELETE" && c.path === `/guilds/${G}/bans/${USER.target}`);
+
+  it("lifts a temporary ban when its time is up, once", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.interaction(onTarget("ban", [{ name: "duration", type: 3, value: "2d" }]));
+    await settle();
+    await bot.tick(Date.now() + 86_400_000);
+    expect(lifted()).toHaveLength(0);
+    await bot.tick(Date.now() + 2 * 86_400_000 + 1000);
+    expect(lifted()).toHaveLength(1);
+    await bot.tick(Date.now() + 3 * 86_400_000);
+    expect(lifted()).toHaveLength(1);
+    expect(bot.store.casesFor(USER.target).map((c) => c.kind)).toEqual(["unban", "ban"]);
+  });
+
+  it("keeps a permanent ban that replaced a temporary one", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.interaction(onTarget("ban", [{ name: "duration", type: 3, value: "2d" }]));
+    await settle();
+    await bot.interaction(onTarget("ban"));
+    await settle();
+    await bot.tick(Date.now() + 30 * 86_400_000);
+    expect(lifted()).toHaveLength(0);
+  });
+
+  it("follows the warning steps, leaving out expired warnings", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.saveSection("moderation", {
+      logChannel: LOG,
+      warnExpiryDays: 30,
+      warnSteps: [
+        { warnings: 3, action: "ban", minutes: 1440 },
+        { warnings: 2, action: "timeout", minutes: 60 },
+      ],
+    });
+    bot.store.addCase({
+      kind: "warn",
+      userId: USER.target,
+      userTag: "target",
+      modId: USER.mod,
+      modTag: "mod",
+      reason: "long ago",
+      durationMs: null,
+      created: Date.now() - 40 * 86_400_000,
+    });
+    const warn = async () => {
+      await bot.interaction(onTarget("warn", [{ name: "reason", type: 3, value: "x" }]));
+      await settle();
+    };
+    const kinds = () => bot.store.casesFor(USER.target).map((c) => c.kind);
+    await warn();
+    expect(kinds()).toEqual(["warn", "warn"]);
+    await warn();
+    expect(kinds()[0]).toBe("timeout");
+    await warn();
+    expect(kinds()[0]).toBe("ban");
+    await bot.tick(Date.now() + 86_400_000 + 1000);
+    expect(lifted()).toHaveLength(1);
+  });
+
+  it("corrects a case's reason in the mod log too", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.saveSection("moderation", { logChannel: LOG });
+    await bot.interaction(onTarget("warn", [{ name: "reason", type: 3, value: "typo" }]));
+    await settle();
+    const { id } = bot.store.casesFor(USER.target)[0];
+    const edit = [
+      {
+        name: "reason",
+        type: 1,
+        options: [
+          { name: "case", type: 4, value: id },
+          { name: "reason", type: 3, value: "Spamming links" },
+        ],
+      },
+    ];
+    await bot.interaction(command("case", edit) as never);
+    await settle();
+    expect(bot.store.case(id)?.reason).toBe("Spamming links");
+    const patch = calls.find(
+      (c) => c.method === "PATCH" && c.path.startsWith(`/channels/${LOG}/messages/5`),
+    );
+    expect(JSON.stringify(patch?.body)).toContain("Spamming links");
+  });
+
+  it("unlocking gives back only what locking took", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    const SEND = 2048;
+    const denies = () =>
+      calls
+        .filter((c) => c.method === "PUT" && c.path === `/channels/${GENERAL}/permissions/${G}`)
+        .map((c) => Number((c.body as { deny: string }).deny) & SEND);
+    const run = async (name: string, deny: string) => {
+      bot.guild!.channels.get(GENERAL)!.permission_overwrites = [
+        { id: G, type: 0, allow: "0", deny },
+      ];
+      await bot.interaction(command(name) as never);
+      await settle();
+    };
+    await run("lock", String(SEND));
+    await run("unlock", String(SEND));
+    expect(denies()).toEqual([SEND, SEND]); // Nobody could talk there before either.
+    await run("lock", "0");
+    await run("unlock", String(SEND));
+    expect(denies().slice(2)).toEqual([SEND, 0]);
+    // A failed unlock keeps what to go back to.
+    await run("lock", String(SEND));
+    refuse = "PUT";
+    await run("unlock", String(SEND));
+    refuse = null;
+    await run("unlock", String(SEND));
+    expect(denies().at(-1)).toBe(SEND);
+  });
+
+  it("suggests banned members and giveaways while typing", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.interaction(onTarget("ban"));
+    await settle();
+    bot.store.addGiveaway({
+      messageId: "500000000000000099",
+      channelId: GENERAL,
+      prize: "Prism",
+      winners: 1,
+      ends: Date.now() + 1000,
+      hostId: USER.mod,
+    });
+    const typing = (name: string, options: unknown[]) =>
+      bot.interaction({ ...command(name, options), type: 4 } as never);
+    expect(
+      await typing("unban", [{ name: "user_id", type: 3, value: "TAR", focused: true }]),
+    ).toEqual({
+      type: 8,
+      data: { choices: [{ name: `target (${USER.target})`, value: USER.target }] },
+    });
+    const giveaway = (sub: string) =>
+      typing("giveaway", [
+        {
+          name: sub,
+          type: 1,
+          options: [{ name: "message_id", type: 3, value: "pri", focused: true }],
+        },
+      ]);
+    expect(JSON.stringify(await giveaway("end"))).toContain("500000000000000099");
+    expect(await giveaway("reroll")).toEqual({ type: 8, data: { choices: [] } });
+  });
+});
+
+describe("reports", () => {
+  const MSG = "710000000000000001";
+  const message = {
+    id: MSG,
+    channel_id: GENERAL,
+    author: user(USER.target, "target"),
+    content: "look",
+    timestamp: "",
+  };
+  const reportIt = (invoker: string) => {
+    const c = command("Report to staff", [], { invoker, perms: "0", roles: [] });
+    return {
+      ...c,
+      data: { ...c.data, type: 3, target_id: MSG, resolved: { messages: { [MSG]: message } } },
+    } as never;
+  };
+  const submit = (custom_id: string) =>
+    ({
+      ...command("x", [], { invoker: USER.admin, perms: "0" }),
+      type: 5,
+      data: { custom_id, components: [{ components: [{ custom_id: "why", value: "rude" }] }] },
+    }) as never;
+  const press = (action: string, perms: string, roles = [ROLE.mod]) =>
+    ({
+      ...command("x", [], { perms, roles }),
+      type: 3,
+      message: { id: "500000000000000001", channel_id: LOG, embeds: [{ title: "t" }] },
+      data: { custom_id: `report:${action}:${GENERAL}:${MSG}:${USER.target}` },
+    }) as never;
+  const MOD = "1099511635968"; // Manage Messages + Timeout Members
+
+  async function reported() {
+    const s = setup();
+    await ready(s.bot);
+    await s.bot.saveSection("moderation", { reportChannel: LOG });
+    const form = (await s.bot.interaction(reportIt(USER.admin))) as {
+      type: number;
+      data: { custom_id: string };
+    };
+    expect(form.type).toBe(9);
+    await s.bot.interaction(submit(form.data.custom_id));
+    await s.settle();
+    return s;
+  }
+
+  it("needs a channel, and reaches staff once per message", async () => {
+    const off = setup();
+    await ready(off.bot);
+    expect(JSON.stringify(await off.bot.interaction(reportIt(USER.admin)))).toContain("set up");
+    const { bot } = await reported();
+    expect(posts(LOG)).toHaveLength(1);
+    expect(JSON.stringify(posts(LOG)[0].body)).toMatch(/look.*rude/);
+    expect(JSON.stringify(await bot.interaction(reportIt(USER.mod)))).toContain("already reported");
+  });
+
+  it("lets staff settle it once, and nobody else", async () => {
+    const { bot, settle } = await reported();
+    const denied = await bot.interaction(press("warn", "0", []));
+    expect(JSON.stringify(denied)).toContain("permission");
+    await bot.interaction(press("warn", MOD));
+    await settle();
+    expect(
+      calls.some((c) => c.method === "DELETE" && c.path === `/channels/${GENERAL}/messages/${MSG}`),
+    ).toBe(true);
+    expect(bot.store.casesFor(USER.target).map((c) => c.kind)).toEqual(["warn"]);
+    const closed = calls.find(
+      (c) => c.method === "PATCH" && c.path === `/channels/${LOG}/messages/500000000000000001`,
+    );
+    expect(closed?.body).toMatchObject({ components: [] });
+    await bot.interaction(press("timeout", MOD));
+    await settle();
+    expect(bot.store.casesFor(USER.target)).toHaveLength(1);
+  });
+
+  it("does nothing when the member outranks the moderator", async () => {
+    const { bot, settle } = await reported();
+    await bot.interaction(press("timeout", MOD, []));
+    await settle();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    // Still open for someone who can.
+    await bot.interaction(press("timeout", MOD));
+    await settle();
+    expect(bot.store.casesFor(USER.target).map((c) => c.kind)).toEqual(["timeout"]);
+  });
+});
+
+describe("newcomers and roles", () => {
+  const rolePath = (id: string, role: string) => `/guilds/${G}/members/${id}/roles/${role}`;
+
+  it("welcomes someone, gives the first roles and says goodbye", async () => {
+    const { bot } = setup();
+    await ready(bot);
+    await bot.saveSection("welcome", {
+      channel: GENERAL,
+      message: "Hi {name}, welcome to {server} (#{count})",
+      dm: "Read the rules",
+      goodbye: "{user} left",
+      autoRoles: [ROLE.member, ROLE.mod],
+    });
+    const nova = user("410000000000000001", "nova");
+    await bot.onDispatch("GUILD_MEMBER_ADD", { guild_id: G, user: nova, roles: [] });
+    expect(calls.some((c) => c.method === "PUT" && c.path === rolePath(nova.id, ROLE.member))).toBe(
+      true,
+    );
+    expect(calls.some((c) => c.path === rolePath(nova.id, ROLE.mod))).toBe(false);
+    expect(JSON.stringify(posts(GENERAL)[0].body)).toContain("Hi nova, welcome to Refract (#11)");
+    expect(posts("dm1")).toHaveLength(1);
+    await bot.onDispatch("GUILD_MEMBER_REMOVE", { guild_id: G, user: nova });
+    expect(posts(GENERAL).at(-1)?.body).toMatchObject({ content: "nova left" });
+  });
+
+  it("lets members pick roles, but never a staff role", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.saveSection("roles", { roles: [ROLE.member, ROLE.staff, ROLE.mod] });
+    const click = (custom_id: string, values?: string[]) =>
+      ({
+        ...command("x", [], { invoker: USER.target, roles: [ROLE.member] }),
+        type: 3,
+        data: { custom_id, values },
+      }) as never;
+    const menu = JSON.stringify(await bot.interaction(click("roles:open")));
+    expect(menu).toContain(ROLE.staff); // Named "Staff", but it can't do anything special.
+    expect(menu).not.toContain(ROLE.mod);
+    await bot.interaction(click("roles:set", [ROLE.staff, ROLE.mod]));
+    await settle();
+    const changes = calls.filter((c) => c.path.includes("/roles/")).map((c) => [c.method, c.path]);
+    expect(changes).toEqual([
+      ["DELETE", rolePath(USER.target, ROLE.member)],
+      ["PUT", rolePath(USER.target, ROLE.staff)],
+    ]);
+  });
+});
+
+describe("everyday commands", () => {
+  const click = (custom_id: string, values?: string[], more: object = {}) =>
+    ({ ...command("x"), type: 3, data: { custom_id, values }, ...more }) as never;
+
+  it("shows only what a member can use in /help, within Discord's limits", async () => {
+    const { bot } = setup();
+    await ready(bot);
+    for (const c of ["ban", "untimeout"]) bot.commandIds[c] = "123456789012345678901";
+    const fields = async (perms: string) => {
+      const res = (await bot.interaction(command("help", [], { perms }) as never)) as {
+        data: { embeds: { fields: { name: string; value: string }[] }[] };
+      };
+      return res.data.embeds[0].fields;
+    };
+    expect(JSON.stringify(await fields("0"))).not.toContain("ban");
+    const all = await fields("8");
+    expect(JSON.stringify(all)).toContain("</ban:123456789012345678901>");
+    // With every command linked, no group may be cut off.
+    const linked = all.map((f) => f.value.length + 25 * f.value.split("\n").length);
+    expect(Math.max(...linked)).toBeLessThan(1024);
+  });
+
+  it("lists and cancels only your own reminders", async () => {
+    const { bot } = setup();
+    await ready(bot);
+    const due = Date.now() + 3_600_000;
+    bot.store.addReminder(USER.mod, GENERAL, "stretch", due, Date.now());
+    bot.store.addReminder(USER.target, GENERAL, "secret", due, Date.now());
+    const list = JSON.stringify(await bot.interaction(command("reminders") as never));
+    expect(list).toContain("stretch");
+    expect(list).not.toContain("secret");
+    await bot.interaction(click("reminder:cancel", ["2"])); // Someone else's.
+    await bot.interaction(click("reminder:cancel", ["1"]));
+    expect(bot.store.reminderCount(USER.mod)).toBe(0);
+    expect(bot.store.reminderCount(USER.target)).toBe(1);
+  });
+
+  it("pages through the leaderboard", async () => {
+    const { bot } = setup();
+    await ready(bot);
+    await bot.saveSection("leveling", { enabled: true });
+    for (let n = 0; n < 12; n++) bot.store.setXp(`42000000000000${1000 + n}`, `m${n}`, 1000 - n, 0);
+    const first = JSON.stringify(await bot.interaction(command("leaderboard") as never));
+    expect(first).toContain("Page 1 of 2");
+    const next = (await bot.interaction(click("levels:1"))) as { type: number };
+    expect(next.type).toBe(7);
+    expect(JSON.stringify(next)).toMatch(/`11\.`.*`12\.`/);
+  });
+
+  it("announces a giveaway's winners even when its post can't be updated", async () => {
+    const { bot } = setup();
+    await ready(bot);
+    const g = { messageId: "500000000000000098", channelId: GENERAL, prize: "Prism", winners: 1 };
+    bot.store.addGiveaway({ ...g, ends: Date.now() - 1, hostId: USER.mod });
+    bot.store.enter(g.messageId, USER.target);
+    refuse = "PATCH";
+    await bot.tick();
+    expect(JSON.stringify(posts(GENERAL).at(-1)?.body)).toContain(`<@${USER.target}>`);
+    expect(bot.store.giveaway(g.messageId)?.winnerIds).toEqual([USER.target]);
+  });
+
+  it("opens a ticket about a topic, and staff claim it", async () => {
+    const { bot, settle } = setup();
+    await ready(bot);
+    await bot.saveSection("tickets", {
+      enabled: true,
+      staffRoles: [ROLE.staff],
+      topics: ["Billing: refunds"],
+    });
+    const form = (await bot.interaction(click("ticket:topic", ["Billing: refunds"]))) as {
+      data: { custom_id: string };
+    };
+    const opened = {
+      ...command("x"),
+      type: 5,
+      data: {
+        custom_id: form.data.custom_id,
+        components: [{ components: [{ custom_id: "subject", value: "Help" }] }],
+      },
+    } as never;
+    await bot.interaction(opened);
+    await settle();
+    const T = "600000000000000001";
+    expect(JSON.stringify(posts(T)[0].body)).toContain("Billing: refunds");
+    const claim = (perms: string, roles: string[]) =>
+      bot.interaction(
+        click("ticket:claim", undefined, {
+          channel_id: T,
+          message: { id: "1", channel_id: T, embeds: [{ title: "Ticket" }] },
+          member: { user: user(USER.mod, "mod"), roles, permissions: perms },
+        }),
+      );
+    expect(JSON.stringify(await claim("0", []))).toContain("Only staff");
+    expect(JSON.stringify(await claim("0", [ROLE.staff]))).toContain("Handled by");
+    expect(bot.store.ticketClaim(T)).toBe(USER.mod);
+    await claim("0", [ROLE.staff]);
+    expect(bot.store.ticketClaim(T)).toBeNull();
+    expect(bot.store.nextTicketNumber()).toBe(2);
+    expect(bot.store.nextTicketNumber()).toBe(3);
   });
 });

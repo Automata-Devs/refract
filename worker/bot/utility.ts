@@ -75,7 +75,8 @@ async function finishGiveaway(bot: Bot, messageId: string, reroll = false) {
   );
   bot.store.endGiveaway(messageId, winners);
   const ends = reroll ? g.ends : Math.min(g.ends, Date.now());
-  await bot.api("PATCH", `/channels/${g.channelId}/messages/${messageId}`, {
+  // The winners are picked and saved: a post that can't be updated mustn't keep them from hearing.
+  const edit = bot.api("PATCH", `/channels/${g.channelId}/messages/${messageId}`, {
     embeds: [
       {
         ...giveawayEmbed({ ...g, ends }, winners),
@@ -84,6 +85,7 @@ async function finishGiveaway(bot: Bot, messageId: string, reroll = false) {
     ],
     components: enterButton(true),
   });
+  await edit.catch((error) => bot.say("warn", "giveaways", `Post not updated: ${detail(error)}`));
   await bot.post(g.channelId, {
     content: winners.length
       ? `${icon("party")} ${reroll ? "New winner" : "Congratulations"}${winners.length === 1 ? "" : "s"} ${winners.map((w) => `<@${w}>`).join(", ")}! You won **${clip(g.prize, 200)}**.`
@@ -96,13 +98,22 @@ async function finishGiveaway(bot: Bot, messageId: string, reroll = false) {
 
 export async function giveawayTick(bot: Bot, now: number) {
   for (const g of bot.store.dueGiveaways(now)) {
-    await finishGiveaway(bot, g.messageId).catch((error) => {
-      bot.say("warn", "giveaways", `A giveaway couldn't end: ${detail(error)}`);
-      // Don't retry forever on a deleted message.
-      bot.store.endGiveaway(g.messageId, []);
-    });
+    await finishGiveaway(bot, g.messageId).catch((error) =>
+      bot.say("warn", "giveaways", `A giveaway couldn't end: ${detail(error)}`),
+    );
   }
 }
+
+/** Suggests giveaways while a message ID is being typed: running ones to end, ended ones to reroll. */
+export const giveawayChoices = (bot: Bot, ended: boolean, typed: string) =>
+  bot.store
+    .recentGiveaways()
+    .filter(
+      (g) =>
+        g.ended === ended &&
+        (g.prize.toLowerCase().includes(typed.toLowerCase()) || g.messageId.startsWith(typed)),
+    )
+    .map((g) => ({ name: g.prize, value: g.messageId }));
 
 // Reminders
 
@@ -115,6 +126,40 @@ export async function reminderTick(bot: Bot, now: number) {
     const sent = await bot.post(r.channelId, data);
     if (!sent) await bot.dm(r.userId, data);
   }
+}
+
+/** Someone's waiting reminders, with a menu to cancel one. */
+function reminderList(bot: Bot, userId: string): MessageData {
+  const list = bot.store.reminders(userId);
+  if (!list.length)
+    return { content: "You have no reminders waiting. Set one with `/remind`.", components: [] };
+  return {
+    content: "",
+    embeds: [
+      {
+        title: "Your reminders",
+        color: COLOR.brand,
+        description: list.map((r) => `${stamp(r.due, "R")} ${clip(r.text, 120)}`).join("\n"),
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            custom_id: "reminder:cancel",
+            placeholder: "Cancel a reminder",
+            options: list.slice(0, 25).map((r) => ({
+              label: clip(r.text.replace(/\s+/g, " "), 100),
+              value: String(r.id),
+            })),
+          },
+        ],
+      },
+    ],
+    allowed_mentions: { parse: [] },
+  };
 }
 
 // Commands
@@ -192,6 +237,9 @@ export async function utilityCommand(
       bot.store.addReminder(me.id, i.channel_id!, o.string("about") ?? "", due, Date.now());
       return privately(done(`I'll remind you ${stamp(due, "R")} (in ${formatDuration(ms)}).`));
     }
+
+    case "reminders":
+      return privately(reminderList(bot, me.id));
 
     case "giveaway": {
       if (o.sub === "start") {
@@ -391,6 +439,10 @@ export async function utilityComponent(
   i: Interaction,
 ): Promise<Reply | null> {
   const me = bot.invoker(i);
+  if (id === "reminder:cancel") {
+    bot.store.cancelReminder(me.id, Number(i.data?.values?.[0]));
+    return { type: REPLY.UPDATE, data: { embeds: [], ...reminderList(bot, me.id) } };
+  }
   if (id === "giveaway:enter") {
     const messageId = i.message?.id ?? "";
     const g = bot.store.giveaway(messageId);

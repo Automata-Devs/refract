@@ -69,6 +69,15 @@ export class Store {
         channel_id TEXT PRIMARY KEY, number INTEGER NOT NULL, user_id TEXT NOT NULL,
         subject TEXT NOT NULL, created INTEGER NOT NULL, closed INTEGER
       );
+      CREATE TABLE IF NOT EXISTS ticket_claims (channel_id TEXT PRIMARY KEY, user_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS case_posts (
+        case_id INTEGER PRIMARY KEY, channel_id TEXT NOT NULL, message_id TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS temp_bans (
+        user_id TEXT PRIMARY KEY, tag TEXT NOT NULL, until INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS locks (channel_id TEXT PRIMARY KEY, deny TEXT NOT NULL);
     `);
   }
 
@@ -118,13 +127,87 @@ export class Store {
     ).map(this.toCase);
   }
 
-  activeWarnings(userId: string) {
+  /** Warnings that still count: not removed, and given after `since`. */
+  activeWarnings(userId: string, since = 0) {
     return Number(
       this.first(
-        "SELECT count(*) AS n FROM cases WHERE user_id = ? AND kind = 'warn' AND active = 1",
+        "SELECT count(*) AS n FROM cases WHERE user_id = ? AND kind = 'warn' AND active = 1 AND created > ?",
         userId,
+        since,
       )?.n ?? 0,
     );
+  }
+
+  case(id: number) {
+    const r = this.first("SELECT * FROM cases WHERE id = ?", id);
+    return r ? this.toCase(r) : null;
+  }
+
+  setReason(id: number, reason: string) {
+    const r = this.first("UPDATE cases SET reason = ? WHERE id = ? RETURNING *", reason, id);
+    return r ? this.toCase(r) : null;
+  }
+
+  /** Where a case was posted in the mod log, so it can be corrected there. */
+  setCasePost(id: number, channelId: string, messageId: string) {
+    this.sql.exec(
+      "INSERT OR REPLACE INTO case_posts (case_id, channel_id, message_id) VALUES (?, ?, ?)",
+      id,
+      channelId,
+      messageId,
+    );
+  }
+
+  casePost(id: number) {
+    const r = this.first("SELECT * FROM case_posts WHERE case_id = ?", id);
+    return r ? { channelId: String(r.channel_id), messageId: String(r.message_id) } : null;
+  }
+
+  /** Members whose latest ban or unban was a ban, newest first, for /unban's suggestions. */
+  banned(search: string, limit = 25) {
+    return this.all(
+      `SELECT user_id, user_tag FROM cases WHERE id IN (
+         SELECT max(id) FROM cases WHERE kind IN ('ban', 'unban') GROUP BY user_id
+       ) AND kind = 'ban' AND (instr(lower(user_tag), lower(?)) > 0 OR instr(user_id, ?) = 1)
+       ORDER BY id DESC LIMIT ?`,
+      search,
+      search,
+      limit,
+    ).map((r) => ({ userId: String(r.user_id), tag: String(r.user_tag) }));
+  }
+
+  // Bans that end by themselves
+
+  setTempBan(userId: string, tag: string, until: number) {
+    this.sql.exec(
+      "INSERT OR REPLACE INTO temp_bans (user_id, tag, until) VALUES (?, ?, ?)",
+      userId,
+      tag,
+      until,
+    );
+  }
+
+  clearTempBan(userId: string) {
+    this.sql.exec("DELETE FROM temp_bans WHERE user_id = ?", userId);
+  }
+
+  dueTempBans(now: number) {
+    return this.all("SELECT * FROM temp_bans WHERE until <= ? LIMIT 10", now).map((r) => ({
+      userId: String(r.user_id),
+      tag: String(r.tag),
+    }));
+  }
+
+  // Locked channels: what @everyone was already denied, so unlocking gives back no more than that.
+
+  /** Remembers it unless the channel is locked already. */
+  saveLock(channelId: string, deny: string) {
+    this.sql.exec("INSERT OR IGNORE INTO locks (channel_id, deny) VALUES (?, ?)", channelId, deny);
+  }
+
+  takeLock(channelId: string) {
+    const r = this.first("DELETE FROM locks WHERE channel_id = ? RETURNING deny", channelId);
+    return r ? String(r.deny) : null;
   }
 
   /** Removes one warning. Returns it, or null when there's no such active warning. */
@@ -200,7 +283,7 @@ export class Store {
     this.sql.exec("DELETE FROM messages WHERE created < ?", now - MESSAGE_TTL_MS);
   }
 
-  // AI checks: profile names and pictures already checked, so they aren't checked again.
+  // Things done once: profile names and pictures already checked, reports already sent or handled.
 
   seen(key: string) {
     return !!this.first("SELECT 1 AS x FROM ai_seen WHERE key = ?", key);
@@ -208,6 +291,10 @@ export class Store {
 
   markSeen(key: string, now: number) {
     this.sql.exec("INSERT OR REPLACE INTO ai_seen (key, at) VALUES (?, ?)", key, now);
+  }
+
+  forget(key: string) {
+    this.sql.exec("DELETE FROM ai_seen WHERE key = ?", key);
   }
 
   /** Forgets old checks, so a profile is looked at again now and then. */
@@ -288,8 +375,16 @@ export class Store {
     return Number(this.first("SELECT count(*) AS n FROM levels WHERE xp > ?", xp)?.n ?? 0) + 1;
   }
 
-  top(limit = 10) {
-    return this.all("SELECT * FROM levels ORDER BY xp DESC LIMIT ?", limit).map((r) => ({
+  levelCount() {
+    return Number(this.first("SELECT count(*) AS n FROM levels")?.n ?? 0);
+  }
+
+  top(limit = 10, offset = 0) {
+    return this.all(
+      "SELECT * FROM levels ORDER BY xp DESC, user_id LIMIT ? OFFSET ?",
+      limit,
+      offset,
+    ).map((r) => ({
       userId: String(r.user_id),
       tag: String(r.tag),
       xp: Number(r.xp),
@@ -313,6 +408,18 @@ export class Store {
     return Number(
       this.first("SELECT count(*) AS n FROM reminders WHERE user_id = ?", userId)?.n ?? 0,
     );
+  }
+
+  reminders(userId: string) {
+    return this.all("SELECT * FROM reminders WHERE user_id = ? ORDER BY due", userId).map((r) => ({
+      id: Number(r.id),
+      text: String(r.text),
+      due: Number(r.due),
+    }));
+  }
+
+  cancelReminder(userId: string, id: number) {
+    this.sql.exec("DELETE FROM reminders WHERE id = ? AND user_id = ?", id, userId);
   }
 
   takeDueReminders(now: number) {
@@ -361,6 +468,12 @@ export class Store {
     return r ? this.toGiveaway(r) : null;
   }
 
+  recentGiveaways(limit = 100) {
+    return this.all("SELECT * FROM giveaways ORDER BY ends DESC LIMIT ?", limit).map(
+      this.toGiveaway,
+    );
+  }
+
   dueGiveaways(now: number) {
     return this.all("SELECT * FROM giveaways WHERE ended = 0 AND ends <= ?", now).map(
       this.toGiveaway,
@@ -398,8 +511,32 @@ export class Store {
 
   // Tickets
 
+  /** Taken straight away, so two tickets opened at the same moment never share a number. */
   nextTicketNumber() {
-    return Number(this.first("SELECT max(number) AS n FROM tickets")?.n ?? 0) + 1;
+    const used = Number(this.first("SELECT max(number) AS n FROM tickets")?.n ?? 0);
+    return Number(
+      this.first(
+        `INSERT INTO counters (name, value) VALUES ('ticket', ?)
+         ON CONFLICT (name) DO UPDATE SET value = max(value + 1, excluded.value) RETURNING value`,
+        used + 1,
+      )?.value,
+    );
+  }
+
+  /** Marks who's handling a ticket, or null for nobody. */
+  claimTicket(channelId: string, userId: string | null) {
+    if (userId)
+      this.sql.exec(
+        "INSERT OR REPLACE INTO ticket_claims (channel_id, user_id) VALUES (?, ?)",
+        channelId,
+        userId,
+      );
+    else this.sql.exec("DELETE FROM ticket_claims WHERE channel_id = ?", channelId);
+  }
+
+  ticketClaim(channelId: string) {
+    const r = this.first("SELECT user_id FROM ticket_claims WHERE channel_id = ?", channelId);
+    return r ? String(r.user_id) : null;
   }
 
   addTicket(channelId: string, number: number, userId: string, subject: string, now: number) {
@@ -442,6 +579,7 @@ export class Store {
       now,
       channelId,
     );
+    this.claimTicket(channelId, null);
   }
 
   openTicketCount() {

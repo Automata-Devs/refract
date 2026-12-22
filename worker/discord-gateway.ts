@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { COMMANDS } from "../src/lib/discord";
 import type { BotSection, BotState, BotStatus } from "../src/lib/discord-bot/config";
-import { friendly } from "../src/lib/discord-bot/api";
+import { detail, DiscordError, friendly } from "../src/lib/discord-bot/api";
 import type { MessageData } from "../src/lib/discord-bot/format";
 import {
   afterClose,
@@ -17,6 +17,7 @@ import {
 import { Bot, type BotEnv } from "./bot/bot";
 import { syncAutomod } from "./bot/automod";
 import { ticketPanel } from "./bot/tickets";
+import { rolePanel } from "./bot/welcome";
 import type { Interaction, Reply } from "./bot/types";
 
 type Env = BotEnv;
@@ -117,6 +118,15 @@ export class DiscordGateway extends DurableObject<Env> {
       return null;
     } catch (error) {
       return friendly(error);
+    }
+  }
+
+  async postRolePanel(channelId: string): Promise<string | null> {
+    try {
+      await this.bot.send(channelId, rolePanel(this.bot));
+      return null;
+    } catch (error) {
+      return error instanceof DiscordError ? friendly(error) : detail(error);
     }
   }
 
