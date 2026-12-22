@@ -65,7 +65,7 @@ export function TrafficChart({ series }: { series: Point[] }) {
               {metric}
             </>
           ) : (
-            <span className="text-ink-400">Hover or use arrow keys for daily numbers</span>
+            <span className="text-ink-400">Pick a bar for its numbers</span>
           )}
         </p>
       </div>

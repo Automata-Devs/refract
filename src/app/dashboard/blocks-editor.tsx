@@ -137,7 +137,7 @@ const MORE_LABELS: Record<string, string> = {
 };
 
 /** "github.com/you" → "GitHub"; a site we don't know → its name without the ending. */
-function titleFor(url: string) {
+export function titleFor(url: string) {
   if (!/[^\s.]\.[a-z]{2,}/i.test(url)) return "";
   const p = platformOf(/^[a-z][\w+.-]*:/i.test(url) ? url : `https://${url}`);
   if (p.icon || p.name === "Email" || p.name === "Phone") return p.name;
@@ -596,7 +596,7 @@ function summary(b: EditorBlock) {
 }
 
 /** The little picture in front of a row: the link's own image or icon, or the block's kind. */
-function RowMark({ block }: { block: EditorBlock }) {
+export function RowMark({ block }: { block: EditorBlock }) {
   const box =
     "grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-white/[0.06] text-ink-200 [&_svg]:size-[1.125rem]";
   if (block.type === "header") {

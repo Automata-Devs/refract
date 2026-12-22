@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, countDistinct, desc, eq, gt, gte, like, sql } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gt, gte, lt, like, sql } from "drizzle-orm";
 import { PLANS, limit } from "@/config/plans";
 import { db } from "@/db";
 import { block, event, profile } from "@/db/schema";
@@ -143,24 +143,32 @@ export async function purgeExpired() {
 
 export type Stats = Awaited<ReturnType<typeof getStats>>;
 
-/** Owner-facing summary for the last `days` days (UTC). `profileId` must come from the session. */
-export async function getStats(profileId: string, days: number) {
+/**
+ * Owner-facing summary for the last `days` days (UTC). `profileId` must come from the session.
+ * `keptDays` is how long the plan keeps events: with room for two periods, the one before is
+ * summed up too, to compare with.
+ */
+export async function getStats(profileId: string, days: number, keptDays = 0) {
   const since = sql`(date_trunc('day', now() at time zone 'utc') - ${days - 1}::int * interval '1 day')`;
   const inRange = and(
     eq(event.profileId, profileId),
     gte(event.createdAt, sql`${since} at time zone 'utc'`),
   );
   const views = and(inRange, eq(event.type, "view"));
+  const sums = {
+    views: sql<number>`count(*) filter (where ${event.type} = 'view')::int`,
+    visitors: sql<number>`count(distinct ${event.visitorHash}) filter (where ${event.type} = 'view')::int`,
+    clicks: sql<number>`count(*) filter (where ${event.type} = 'click')::int`,
+  };
+  const before = and(
+    eq(event.profileId, profileId),
+    lt(event.createdAt, sql`${since} at time zone 'utc'`),
+    gte(event.createdAt, sql`(${since} - ${days}::int * interval '1 day') at time zone 'utc'`),
+  );
 
-  const [totals, series, links, referrers, countries, devices] = await Promise.all([
-    db()
-      .select({
-        views: sql<number>`count(*) filter (where ${event.type} = 'view')::int`,
-        visitors: sql<number>`count(distinct ${event.visitorHash}) filter (where ${event.type} = 'view')::int`,
-        clicks: sql<number>`count(*) filter (where ${event.type} = 'click')::int`,
-      })
-      .from(event)
-      .where(inRange),
+  const [totals, previous, series, links, referrers, countries, devices] = await Promise.all([
+    db().select(sums).from(event).where(inRange),
+    keptDays >= days * 2 ? db().select(sums).from(event).where(before) : [],
     db().execute<{ day: string; views: number; clicks: number }>(sql`
       select to_char(d, 'YYYY-MM-DD') as day,
         count(e.id) filter (where e.type = 'view')::int as views,
@@ -183,7 +191,16 @@ export async function getStats(profileId: string, days: number) {
     top(event.device, views),
   ]);
 
-  return { ...totals[0], series: series.rows, links, referrers, countries, devices };
+  return {
+    ...totals[0],
+    /** The same number of days before that, or null when they aren't kept that long. */
+    previous: previous[0] ?? null,
+    series: series.rows,
+    links,
+    referrers,
+    countries,
+    devices,
+  };
 }
 
 function top(

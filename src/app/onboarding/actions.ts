@@ -47,5 +47,5 @@ export async function claimUsername(
     displayName: await safeDisplayName(user, parsed.data),
   });
   await saveHeardFrom(user.id, heardFrom);
-  redirect("/dashboard");
+  redirect("/onboarding/setup");
 }

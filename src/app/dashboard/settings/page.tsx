@@ -68,7 +68,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
   return (
     <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        eyebrow="Account"
         title="Settings"
         description="Your sign-in, sessions and data. These apply to every page on this account."
       />

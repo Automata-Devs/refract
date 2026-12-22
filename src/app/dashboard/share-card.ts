@@ -5,11 +5,16 @@ import type { Theme } from "@/lib/validation/theme";
 
 const { width: W, height: H } = SHARE_IMAGE;
 
-/** The real family behind a font variable, e.g. "'Geist', 'Geist Fallback'". */
+/**
+ * The real family behind a font variable. Next lists a stand-in after it ("Geist Fallback"), made
+ * from a system font that Android and Linux don't have. Waiting for that one fails, so it's left
+ * out.
+ */
 function family(font: Theme["font"]) {
   const name = FONT_VARS[font].match(/var\((--[\w-]+)\)/)?.[1];
-  const value = name && getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || "system-ui, sans-serif";
+  const value = name && getComputedStyle(document.documentElement).getPropertyValue(name);
+  const first = value?.split(",")[0].trim();
+  return first ? `${first}, sans-serif` : "system-ui, sans-serif";
 }
 
 function loadImage(src: string) {
@@ -236,10 +241,11 @@ export async function drawShareCard(p: ShareCardInput, host: string): Promise<Bl
       : theme.style.nameCase === "lower"
         ? p.displayName.toLowerCase()
         : p.displayName;
-  await Promise.all([
+  await Promise.allSettled([
     document.fonts.load(`${head} 72px ${headFamily}`, name),
     document.fonts.load(`400 30px ${font}`, p.bio || "a"),
-  ]).catch(() => undefined);
+    document.fonts.load(`500 30px ${font}`, p.slug),
+  ]);
 
   await background(ctx, theme);
   if (theme.background.type === "pattern") {

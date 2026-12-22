@@ -1,7 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = /^\/(dashboard(\/|$)|onboarding$|admin(\/|$))/;
+const PROTECTED = /^\/(dashboard(\/|$)|onboarding(\/|$)|admin(\/|$))/;
 
 /** The site's own address; other addresses (workers.dev, www.) forward to it. */
 const canonical = (() => {

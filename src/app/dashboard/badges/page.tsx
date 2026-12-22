@@ -23,7 +23,6 @@ export default async function BadgesPage() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        eyebrow="Your page"
         title="Badges"
         description="Badges show next to your name. Equip the ones you want visitors to see."
       />

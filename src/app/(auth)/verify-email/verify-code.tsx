@@ -44,7 +44,7 @@ export function VerifyCode() {
       return;
     }
     sessionStorage.removeItem(KEY);
-    router.push("/dashboard");
+    router.push("/onboarding/setup");
     router.refresh();
   }
 

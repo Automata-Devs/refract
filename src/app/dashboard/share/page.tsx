@@ -1,7 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Glass } from "@/components/ui/glass";
 import { buttonClass } from "@/components/ui/button";
 import { shareImageHash } from "@/lib/share-image";
 import { readTheme } from "@/lib/validation/theme";
@@ -38,34 +37,20 @@ export default async function SharePage() {
   const storedHash = await getShareImageHash(profile.id);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <PageHeader
-        eyebrow="Your page"
-        title="Share"
-        description="Your link, a QR code and the card people see when your page is shared."
-      />
-
-      <Glass prism as="section" aria-labelledby="link-heading" className="grid gap-5 p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="link-heading" className="font-medium">
-            Your link
-          </h2>
-          {profile.published ? (
-            <span className="inline-flex items-center gap-2 text-sm text-ink-300">
-              <span className="size-2 rounded-full bg-success" aria-hidden />
-              Live
-            </span>
-          ) : (
-            <span className="text-sm text-ink-300">
-              Draft: visitors can&apos;t see it until you publish.
-            </span>
-          )}
-        </div>
+    <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-12">
+      <section aria-labelledby="link-heading" className="grid gap-5">
+        <PageHeader
+          title="Share"
+          description="Your link, a QR code and the card people see when your page is shared."
+        />
+        <h2 id="link-heading" className="sr-only">
+          Your link
+        </h2>
         <p className="font-display text-4xl leading-tight tracking-tight break-all sm:text-6xl">
           <span className="text-ink-400">{siteHost}/</span>
           {profile.slug}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <CopyLink slug={profile.slug} variant="primary" />
           <Link
             href={`/${profile.slug}`}
@@ -76,27 +61,23 @@ export default async function SharePage() {
             <ExternalLink className="size-3.5" aria-hidden />
             <span className="sr-only">(opens in a new tab)</span>
           </Link>
+          {profile.published ? null : (
+            <span className="text-sm text-ink-300 sm:ml-2">
+              Draft: visitors can&apos;t see it until you publish.
+            </span>
+          )}
         </div>
-      </Glass>
+      </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
-        <Glass
-          as="section"
-          aria-labelledby="qr-heading"
-          className="grid content-start gap-5 p-4 sm:p-5"
-        >
-          <h2 id="qr-heading" className="font-medium">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 border-t border-white/[0.08] pt-8 lg:grid-cols-2">
+        <section aria-labelledby="qr-heading" className="grid content-start gap-4">
+          <h2 id="qr-heading" className="text-lg font-medium">
             QR code
           </h2>
           <QrPanel slug={profile.slug} />
-        </Glass>
-
-        <Glass
-          as="section"
-          aria-labelledby="share-card-heading"
-          className="grid content-start gap-4 p-4 sm:p-5"
-        >
-          <h2 id="share-card-heading" className="font-medium">
+        </section>
+        <section aria-labelledby="share-card-heading" className="grid content-start gap-4">
+          <h2 id="share-card-heading" className="text-lg font-medium">
             Share card
           </h2>
           <ShareImageSync
@@ -105,22 +86,25 @@ export default async function SharePage() {
             storedHash={storedHash}
             upload={false}
           />
-        </Glass>
+        </section>
       </div>
 
-      <Glass as="section" aria-labelledby="places-heading" className="p-4 sm:p-5">
-        <h2 id="places-heading" className="font-medium">
+      <section aria-labelledby="places-heading" className="border-t border-white/[0.08] pt-8">
+        <h2 id="places-heading" className="text-lg font-medium">
           Where to put it
         </h2>
-        <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+        <dl className="mt-3 grid gap-x-12 sm:grid-cols-2">
           {PLACES.map(([name, where]) => (
-            <li key={name} className="grid gap-0.5 border-l border-white/10 pl-3">
-              <span className="text-sm text-ink-100">{name}</span>
-              <span className="text-sm text-ink-400">{where}</span>
-            </li>
+            <div
+              key={name}
+              className="flex items-baseline gap-4 border-b border-white/[0.07] py-3 text-sm"
+            >
+              <dt className="w-20 shrink-0 text-ink-100">{name}</dt>
+              <dd className="text-ink-300">{where}</dd>
+            </div>
           ))}
-        </ul>
-      </Glass>
+        </dl>
+      </section>
     </div>
   );
 }

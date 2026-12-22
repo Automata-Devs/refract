@@ -1,8 +1,6 @@
-import { Lock, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Glass } from "@/components/ui/glass";
 import { limit } from "@/config/plans";
 import { planOf } from "@/server/billing";
 import { RANGES, type Range } from "@/lib/analytics";
@@ -11,28 +9,17 @@ import { getStats, type Stats } from "@/server/analytics";
 import { getCurrentProfile } from "@/server/current-page";
 import { requireUser } from "@/server/session";
 import { PageHeader } from "../page-header";
+import { Breakdown, referrerLabel } from "./breakdown";
 import { TrafficChart } from "./traffic-chart";
 
 export const metadata: Metadata = { title: "Analytics" };
 
-const RANGE_LABELS: Record<Range, [string, string]> = {
-  7: ["7 days", "7d"],
-  30: ["30 days", "30d"],
-  90: ["90 days", "90d"],
-  365: ["1 year", "1y"],
+const RANGE_LABELS: Record<Range, string> = {
+  7: "7 days",
+  30: "30 days",
+  90: "90 days",
+  365: "1 year",
 };
-
-/** Full label on wider screens, a compact one on phones; screen readers always get the full one. */
-function RangeLabel({ r }: { r: Range }) {
-  return (
-    <>
-      <span className="max-sm:sr-only">{RANGE_LABELS[r][0]}</span>
-      <span className="sm:hidden" aria-hidden>
-        {RANGE_LABELS[r][1]}
-      </span>
-    </>
-  );
-}
 const DEVICE_LABELS: Record<string, string> = {
   mobile: "Mobile",
   tablet: "Tablet",
@@ -42,95 +29,55 @@ const regions = new Intl.DisplayNames(["en"], { type: "region" });
 
 const fmt = (n: number) => n.toLocaleString("en");
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Glass role="group" aria-label={label} className="grid content-between gap-4 p-4">
-      <p className="text-xs text-ink-400">{label}</p>
-      <div>
-        <p className="font-display text-4xl leading-none tracking-tight tabular-nums">{value}</p>
-        {hint ? <p className="mt-1.5 text-xs text-ink-400">{hint}</p> : null}
-      </div>
-    </Glass>
-  );
-}
-
-/** A ranked list where each row's bar shows its share of the largest row. */
-function Breakdown({
-  title,
-  rows,
-  unit,
-  empty,
+/** One number, with how it moved since the period before when that's known. */
+function Figure({
+  label,
+  value,
+  hint,
+  now,
+  before,
+  range,
 }: {
-  title: string;
-  rows: { key: string; label: ReactNode; n: number }[];
-  unit: string;
-  empty: string;
+  label: string;
+  value: string;
+  hint?: string;
+  now?: number;
+  before?: number;
+  range: Range;
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.n));
+  const change = now !== undefined && before !== undefined ? now - before : null;
   return (
-    <Glass as="section" aria-label={title} className="p-4 sm:p-5">
-      <h2 className="font-medium">{title}</h2>
-      {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-400">{empty}</p>
-      ) : (
-        <table className="mt-4 w-full table-fixed text-sm">
-          {/* Visually hidden headers; the cells (not sr-only) set the fixed column widths. */}
-          <thead>
-            <tr>
-              <th scope="col" className="p-0">
-                <span className="sr-only">{title}</span>
-              </th>
-              <th scope="col" className="w-16 p-0">
-                <span className="sr-only">{unit}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key}>
-                <th scope="row" className="relative py-1 pr-3 text-left font-normal">
-                  <span
-                    className="absolute inset-y-1 left-0 rounded-[4px] bg-(--accent)/15"
-                    style={{ width: `${(r.n / max) * 100}%` }}
-                    aria-hidden
-                  />
-                  <span className="relative block truncate px-2.5 py-1">{r.label}</span>
-                </th>
-                <td className="py-1 text-right text-ink-300 tabular-nums">{fmt(r.n)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Glass>
+    <div role="group" aria-label={label} className="min-w-0">
+      <p className="text-sm text-ink-300">{label}</p>
+      <p className="mt-1.5 font-display text-5xl leading-none tracking-tight tabular-nums">
+        {value}
+      </p>
+      <p className="mt-2 text-xs text-ink-300">
+        {change === null
+          ? hint
+          : change === 0
+            ? `Same as the ${range} days before`
+            : `${fmt(Math.abs(change))} ${change > 0 ? "more" : "fewer"} than the ${range} days before`}
+      </p>
+    </div>
   );
-}
-
-function referrerLabel(host: string | null) {
-  if (!host) return "Direct or unknown";
-  if (host === "qr") return "QR code";
-  return host;
 }
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/dashboard/analytics">) {
   const user = await requireUser();
   const profile = (await getCurrentProfile(user.id))!;
   const maxDays = limit(planOf(user), "analyticsDays");
-  const requested = Number((await searchParams).range);
-  const range: Range =
-    RANGES.includes(requested as Range) && requested <= maxDays
-      ? (requested as Range)
-      : maxDays >= 30
-        ? 30
-        : 7;
-  const stats: Stats = await getStats(profile.id, range);
+  // Only periods the plan keeps events for.
+  const ranges = RANGES.filter((r) => r <= maxDays);
+  const requested = Number((await searchParams).range) as Range;
+  const range: Range = ranges.includes(requested) ? requested : maxDays >= 30 ? 30 : 7;
+  const stats: Stats = await getStats(profile.id, range, maxDays);
   const rate = stats.views ? `${((stats.clicks / stats.views) * 100).toFixed(1)}%` : "–";
   const hasData = stats.views + stats.clicks > 0;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-10">
       <PageHeader
-        eyebrow="Insights"
         title="Analytics"
         description="Visits and link clicks on this page. Private by design: no cookies, no IP addresses."
         actions={
@@ -138,44 +85,50 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
             aria-label="Time range"
             className="flex gap-1 rounded-(--radius-control) border border-white/10 bg-ink-900/60 p-1"
           >
-            {RANGES.map((r) => {
-              const locked = r > maxDays;
-              return locked ? (
-                <span
-                  key={r}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-ink-400"
-                  title="Longer history comes with Pro"
-                >
-                  <Lock className="size-3" aria-hidden />
-                  <RangeLabel r={r} />
-                  <span className="sr-only"> (Pro)</span>
-                </span>
-              ) : (
-                <Link
-                  key={r}
-                  href={`/dashboard/analytics?range=${r}`}
-                  aria-current={r === range ? "page" : undefined}
-                  className={cn(
-                    "rounded-[calc(var(--radius-control)-4px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
-                    r === range && "bg-white/10 text-ink-100",
-                  )}
-                >
-                  <RangeLabel r={r} />
-                </Link>
-              );
-            })}
+            {ranges.map((r) => (
+              <Link
+                key={r}
+                href={`/dashboard/analytics?range=${r}`}
+                aria-current={r === range ? "page" : undefined}
+                className={cn(
+                  "rounded-[calc(var(--radius-control)-4px)] px-3 py-1.5 text-sm text-ink-300 transition-colors hover:text-ink-100",
+                  r === range && "bg-white/10 text-ink-100",
+                )}
+              >
+                {RANGE_LABELS[r]}
+              </Link>
+            ))}
           </nav>
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Tile label="Views" value={fmt(stats.views)} />
-        <Tile label="Unique visitors" value={fmt(stats.visitors)} hint="Counted per day" />
-        <Tile label="Link clicks" value={fmt(stats.clicks)} />
-        <Tile label="Click rate" value={rate} hint="Clicks per view" />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 xl:grid-cols-4">
+        <Figure
+          label="Views"
+          value={fmt(stats.views)}
+          now={stats.views}
+          before={stats.previous?.views}
+          range={range}
+        />
+        <Figure
+          label="Unique visitors"
+          value={fmt(stats.visitors)}
+          hint="Counted per day"
+          now={stats.visitors}
+          before={stats.previous?.visitors}
+          range={range}
+        />
+        <Figure
+          label="Link clicks"
+          value={fmt(stats.clicks)}
+          now={stats.clicks}
+          before={stats.previous?.clicks}
+          range={range}
+        />
+        <Figure label="Click rate" value={rate} hint="Clicks per view" range={range} />
       </div>
 
-      <Glass as="section" aria-label="Traffic" className="p-4 sm:p-5">
+      <section aria-label="Traffic">
         {hasData ? (
           <TrafficChart series={stats.series} />
         ) : (
@@ -188,17 +141,18 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
             </p>
           </div>
         )}
-      </Glass>
+      </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 border-t border-white/[0.08] pt-8 lg:grid-cols-2">
         <Breakdown
           title="Top links"
-          unit="Clicks"
+          unit="Clicks, and clicks per view"
           empty="No link clicks yet."
           rows={stats.links.map((l) => ({
             key: l.id ?? "deleted",
             label: l.title ?? "Deleted link",
             n: l.n,
+            note: stats.views ? `${((l.n / stats.views) * 100).toFixed(0)}%` : undefined,
           }))}
         />
         <Breakdown

@@ -41,6 +41,11 @@ const FILLER: ProfileViewData["blocks"] = ["Your first link", "Another one", "On
   (title, i) => ({ id: `filler-${i}`, type: "link", title, url: null, featured: i === 0 }),
 );
 
+const withFiller = (data: ProfileViewData): ProfileViewData =>
+  data.blocks.some((b) => b.type !== "social")
+    ? data
+    : { ...data, blocks: [...data.blocks, ...FILLER] };
+
 /** The page in another look, as a button to pick it. */
 function LookButton({
   data,
@@ -60,14 +65,14 @@ function LookButton({
       type="button"
       aria-pressed={active}
       onClick={onPick}
-      className="group grid w-full gap-2 rounded-xl text-left outline-offset-4"
+      className="group/look grid w-full gap-2 rounded-xl text-left outline-offset-4"
     >
       <span
         className={cn(
-          "block overflow-hidden rounded-xl border transition-[border-color,box-shadow,translate] duration-200 group-active:translate-y-px",
+          "block overflow-hidden rounded-xl border transition-[border-color,box-shadow,translate] duration-200 group-active/look:translate-y-px",
           active
             ? "border-(--accent) shadow-[0_0_0_1.5px_var(--accent)]"
-            : "border-white/10 group-hover:border-white/30",
+            : "border-white/10 group-hover/look:border-white/30",
         )}
       >
         <MiniPage data={{ ...data, theme }} />
@@ -75,7 +80,7 @@ function LookButton({
       <span
         className={cn(
           "flex items-start justify-between gap-2 text-[0.8125rem] leading-snug",
-          active ? "text-ink-100" : "text-ink-300 group-hover:text-ink-100",
+          active ? "text-ink-100" : "text-ink-300 group-hover/look:text-ink-100",
         )}
       >
         {name}
@@ -237,6 +242,117 @@ function SavedCard({
   );
 }
 
+/** Templates and new mixes of them, all shown on the member's own page. */
+export function Looks({
+  data,
+  theme,
+  plus,
+  onChange,
+  audience,
+  onAudience,
+}: {
+  data: ProfileViewData;
+  theme: Theme;
+  plus: boolean;
+  onChange: (t: Theme) => void;
+  audience: Audience | "all";
+  onAudience: (a: Audience | "all") => void;
+}) {
+  const [turn, setTurn] = useState<number | null>(null);
+  const content = withFiller(data);
+  const { motion, banner, music, enter } = theme;
+  const mixes = useMemo(
+    () =>
+      turn === null
+        ? []
+        : refractions({ motion, banner, music, enter } as Theme, turn, {
+            plus,
+            photo: !!data.avatarKey,
+          }),
+    [turn, motion, banner, music, enter, plus, data.avatarKey],
+  );
+  const shown = TEMPLATES.filter((t) => audience === "all" || t.for.includes(audience));
+  return (
+    <>
+      <div className="grid gap-4 rounded-2xl bg-ink-850 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="max-w-md">
+            <h3 className="font-medium">Refract your page</h3>
+            <p className="text-sm text-ink-300 max-sm:sr-only">
+              New looks made from your own page, with a layout from one template and the colours of
+              another.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setTurn((t) => (t ?? -1) + 1)}>
+            <Shuffle className="size-4" aria-hidden />
+            {turn === null ? "Show me three" : "Three more"}
+          </Button>
+        </div>
+        {mixes.length ? (
+          <ul className="grid grid-cols-3 gap-3 sm:gap-4" aria-label="New looks">
+            {mixes.map((m, i) => (
+              <li
+                key={`${turn}-${m.name}`}
+                className="refract-in min-w-0"
+                style={{ "--i": i } as React.CSSProperties}
+              >
+                <LookButton
+                  data={content}
+                  theme={m.theme}
+                  name={m.name}
+                  active={same(m.theme, theme)}
+                  onPick={() => onChange(m.theme)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <div
+        role="radiogroup"
+        aria-label="Made for"
+        onKeyDown={onRadioKeys}
+        className="-mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+      >
+        {(["all", ...AUDIENCES] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={audience === c}
+            tabIndex={audience === c ? 0 : -1}
+            onClick={() => onAudience(c)}
+            className={cn(
+              "min-h-9 shrink-0 rounded-(--radius-control) px-3 text-sm transition-colors",
+              audience === c
+                ? "bg-ink-100 font-medium text-ink-950"
+                : "bg-ink-800 text-ink-300 hover:text-ink-100",
+            )}
+          >
+            {AUDIENCE_LABELS[c]}
+          </button>
+        ))}
+      </div>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 2xl:grid-cols-4">
+        {shown.map((t) => (
+          <li key={t.id} className="min-w-0">
+            <LookButton
+              data={content}
+              theme={t.full}
+              name={t.name}
+              active={theme.preset === t.id}
+              onPick={() => onChange(applyPreset(t.id, t.theme, theme))}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-400">
+        Your banner, music, enter screen and motion setting stay as they are.
+      </p>
+    </>
+  );
+}
+
 /** Templates, new mixes of them, the owner's saved themes, and theme files. */
 export function ThemeLibrary({
   data,
@@ -255,21 +371,6 @@ export function ThemeLibrary({
   const [view, setView] = useState<"templates" | "mine">("templates");
   const [audience, setAudience] = useState<Audience | "all">("all");
   const [name, setName] = useState("");
-  const [turn, setTurn] = useState<number | null>(null);
-  const content = data.blocks.some((b) => b.type !== "social")
-    ? data
-    : { ...data, blocks: [...data.blocks, ...FILLER] };
-  const { motion, banner, music, enter } = theme;
-  const mixes = useMemo(
-    () =>
-      turn === null
-        ? []
-        : refractions({ motion, banner, music, enter } as Theme, turn, {
-            plus,
-            photo: !!data.avatarKey,
-          }),
-    [turn, motion, banner, music, enter, plus, data.avatarKey],
-  );
   const setStatus = (s: { ok: boolean; text: string } | null) =>
     s && (s.ok ? toast.success(s.text) : toast.error(s.text));
   const [pending, start] = useTransition();
@@ -285,8 +386,6 @@ export function ThemeLibrary({
           : { ok: false, text: res.error ?? "Something went wrong." },
       );
     });
-
-  const shown = TEMPLATES.filter((t) => audience === "all" || t.for.includes(audience));
 
   return (
     <section aria-labelledby="themes-heading" className="grid gap-5">
@@ -307,81 +406,14 @@ export function ThemeLibrary({
 
       {view === "templates" ? (
         <>
-          <div className="grid gap-4 rounded-2xl bg-ink-850 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <div className="max-w-md">
-                <h3 className="font-medium">Refract your page</h3>
-                <p className="text-sm text-ink-300">
-                  New looks made from your own page, with a layout from one template and the colours
-                  of another.
-                </p>
-              </div>
-              <Button size="sm" onClick={() => setTurn((t) => (t ?? -1) + 1)}>
-                <Shuffle className="size-4" aria-hidden />
-                {turn === null ? "Show me three" : "Three more"}
-              </Button>
-            </div>
-            {mixes.length ? (
-              <ul className="grid grid-cols-3 gap-3 sm:gap-4" aria-label="New looks">
-                {mixes.map((m, i) => (
-                  <li
-                    key={`${turn}-${m.name}`}
-                    className="refract-in min-w-0"
-                    style={{ "--i": i } as React.CSSProperties}
-                  >
-                    <LookButton
-                      data={content}
-                      theme={m.theme}
-                      name={m.name}
-                      active={same(m.theme, theme)}
-                      onPick={() => onChange(m.theme)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="Made for"
-            onKeyDown={onRadioKeys}
-            className="-mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
-          >
-            {(["all", ...AUDIENCES] as const).map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={audience === c}
-                tabIndex={audience === c ? 0 : -1}
-                onClick={() => setAudience(c)}
-                className={cn(
-                  "min-h-9 shrink-0 rounded-(--radius-control) px-3 text-sm transition-colors",
-                  audience === c
-                    ? "bg-ink-100 font-medium text-ink-950"
-                    : "bg-ink-800 text-ink-300 hover:text-ink-100",
-                )}
-              >
-                {AUDIENCE_LABELS[c]}
-              </button>
-            ))}
-          </div>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 2xl:grid-cols-4">
-            {shown.map((t) => (
-              <li key={t.id} className="min-w-0">
-                <LookButton
-                  data={content}
-                  theme={t.full}
-                  name={t.name}
-                  active={theme.preset === t.id}
-                  onPick={() => onChange(applyPreset(t.id, t.theme, theme))}
-                />
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-ink-400">
-            Your banner, music, enter screen and motion setting stay as they are.
-          </p>
+          <Looks
+            data={data}
+            theme={theme}
+            plus={plus}
+            onChange={onChange}
+            audience={audience}
+            onAudience={setAudience}
+          />
         </>
       ) : (
         <>
@@ -417,7 +449,7 @@ export function ThemeLibrary({
               {saved.map((s) => (
                 <SavedCard
                   key={s.id}
-                  data={content}
+                  data={withFiller(data)}
                   item={s}
                   current={theme}
                   pending={pending}

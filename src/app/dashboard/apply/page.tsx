@@ -86,7 +86,6 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        eyebrow="Social"
         title="Apply"
         description="Get verified, or join the people who run Refract. A real person reads every application, usually within a week."
       />

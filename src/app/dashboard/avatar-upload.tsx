@@ -71,7 +71,7 @@ export function AvatarUpload({
           </span>
         )}
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid min-w-0 flex-1 basis-56 gap-1.5">
         <div className="flex flex-wrap gap-2">
           <Button
             id="edit-avatar"

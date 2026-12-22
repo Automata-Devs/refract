@@ -4,7 +4,7 @@ import type { Theme } from "./validation/theme";
 export const SHARE_IMAGE = { width: 1200, height: 630, maxBytes: 300 * 1024 } as const;
 
 /** Bump when the card's design changes, so every card is redrawn on the owner's next visit. */
-const DESIGN = 2;
+const DESIGN = 3;
 
 export type ShareCardInput = {
   slug: string;

@@ -1,13 +1,28 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { ProfileBackground } from "@/components/profile/profile-background";
 import { ProfileEffects } from "@/components/profile/profile-effects";
 import { bleedsToEdge, ProfileView, type ProfileViewData } from "@/components/profile/profile-view";
 import { cn } from "@/lib/cn";
 import { themeVars } from "@/lib/themes";
 
-export const PHONE = 375;
+/** The editor screen that has the settings for a part of the page. */
+export type Screen = "profile" | "links" | "appearance";
+export function screenOf(what: string): Screen {
+  if (what.startsWith("block:") || what === "socials") return "links";
+  return what === "background" || what === "banner" ? "appearance" : "profile";
+}
+
+/** Fades the preview from one look to the next, where the browser can. */
+export function fadeLook(change: () => void) {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (calm || !document.startViewTransition) return change();
+  document.startViewTransition(() => flushSync(change));
+}
+
+const PHONE = 375;
 const DESKTOP = 1180;
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

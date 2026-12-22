@@ -47,7 +47,6 @@ export default async function ApplyFormPage({ params }: PageProps<"/dashboard/ap
         </Link>
       </div>
       <PageHeader
-        eyebrow="Application"
         title={
           <span className="flex items-center gap-3">
             <BadgeArt badge={kind === "staff" ? "moderator" : kind} className="size-9" />

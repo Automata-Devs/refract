@@ -7,7 +7,16 @@ import { setPublished } from "./actions";
 import { usePageId } from "./page-context";
 import { siteHost } from "@/config/site";
 
-export function PublishToggle({ published, slug }: { published: boolean; slug: string }) {
+export function PublishToggle({
+  published,
+  slug,
+  bare = false,
+}: {
+  published: boolean;
+  slug: string;
+  /** Just the button, where the page's state is already written out. */
+  bare?: boolean;
+}) {
   const pageId = usePageId();
   const [pending, start] = useTransition();
   const setError = (message: string | null) => {
@@ -15,15 +24,17 @@ export function PublishToggle({ published, slug }: { published: boolean; slug: s
   };
   return (
     <div className="flex items-center gap-3">
-      <span className="flex items-center gap-2 text-sm text-ink-300">
-        <span
-          className={
-            published ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-ink-500"
-          }
-          aria-hidden
-        />
-        {published ? "Live" : "Draft"}
-      </span>
+      {bare ? null : (
+        <span className="flex items-center gap-2 text-sm text-ink-300">
+          <span
+            className={
+              published ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-ink-500"
+            }
+            aria-hidden
+          />
+          {published ? "Live" : "Draft"}
+        </span>
+      )}
       <Button
         variant={published ? "glass" : "primary"}
         size="sm"

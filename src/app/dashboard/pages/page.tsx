@@ -21,7 +21,6 @@ export default async function PagesPage() {
   return (
     <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        eyebrow="Account"
         title="Pages"
         description={`Each page has its own address, links, look and analytics. You can have ${max === 1 ? "one" : `up to ${max}`}.`}
       />

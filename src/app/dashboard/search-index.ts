@@ -13,7 +13,6 @@ const groups: Group[] = [
     items: [
       { title: "Overview", keywords: ["home", "start", "summary"] },
       { title: "Traffic this week", find: "Traffic", keywords: ["views", "visits", "clicks"] },
-      { title: "Setup checklist", find: "Setup", keywords: ["getting started", "todo"] },
     ],
   },
   {

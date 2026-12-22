@@ -39,7 +39,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
   if (!billingActive()) {
     return (
       <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
-        <PageHeader eyebrow="Account" title="Billing" />
+        <PageHeader title="Billing" />
         <Glass as="section" className="grid gap-5 p-5 sm:p-6">
           <div>
             <h2 className="flex items-center gap-2 font-medium">
@@ -64,7 +64,6 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
   return (
     <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        eyebrow="Account"
         title="Billing"
         description={`Payments are handled by Polar, our merchant of record. ${billing.name} never sees your card.`}
       />

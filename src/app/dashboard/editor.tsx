@@ -18,31 +18,29 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Theme } from "@/lib/validation/theme";
-import { deleteLink, setLinkVisible } from "./actions";
 import { AppearanceEditor, type AppearanceTab } from "./appearance-editor";
 import { AvatarUpload } from "./avatar-upload";
-import { BlocksEditor, type EditorBlock } from "./blocks-editor";
+import { BlocksEditor } from "./blocks-editor";
 import type { EditorData } from "./editor-data";
 import { ExtrasForm } from "./extras-form";
 import { usePageId } from "./page-context";
-import { Preview } from "./preview";
+import { pageData } from "./page-data";
+import { fadeLook, Preview, screenOf, type Screen } from "./preview";
 import { ProfileDetailsForm } from "./profile-details-form";
 import { PublishToggle } from "./publish-toggle";
 import { SocialsEditor } from "./socials-editor";
+import { useBlocks } from "./use-blocks";
 import { useDraft, type SaveStatus } from "./use-draft";
 
-const SCREENS = [
+const SCREENS: { id: Screen; label: string; icon: typeof Link2 }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "links", label: "Links", icon: Link2 },
   { id: "appearance", label: "Appearance", icon: Palette },
-] as const;
-type Screen = (typeof SCREENS)[number]["id"];
+];
 
 /** The field a part of the preview opens, for the parts that live on the Profile screen. */
 const FIELDS: Record<string, string> = {
@@ -70,59 +68,25 @@ export function Editor(props: EditorData) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
 
-  // Blocks save as they're changed; the lists below hold what the server hasn't confirmed yet.
-  const [optimistic, setOptimistic] = useState<{ version: string; blocks: EditorBlock[] } | null>(
-    null,
-  );
-  const [gone, setGone] = useState<string[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [linkDraft, setLinkDraft] = useState<{ id: string; patch: Partial<EditorBlock> } | null>(
-    null,
-  );
-  const [, start] = useTransition();
-  const blocks = (optimistic?.version === props.version ? optimistic.blocks : props.blocks).filter(
-    (b) => !gone.includes(b.id),
-  );
-  const content = blocks.filter((b) => b.type !== "social");
-  const socials = blocks.filter((b) => b.type === "social");
+  const { content, socials, shown, editing, setEditing, remove, list } = useBlocks(props);
 
-  /** Hidden from visitors at once, deleted when the chance to undo has passed. */
-  const undoing = useRef(new Set<number>());
-  function remove(block: EditorBlock, name: string) {
-    setGone((g) => [...g, block.id]);
-    if (editing === block.id) setEditing(null);
-    if (block.visible) void setLinkVisible(block.id, false).catch(() => undefined);
-    const back = () => setGone((g) => g.filter((id) => id !== block.id));
-    const id = toast.undoable(`Deleted “${name}”.`, {
-      undo: () => {
-        undoing.current.delete(id);
-        back();
-        if (block.visible) void setLinkVisible(block.id, true).catch(() => undefined);
-      },
-      commit: () => {
-        undoing.current.delete(id);
-        start(async () => {
-          const res = await deleteLink(block.id);
-          if (res.ok) return;
-          toast.error(res.error);
-          back();
-        });
-      },
-    });
-    undoing.current.add(id);
-  }
-  useEffect(() => {
-    const open = undoing.current;
-    return () => [...open].forEach((id) => toast.dismiss(id));
-  }, []);
-
-  /** Fades the preview from one look to the next, where the browser can. */
   function changeTheme(next: Theme, how?: { step?: boolean }) {
     const change = () => edit({ theme: next }, how);
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!how?.step || calm || !document.startViewTransition) return change();
-    document.startViewTransition(() => flushSync(change));
+    if (how?.step) fadeLook(change);
+    else change();
   }
+
+  // Another screen can link to one part of the page: /dashboard/profile#edit=bio
+  const arrive = useRef<(what: string) => void>(null);
+  useEffect(() => {
+    arrive.current = open;
+  });
+  useEffect(() => {
+    const what = new URLSearchParams(location.hash.slice(1)).get("edit");
+    if (!what) return;
+    history.replaceState(history.state, "", location.pathname);
+    arrive.current?.(what);
+  }, []);
 
   // Opening something from the preview: go to its screen, then put the cursor in its field.
   const [target, setTarget] = useState<{ screen: Screen; field: string } | null>(null);
@@ -139,39 +103,17 @@ export function Editor(props: EditorData) {
   }, [target, screen]);
   function open(what: string) {
     dialog.current?.close();
-    const go = (to: Screen) => to !== screen && router.push(`/dashboard/${to}`);
+    const to = screenOf(what);
     if (what.startsWith("block:")) {
       const id = what.slice(6);
       setEditing(id);
-      setTarget({ screen: "links", field: `edit-${id}` });
-      return go("links");
-    }
-    if (what === "background" || what === "banner") {
-      setTab(what === "banner" ? "extras" : "colour");
-      return go("appearance");
-    }
-    const to = what === "socials" ? "links" : "profile";
-    setTarget({ screen: to, field: FIELDS[what] ?? "edit-name" });
-    go(to);
+      setTarget({ screen: to, field: `edit-${id}` });
+    } else if (to === "appearance") setTab(what === "banner" ? "extras" : "colour");
+    else setTarget({ screen: to, field: FIELDS[what] ?? "edit-name" });
+    if (to !== screen) router.push(`/dashboard/${to}`);
   }
 
-  const shown = blocks
-    .map((b) => (b.id === linkDraft?.id && editing === b.id ? { ...b, ...linkDraft.patch } : b))
-    .filter((b) => b.visible && !b.flagged);
-  const previewData = {
-    slug: props.slug,
-    ...details,
-    theme,
-    avatarKey: props.avatarKey,
-    blocks: shown,
-    id: props.id,
-    extras,
-    badges: props.badges,
-    viewCount: props.viewCount,
-    joinedAt: props.joinedAt,
-    uid: props.uid,
-    team: props.team,
-  };
+  const previewData = pageData(props, draft, shown);
   const previewProps = {
     data: previewData,
     onPick: open,
@@ -260,17 +202,10 @@ export function Editor(props: EditorData) {
         {screen === "links" ? (
           <>
             <BlocksEditor
+              {...list}
               blocks={content}
               slug={props.slug}
               tiles={theme.style.layout === "bento"}
-              editing={editing}
-              onEdit={setEditing}
-              onDraft={(id, patch) => setLinkDraft({ id, patch })}
-              onDelete={remove}
-              onOptimistic={(next) =>
-                setOptimistic({ version: props.version, blocks: [...next, ...socials] })
-              }
-              onRollback={() => setOptimistic(null)}
             />
             <SocialsEditor socials={socials} onDelete={remove} />
           </>
@@ -420,7 +355,7 @@ function BarButton({
 }
 
 /** Where the changes are: on their way, safe, or stuck. */
-function Status({
+export function Status({
   status,
   live,
   onRetry,
