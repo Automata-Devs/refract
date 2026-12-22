@@ -75,6 +75,7 @@ function Avatar({
           alt=""
           width={96}
           height={96}
+          loading={preview ? "lazy" : undefined}
           className={cn("size-full bg-ink-900 object-cover", shape)}
         />
       ) : (

@@ -211,7 +211,11 @@ export function AppShell({ children, mobileTitle, search, ...body }: ShellProps)
         >
           <Menu className="size-5" aria-hidden />
         </button>
-        <Link href={body.homeHref} aria-label={`Refract ${body.navLabel.toLowerCase()}`}>
+        <Link
+          href={body.homeHref}
+          className="flex"
+          aria-label={`Refract ${body.navLabel.toLowerCase()}`}
+        >
           <Logo className="[&_span]:max-[380px]:sr-only" />
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-1">

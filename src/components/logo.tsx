@@ -24,7 +24,7 @@ export function LogoMark({ className }: { className?: string }) {
 /** Wordmark with the Facet mark. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 text-ink-100", className)}>
+    <span className={cn("inline-flex items-center gap-2 align-top text-ink-100", className)}>
       <LogoMark className="size-6" />
       <span className="font-display text-[1.375rem] leading-none tracking-tight">Refract</span>
     </span>

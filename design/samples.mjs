@@ -14,12 +14,15 @@ for (const el of await page.locator(".art").all()) {
     const img = new Image();
     img.src = `data:image/png;base64,${data}`;
     await img.decode();
+    // Drawn larger than they're ever shown on a phone, so they're saved at four fifths.
     const c = Object.assign(document.createElement("canvas"), {
-      width: img.width,
-      height: img.height,
+      width: img.width * 0.8,
+      height: img.height * 0.8,
     });
-    c.getContext("2d").drawImage(img, 0, 0);
-    return c.toDataURL("image/webp", 0.8).split(",")[1];
+    const paint = c.getContext("2d");
+    paint.imageSmoothingQuality = "high";
+    paint.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/webp", 0.74).split(",")[1];
   }, png);
   const bytes = Buffer.from(webp, "base64");
   writeFileSync(`${root}public/samples/${id}.webp`, bytes);
