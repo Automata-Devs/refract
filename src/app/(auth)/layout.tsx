@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
     <>
       <Scene />
       <SiteHeader />
-      <main className="flex flex-1 items-start justify-center px-5 pt-12 pb-16 sm:items-center sm:pt-0">
+      <main className="flex flex-1 items-start justify-center px-5 pt-12 pb-16 sm:items-center">
         {children}
       </main>
       <MiniFooter />

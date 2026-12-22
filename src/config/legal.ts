@@ -11,5 +11,5 @@ export const legal = {
     url: "https://autoriteitpersoonsgegevens.nl",
   },
   minimumAge: 16,
-  lastUpdated: "18 December 2026",
+  lastUpdated: "22 December 2026",
 } as const;

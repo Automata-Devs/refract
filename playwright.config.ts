@@ -29,6 +29,8 @@ export default defineConfig({
               name: "refract-consent",
               value: JSON.stringify({ v: 1, embeds: false, at: Date.now() }),
             },
+            // discord-prompt.spec.ts covers this one.
+            { name: "refract-discord-prompt", value: "never" },
           ],
         },
       ],

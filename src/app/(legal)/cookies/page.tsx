@@ -102,6 +102,17 @@ export default function CookiesPage() {
         cleared when you close the tab.
       </p>
 
+      <p>
+        If you close the Discord banner or answer the &ldquo;Join our Discord&rdquo; prompt in the
+        dashboard, local storage remembers that as <code>refract-discord-banner</code> and{" "}
+        <code>refract-discord-prompt</code>, so you aren&apos;t asked on every visit.
+      </p>
+      <p>
+        The waitlist and sign-up forms load Cloudflare Turnstile, which checks that you&apos;re not
+        a bot. It&apos;s needed to keep fake accounts out, isn&apos;t used for advertising and only
+        loads on those forms.
+      </p>
+
       <h2>Analytics without cookies</h2>
       <p>
         Page statistics are counted without cookies or any storage on your device. Our{" "}

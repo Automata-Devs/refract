@@ -2,8 +2,9 @@
 
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { siDiscord } from "simple-icons";
+import { HumanCheck, type HumanCheckHandle } from "@/components/human-check";
 import { Alert } from "@/components/ui/alert";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -20,16 +21,20 @@ const inviteErrors: Record<string, string> = {
 /** What /signup shows during the closed beta to someone without an invite. */
 export function ClosedBeta({
   initialUsername,
+  siteKey,
   notice,
   discordHref,
 }: {
   initialUsername: string;
+  siteKey: string | null;
   notice: string | null;
   discordHref: string | null;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const [token, setToken] = useState("");
+  const human = useRef<HumanCheckHandle>(null);
   const [joined, setJoined] = useState(false);
   const [showCode, setShowCode] = useState(notice === "invalid" || notice === "limited");
 
@@ -37,14 +42,18 @@ export function ClosedBeta({
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     setPending(true);
-    const res = await joinWaitlistAction({
-      email: String(form.get("email") ?? ""),
-      username: String(form.get("username") ?? ""),
-    });
+    const res = await joinWaitlistAction(
+      {
+        email: String(form.get("email") ?? ""),
+        username: String(form.get("username") ?? ""),
+      },
+      token,
+    );
     setPending(false);
     if (!res.ok) {
       setError(res.fields ? null : res.error);
       setFields(res.fields ?? {});
+      human.current?.reset();
       return;
     }
     setJoined(true);
@@ -88,7 +97,8 @@ export function ClosedBeta({
             </Link>
             .
           </p>
-          <Button type="submit" size="lg" disabled={pending} className="w-full">
+          <HumanCheck ref={human} siteKey={siteKey} action="waitlist" onToken={setToken} />
+          <Button type="submit" size="lg" disabled={pending || !token} className="w-full">
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
             {pending ? "Joining…" : "Join the waitlist"}
           </Button>

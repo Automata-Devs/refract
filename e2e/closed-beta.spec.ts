@@ -45,16 +45,33 @@ test("a wrong code says so; a good one opens sign-up", async ({ page }) => {
 
 test("account creation itself checks the invite", async ({ request, baseURL }, info) => {
   test.skip(info.project.name !== "desktop", "sign-ups are rate limited per network");
-  // Skipping the page and calling the auth API directly still needs a code.
-  const res = await request.post("/api/auth/sign-up/email", {
-    headers: { origin: baseURL! },
-    data: {
-      email: `noinvite_${Date.now().toString(36)}@example.test`,
-      password: "correct horse battery staple",
-      name: "noinvite",
-      username: `noinv_${Date.now().toString(36)}`,
-    },
-  });
+  // Skipping the page and calling the auth API directly needs the bot check and then a code.
+  // Sign-ups are limited to 3 a minute, shared with the other tests, so each try clears its count.
+  const clear = () =>
+    neon(process.env.DATABASE_URL!).query(
+      `delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`,
+    );
+  const signUp = async (headers: Record<string, string>) => {
+    await clear();
+    const res = await request.post("/api/auth/sign-up/email", {
+      headers: { origin: baseURL!, ...headers },
+      data: {
+        email: `noinvite_${Date.now().toString(36)}@example.test`,
+        password: "correct horse battery staple",
+        name: "noinvite",
+        username: `noinv_${Date.now().toString(36)}`,
+      },
+    });
+    await clear();
+    return res;
+  };
+  for (const headers of [{}, { "x-human-check": "made-up" }]) {
+    const bot = await signUp(headers as Record<string, string>);
+    expect(bot.status()).toBe(400);
+    expect((await bot.json()).code).toBe("HUMAN_CHECK_FAILED");
+  }
+  // The token Cloudflare's test widget gives on localhost; the live site refuses it.
+  const res = await signUp({ "x-human-check": "XXXX.DUMMY.TOKEN.XXXX" });
   expect(res.status()).toBe(400);
   expect((await res.json()).code).toBe("INVITE_REQUIRED");
 });

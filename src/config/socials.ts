@@ -8,5 +8,5 @@ export const socials = {
   x: null as string | null,
   instagram: null as string | null,
   /** A discord.gg or discord.com/invite link. */
-  discord: null as string | null,
+  discord: "https://discord.gg/WXNXR5Ms9J" as string | null,
 };

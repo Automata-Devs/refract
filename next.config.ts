@@ -3,11 +3,15 @@ import type { NextConfig } from "next";
 const dev = process.env.NODE_ENV === "development";
 
 /*
- * Nothing third-party runs, loads or connects except the two click-to-load embed hosts. Inline
+ * Nothing third-party runs, loads or connects except the click-to-load embed hosts and
+ * Cloudflare's bot check (Turnstile), which only sign-up pages load. It's allowed everywhere because
+ * moving to sign-up inside the app keeps the first page's policy. Inline
  * scripts stay allowed for Next.js's bootstrap: per-request nonces would make every page dynamic,
  * including the static landing and legal pages.
  */
 import { EMBED_FRAME_HOSTS } from "./src/lib/embed-hosts";
+
+const TURNSTILE = "https://challenges.cloudflare.com";
 
 function wsOrigin() {
   try {
@@ -20,13 +24,13 @@ function wsOrigin() {
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${TURNSTILE}${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
   // The live chat socket is same-origin; older Safari doesn't count wss: as 'self', so name it.
   `connect-src 'self'${wsOrigin()}`,
-  `frame-src ${EMBED_FRAME_HOSTS.join(" ")}`,
+  `frame-src ${TURNSTILE} ${EMBED_FRAME_HOSTS.join(" ")}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

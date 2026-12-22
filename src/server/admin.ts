@@ -1,4 +1,5 @@
 import "server-only";
+import { heardFromOf } from "./heard-from";
 import { tellOnDiscord } from "./discord-notice";
 import { EnforcementError, issueAction, notifyOutcome, reverse, syncBan } from "./enforcement";
 import { applyFix } from "./fixes";
@@ -254,6 +255,7 @@ export async function getUserDetail(id: string) {
   ]);
   return {
     user: u,
+    heardFrom: await heardFromOf(id),
     accounts,
     sessions: sessions[0],
     pages: pages.map((p) => ({ ...p, badges: readBadges(p.badges) })),

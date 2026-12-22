@@ -17,6 +17,7 @@ import {
 import { CookieConsent } from "@/components/cookie-consent";
 import { PointerLight } from "@/components/pointer-light";
 import { site } from "@/config/site";
+import { discordBannerScript } from "@/lib/discord-banner";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -79,9 +80,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // The script below may add data-discord-banner before React starts.
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${bricolage.variable} ${nunito.variable} ${pixelify.variable} ${profileFonts} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
+        <script dangerouslySetInnerHTML={{ __html: discordBannerScript }} />
         <PointerLight />
         {children}
         <CookieConsent />

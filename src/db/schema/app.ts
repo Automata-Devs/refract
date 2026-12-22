@@ -499,3 +499,12 @@ export const subscription = pgTable(
   },
   (t) => [index("subscription_user_idx").on(t.userId)],
 );
+
+/** The answer to "How did you find Refract?" at sign-up. No row when someone skipped it. */
+export const signupSource = pgTable("signup_source", {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  source: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+});

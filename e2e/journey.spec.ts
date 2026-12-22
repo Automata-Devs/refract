@@ -52,9 +52,19 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByText(`localhost:3100/${username} is available`)).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
+  await page.getByLabel(/How did you find Refract/).selectOption("tiktok");
+  await neon(process.env.DATABASE_URL!).query(
+    `delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`,
+  );
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  expect(
+    await neon(process.env.DATABASE_URL!).query(
+      `select s.source from signup_source s join "user" u on u.id = s.user_id where u.email = $1`,
+      [email],
+    ),
+  ).toEqual([{ source: "tiktok" }]);
 
   // Unverified accounts can't log in.
   await page.goto("/login");

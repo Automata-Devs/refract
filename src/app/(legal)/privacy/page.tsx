@@ -62,6 +62,21 @@ export default function PrivacyPage() {
             <td>Contract; legitimate interest in security (art. 6(1)(f))</td>
             <td>Until you sign out or the session expires (at most 30 days)</td>
           </tr>
+          <tr>
+            <td>How you found Refract, if you answer that question when you sign up</td>
+            <td>Knowing where new members come from</td>
+            <td>Legitimate interest in understanding our growth; answering is optional</td>
+            <td>Until you delete your account</td>
+          </tr>
+          <tr>
+            <td>
+              Bot check when you join the waitlist or create an account: your IP address and
+              technical signals from your browser
+            </td>
+            <td>Keeping bots out, with Cloudflare Turnstile</td>
+            <td>Legitimate interest in security</td>
+            <td>We only receive a pass or fail and don&apos;t store it</td>
+          </tr>
           <tr id="waitlist">
             <td>Waitlist: your email address and, if you give one, the username you&apos;d like</td>
             <td>
@@ -234,7 +249,8 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Cloudflare</strong> hosts the website and stores avatars. All traffic passes
-          through its network.
+          through its network. Its Turnstile check tells people and bots apart when you join the
+          waitlist or create an account.
         </li>
         <li>
           <strong>Neon</strong> hosts our database in Frankfurt, Germany, on Amazon Web Services.

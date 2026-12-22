@@ -19,6 +19,7 @@ import { requireUser } from "@/server/session";
 import { SocialLinks } from "@/components/site/social-links";
 import { ChatLiveProvider } from "./messages/live";
 import { getShareImageHash } from "@/server/share-image";
+import { DiscordPrompt } from "./discord-prompt";
 import { ModerationNotices } from "./moderation-notices";
 import { PageProvider } from "./page-context";
 import { PageSwitcher } from "./page-switcher";
@@ -206,6 +207,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           id="main"
           className="mx-auto grid w-full max-w-[80rem] flex-1 grid-cols-[minmax(0,1fr)] content-start px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
         >
+          <DiscordPrompt />
           <ModerationNotices userId={user.id} />
           <ChatLiveProvider>
             <PageProvider key={profile.id} id={profile.id}>

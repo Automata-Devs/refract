@@ -1,3 +1,4 @@
+import { heardFromLabel } from "@/config/heard-from";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -152,6 +153,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                 <span className="font-mono text-xs">{u.id}</span>
               </Row>
               <Row label="Joined">{dateTime.format(u.createdAt)} UTC</Row>
+              <Row label="Found us via">{d.heardFrom ? heardFromLabel(d.heardFrom) : "–"}</Row>
               <Row label="Sign-in">
                 {d.accounts
                   .map((a) => (a.provider === "credential" ? "Password" : a.provider))

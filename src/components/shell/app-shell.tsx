@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DiscordBanner } from "@/components/discord-banner";
 import { GlassIcon } from "@/components/icons/glass-icon";
 import { NAV_ICONS } from "@/components/icons/paths";
 import { Logo } from "@/components/logo";
@@ -254,7 +255,10 @@ export function AppShell({ children, mobileTitle, search, ...body }: ShellProps)
         />
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-60">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
+        <DiscordBanner />
+        {children}
+      </div>
     </>
   );
 }

@@ -21,6 +21,8 @@ const schema = z.object({
   /** Interim mail carrier for auth emails until Refract has a domain (see server/firebase-mailer.ts). */
   FIREBASE_API_KEY: optional,
   EMAIL_FROM: z.string().default("Refract <hello@localhost>"),
+  /** Cloudflare Turnstile, the bot check on sign-up. The site key is public (see server/turnstile.ts). */
+  TURNSTILE_SITE_KEY: optional,
   TURNSTILE_SECRET_KEY: optional,
   SAFE_BROWSING_API_KEY: optional,
   /** Enables Last.fm "now playing" on profiles (free key from last.fm/api). */

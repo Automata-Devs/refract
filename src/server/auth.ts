@@ -19,6 +19,9 @@ import { deleteShareImages } from "./share-image";
 import { createProfileForUser, isExtraPageSlug } from "./profiles";
 import { authEmails } from "./auth-emails";
 import { inClosedBeta } from "@/config/early-access";
+import { HEARD_FROM_HEADER, HUMAN_CHECK_FAILED, HUMAN_TOKEN_HEADER } from "@/lib/human-check";
+import { saveHeardFrom } from "./heard-from";
+import { isHuman } from "./turnstile";
 import { consumeInvite, INVITE_COOKIE } from "./invites";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq } from "drizzle-orm";
@@ -71,6 +74,17 @@ function createAuth() {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/sign-up/email") return;
+        // First, so bots can't use sign-up to find out which emails have an account.
+        const human = await isHuman(
+          ctx.headers?.get(HUMAN_TOKEN_HEADER),
+          "signup",
+          ctx.headers?.get("cf-connecting-ip"),
+        );
+        if (!human)
+          throw new APIError("BAD_REQUEST", {
+            code: "HUMAN_CHECK_FAILED",
+            message: HUMAN_CHECK_FAILED,
+          });
         // Usernames: the plan's length (a new account is on the free plan). Checked here, not in
         // the username plugin, which also runs on sign-in and would lock out longer older names.
         const { lengthProblem } = await import("./usernames");
@@ -107,7 +121,9 @@ function createAuth() {
             }
           },
           // Email sign-ups pick a username up front; OAuth users choose one in /onboarding.
-          after: async (user) => {
+          after: async (user, ctx) => {
+            if (ctx?.path === "/sign-up/email")
+              await saveHeardFrom(user.id, ctx.headers?.get(HEARD_FROM_HEADER));
             const username = (user as { username?: string | null }).username;
             if (username) {
               await createProfileForUser({ userId: user.id, username, displayName: username });

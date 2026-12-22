@@ -661,3 +661,8 @@ select.dropdown option {
     display: none;
   }
 }
+
+/* Closed by the visitor (see lib/discord-banner.ts). */
+html[data-discord-banner="off"] .discord-banner {
+  display: none;
+}

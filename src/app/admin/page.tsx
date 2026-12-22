@@ -3,6 +3,8 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { Glass } from "@/components/ui/glass";
 import { listAudit, listUsers, overview } from "@/server/admin";
+import { heardFromLabel } from "@/config/heard-from";
+import { heardFromTotals } from "@/server/heard-from";
 import { BarChart } from "./bar-chart";
 import { ago, num, PageHeader, Pill, Stat } from "./ui";
 import { redirect } from "next/navigation";
@@ -20,9 +22,10 @@ export default async function AdminOverview() {
   if (!isModerator(me.role)) redirect("/admin/reports");
   // The audit log is for admins; moderators don't see other staff members' actions.
   const admin = isAdmin(me.role);
-  const [o, recentUsers, recentActions] = await Promise.all([
+  const [o, recentUsers, heardFrom, recentActions] = await Promise.all([
     overview(),
     listUsers({ q: "", filter: "all", page: 0 }),
+    heardFromTotals(),
     admin ? listAudit({ action: "admin.", actor: "", page: 0 }) : null,
   ]);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
@@ -106,6 +109,8 @@ export default async function AdminOverview() {
         </Glass>
       </section>
 
+      <HeardFromCard rows={heardFrom} />
+
       <div
         className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${recentActions ? "lg:grid-cols-2" : ""}`}
       >
@@ -169,6 +174,50 @@ export default async function AdminOverview() {
       </div>
       {admin ? <DiscordAppCard gateway={await gatewayStatus()} /> : null}
     </>
+  );
+}
+
+/** Answers to "How did you find Refract?" at sign-up, as a bar per answer. */
+function HeardFromCard({ rows }: { rows: { source: string; n: number }[] }) {
+  const total = rows.reduce((n, r) => n + r.n, 0);
+  const max = rows[0]?.n ?? 1;
+  return (
+    <Glass as="section" aria-labelledby="heard-from" className="p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="heard-from" className="font-medium">
+          How people found Refract
+        </h2>
+        <span className="text-sm text-ink-400 tabular-nums">
+          {num.format(total)} {total === 1 ? "answer" : "answers"}
+        </span>
+      </div>
+      {total === 0 ? (
+        <p className="mt-3 text-sm text-ink-400">
+          No answers yet. New accounts are asked when they sign up.
+        </p>
+      ) : (
+        <ul className="mt-4 grid gap-2.5">
+          {rows.map((r) => (
+            <li
+              key={r.source}
+              className="grid grid-cols-[9rem_minmax(0,1fr)_5.5rem] items-center gap-3 text-sm sm:grid-cols-[15rem_minmax(0,1fr)_5.5rem]"
+            >
+              <span className="text-ink-200">{heardFromLabel(r.source)}</span>
+              <span aria-hidden className="h-2">
+                <span
+                  className="block h-full min-w-1 rounded-r-full bg-(--accent)"
+                  style={{ width: `${(100 * r.n) / max}%` }}
+                />
+              </span>
+              <span className="text-right text-ink-300 tabular-nums">
+                {num.format(r.n)}{" "}
+                <span className="text-ink-400">({Math.round((100 * r.n) / total)}%)</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Glass>
   );
 }
 

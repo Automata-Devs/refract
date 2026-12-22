@@ -2,6 +2,8 @@ import "server-only";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
+import { heardFromLabel } from "@/config/heard-from";
+import { heardFromOf } from "./heard-from";
 import { withoutSecrets } from "@/lib/validation/link-access";
 import {
   account,
@@ -159,9 +161,12 @@ export async function exportUserData(userId: string) {
     .where(eq(appeal.userId, userId))
     .orderBy(asc(appeal.createdAt));
 
+  const heardFrom = await heardFromOf(userId);
+
   return {
     exportedAt: new Date().toISOString(),
     user: u ?? null,
+    howYouFoundRefract: heardFrom && heardFromLabel(heardFrom),
     linkedAccounts: accounts,
     sessions,
     profiles: profiles.map((p) => ({

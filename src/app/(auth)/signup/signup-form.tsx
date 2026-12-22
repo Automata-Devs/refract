@@ -3,17 +3,26 @@
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { checkUsername } from "@/app/username-actions";
+import { HeardFromField } from "@/components/heard-from-field";
+import { HumanCheck, type HumanCheckHandle } from "@/components/human-check";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { HEARD_FROM_HEADER, HUMAN_TOKEN_HEADER } from "@/lib/human-check";
 import { USERNAME_MAX } from "@/lib/validation/username-length";
 import { siteHost } from "@/config/site";
 
-export function SignupForm({ initialUsername }: { initialUsername: string }) {
+export function SignupForm({
+  initialUsername,
+  siteKey,
+}: {
+  initialUsername: string;
+  siteKey: string | null;
+}) {
   const router = useRouter();
   const [username, setUsername] = useState(initialUsername);
   const [checked, setChecked] = useState<{ username: string; ok: boolean; message: string } | null>(
@@ -24,6 +33,8 @@ export function SignupForm({ initialUsername }: { initialUsername: string }) {
     checked && checked.username === username && username.length >= 3 ? checked : null;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [token, setToken] = useState("");
+  const human = useRef<HumanCheckHandle>(null);
 
   useEffect(() => {
     if (username.length < 3) return;
@@ -46,15 +57,24 @@ export function SignupForm({ initialUsername }: { initialUsername: string }) {
       setPending(false);
       return;
     }
-    const res = await authClient.signUp.email({
-      email,
-      password: String(form.get("password")),
-      name: username.toLowerCase(),
-      username: username.toLowerCase(),
-      callbackURL: "/dashboard",
-    });
+    const res = await authClient.signUp.email(
+      {
+        email,
+        password: String(form.get("password")),
+        name: username.toLowerCase(),
+        username: username.toLowerCase(),
+        callbackURL: "/dashboard",
+      },
+      {
+        headers: {
+          [HUMAN_TOKEN_HEADER]: token,
+          [HEARD_FROM_HEADER]: String(form.get("heardFrom") ?? ""),
+        },
+      },
+    );
     if (res.error) {
       setError(authErrorMessage(res.error));
+      human.current?.reset();
       setPending(false);
       return;
     }
@@ -97,6 +117,7 @@ export function SignupForm({ initialUsername }: { initialUsername: string }) {
         maxLength={128}
         hint="At least 10 characters. A passphrase works great."
       />
+      <HeardFromField />
       <label className="flex gap-2.5 text-sm leading-relaxed text-ink-300">
         <input type="checkbox" name="terms" required className="mt-1 size-4 accent-(--accent)" />
         <span>
@@ -111,7 +132,8 @@ export function SignupForm({ initialUsername }: { initialUsername: string }) {
           .
         </span>
       </label>
-      <Button type="submit" size="lg" disabled={pending} className="mt-1 w-full">
+      <HumanCheck ref={human} siteKey={siteKey} action="signup" onToken={setToken} />
+      <Button type="submit" size="lg" disabled={pending || !token} className="mt-1 w-full">
         {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
         {pending ? "Creating your page…" : "Create account"}
       </Button>

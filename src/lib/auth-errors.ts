@@ -1,3 +1,5 @@
+import { HUMAN_CHECK_FAILED } from "./human-check";
+
 /** Maps Better Auth error codes to copy. Unknown errors never echo raw server messages. */
 const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match.",
@@ -16,6 +18,7 @@ const messages: Record<string, string> = {
   INVALID_PASSWORD: "That password is incorrect.",
   SESSION_EXPIRED: "For your security, log in again before doing this.",
   BANNED_USER: "This account has been suspended.",
+  HUMAN_CHECK_FAILED,
   INVITE_REQUIRED: "Refract is in closed beta. You need an invite to create an account.",
 };
 

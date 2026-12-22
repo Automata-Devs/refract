@@ -9,6 +9,7 @@ import { earlyAccess, inClosedBeta, inEarlyAccess } from "@/config/early-access"
 import { INVITE_COOKIE, inviteIsValid } from "@/server/invites";
 import { enabledProviders } from "@/server/oauth";
 import { getSession } from "@/server/session";
+import { humanCheckKey } from "@/server/turnstile";
 import { ClosedBeta } from "./closed-beta";
 import { SignupForm } from "./signup-form";
 
@@ -43,6 +44,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
       >
         <ClosedBeta
           initialUsername={username}
+          siteKey={humanCheckKey()}
           notice={typeof sp.invite === "string" ? sp.invite : error}
           discordHref={earlyAccess.discordInvite}
         />
@@ -69,7 +71,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
         <Alert className="mb-5">That sign-up didn&apos;t work. Please try again.</Alert>
       ) : null}
       <OAuthButtons providers={enabledProviders()} next="/dashboard" errorURL="/signup" />
-      <SignupForm initialUsername={username} />
+      <SignupForm initialUsername={username} siteKey={humanCheckKey()} />
     </AuthCard>
   );
 }
