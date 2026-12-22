@@ -42,6 +42,8 @@ export function DiscordPrompt() {
   if (!socials.discord) return null;
   const done = () => {
     answer.current = "never";
+    // Saved now as well: the close event comes a moment later, and they may leave before it does.
+    remember("never");
     dialog.current?.close();
   };
   return (

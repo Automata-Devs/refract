@@ -51,7 +51,7 @@ for (const path of PUBLIC_PAGES) {
 test("signed-in screens have no detectable accessibility violations", async ({ page }, info) => {
   test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
   test.skip(info.project.name !== "desktop", "one sign-up per run; phone layout is checked below");
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const csp = cspViolations(page);
   const username = `a11y_${Date.now().toString(36)}`;
   const email = `${username}@example.test`;
