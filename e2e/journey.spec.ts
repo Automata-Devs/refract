@@ -615,4 +615,5 @@ test("password reset and two-step login", async ({ page }, info) => {
   await page.getByLabel("Backup code").fill(backup);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await neon(process.env.DATABASE_URL!).query(`delete from "user" where email = $1`, [email]);
 });
