@@ -6,6 +6,8 @@ import { siteHost } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { defaultTheme } from "@/lib/validation/theme";
 import { getStats, type Stats } from "@/server/analytics";
+import { isStaff } from "@/lib/roles";
+import { myRating } from "@/server/ratings";
 import { requireUser } from "@/server/session";
 import { Breakdown, referrerLabel } from "./analytics/breakdown";
 import { TrafficChart } from "./analytics/traffic-chart";
@@ -14,6 +16,7 @@ import { loadEditor } from "./editor-data";
 import { OverviewPreview } from "./overview-preview";
 import { pageData } from "./page-data";
 import { PublishToggle } from "./publish-toggle";
+import { RateRefract } from "./rate-refract";
 
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
@@ -44,7 +47,7 @@ function week(series: Stats["series"]) {
 export default async function OverviewPage() {
   const user = await requireUser();
   const { profile, props } = await loadEditor(user);
-  const stats = await getStats(profile.id, 30);
+  const [stats, rating] = await Promise.all([getStats(profile.id, 30), myRating(user.id)]);
 
   const links = props.blocks.filter((b) => b.type !== "social");
   const steps = [
@@ -218,6 +221,8 @@ export default async function OverviewPage() {
             </p>
           )}
         </section>
+
+        {rating === undefined ? null : <RateRefract saved={rating} team={isStaff(user.role)} />}
 
         {inEarlyAccess() ? (
           <p className="border-t border-white/[0.08] pt-5 text-sm text-ink-300">

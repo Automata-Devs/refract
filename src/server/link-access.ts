@@ -47,17 +47,28 @@ export async function verifyLinkPassword(data: unknown, password: string) {
   return diff === 0;
 }
 
-const ATTEMPTS = 8;
+const TRIES = 8;
+const FREE_TRIES = 3;
 const WINDOW_S = 15 * 60;
 
-/** Per visitor and link: 8 password tries per 15 minutes. Keyed by a salted hash, never the IP. */
-export async function unlockAttemptAllowed(ip: string, blockId: string) {
+/**
+ * A password try on a locked link or page, per visitor: from the fourth in 15 minutes it takes
+ * Cloudflare's check, and after eight nothing is accepted for a while. Keyed by a salted hash,
+ * never the IP. `askNext` says whether the try after this one needs the check.
+ */
+export async function passwordTry(
+  what: "unlock" | "unlock-page",
+  ip: string,
+  id: string,
+  human: () => Promise<boolean>,
+): Promise<{ ok: true; askNext: boolean } | { ok: false; reason: "limit" | "check" }> {
   const store = await kv("CACHE");
-  const key = `unlock:${await visitorHash([await dailySalt(), ip, blockId])}`;
+  const key = `${what}:${await visitorHash([await dailySalt(), ip, id])}`;
   const used = Number((await store.get(key, "text")) ?? 0);
-  if (used >= ATTEMPTS) return false;
+  if (used >= TRIES) return { ok: false, reason: "limit" };
+  if (used >= FREE_TRIES && !(await human())) return { ok: false, reason: "check" };
   await store.put(key, String(used + 1), { expirationTtl: WINDOW_S });
-  return true;
+  return { ok: true, askNext: used + 1 >= FREE_TRIES };
 }
 
 /**

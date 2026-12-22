@@ -1,11 +1,13 @@
 "use client";
 
 import { CheckCircle2, ChevronDown } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { TextareaField } from "@/components/ui/textarea";
+import { useHumanGate } from "@/components/use-human-gate";
+import { HUMAN_CHECK_NEEDED } from "@/lib/human-check";
 import { REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { sendReport } from "./actions";
 
@@ -18,6 +20,7 @@ export function ContactForm({
   initialLink,
   initialReason,
   initialDetails = "",
+  siteKey,
 }: {
   profile: string;
   /** What's on the reported page, to point at one thing instead of the whole page. */
@@ -25,6 +28,7 @@ export function ContactForm({
   initialLink: string;
   initialReason: ReportReason | "";
   initialDetails?: string;
+  siteKey: string | null;
 }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [reference, setReference] = useState<string | null>(null);
@@ -32,6 +36,34 @@ export function ContactForm({
   // A report about a page always starts with the reasons; anyone else is asked first.
   const [reporting, setReporting] = useState(!!profile || !!initialReason);
   const reasons = Object.entries(REPORT_REASONS) as [ReportReason, string][];
+
+  const form = useRef<HTMLFormElement>(null);
+  const gate = useHumanGate(siteKey, "contact", send);
+
+  function send(token: string) {
+    if (!form.current) return;
+    const data = new FormData(form.current);
+    start(async () => {
+      const res = await sendReport(
+        {
+          reason: data.get("reason") ?? "",
+          profile,
+          link: data.get("link") ?? "",
+          details: data.get("details"),
+          email: data.get("email"),
+          goodFaith: data.get("goodFaith") === "on",
+        },
+        token,
+      );
+      if (res.ok) return setReference(res.message ?? "");
+      if (res.fields && HUMAN_CHECK_NEEDED in res.fields) {
+        setErrors({});
+        return gate.ask();
+      }
+      setErrors(res.fields ?? { form: res.error });
+      if (token) gate.spent();
+    });
+  }
 
   if (reference) {
     return (
@@ -48,22 +80,11 @@ export function ContactForm({
 
   return (
     <form
+      ref={form}
       className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        start(async () => {
-          const res = await sendReport({
-            reason: data.get("reason") ?? "",
-            profile,
-            link: data.get("link") ?? "",
-            details: data.get("details"),
-            email: data.get("email"),
-            goodFaith: data.get("goodFaith") === "on",
-          });
-          if (res.ok) setReference(res.message ?? "");
-          else setErrors(res.fields ?? { form: res.error });
-        });
+        gate.submit();
       }}
     >
       {profile ? null : (

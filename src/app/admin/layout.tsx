@@ -117,6 +117,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
                   ) : undefined,
               },
               {
+                href: "/admin/ratings",
+                label: "Ratings",
+                icon: <GlassIcon icon={SYMBOL_ICONS.star} />,
+              },
+              {
                 href: "/admin/audit",
                 label: "Audit log",
                 icon: <GlassIcon icon={NAV_ICONS.audit} />,
@@ -211,6 +216,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             title: "Applications",
             href: "/admin/applications",
             keywords: ["verified", "verification", "organization", "staff", "hiring", "moderator"],
+          },
+          {
+            title: "Ratings",
+            href: "/admin/ratings",
+            keywords: ["stars", "reviews", "feedback", "score", "comments"],
           },
           { title: "Audit log", href: "/admin/audit", keywords: ["history", "actions", "events"] },
           {

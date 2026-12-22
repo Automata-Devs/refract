@@ -12,6 +12,7 @@ import { Refracted } from "@/components/site/home/refracted";
 import { TryIt } from "@/components/site/home/try-it";
 import { SiteFooter } from "@/components/site/site-footer";
 import { PrismDemo } from "@/components/site/prism-demo";
+import { SiteScore } from "@/components/site/site-score";
 import { SignedIn } from "@/components/site/signed-in";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteJsonLd } from "@/components/site/site-json-ld";
@@ -264,7 +265,7 @@ export default function Home() {
               Refract puts your links, music, videos and work on one page, and gives that page a
               look of its own. One address, and nothing about it looks borrowed.
             </p>
-            <div className="mt-8">
+            <div className="relative mt-8 max-lg:mb-6">
               <ClaimForm id="claim" />
               <p className="mt-3 text-sm text-ink-300">
                 {inClosedBeta()
@@ -273,6 +274,8 @@ export default function Home() {
                     ? "Free during early access. No card needed."
                     : "Free to start. No card needed."}
               </p>
+              {/* Below the column's flow: it arrives later and mustn't push anything. */}
+              <SiteScore className="absolute top-full left-0 mt-3 flex items-center gap-2.5 text-sm whitespace-nowrap text-ink-300" />
             </div>
           </div>
           <Refracted />

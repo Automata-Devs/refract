@@ -6,12 +6,14 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { useHumanGate } from "@/components/use-human-gate";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { HUMAN_TOKEN_HEADER } from "@/lib/human-check";
 
 const KEY = "refract:pending-email";
 
 /** Enter the 6-digit code from the email; also asks for the email when we don't know it. */
-export function VerifyCode() {
+export function VerifyCode({ siteKey }: { siteKey: string | null }) {
   const router = useRouter();
   const stored = useSyncExternalStore(
     () => () => {},
@@ -24,6 +26,8 @@ export function VerifyCode() {
   const [state, setState] = useState<"idle" | "busy" | "sent" | { error: string }>("idle");
   // The first code went out a moment ago.
   const [cooldown, setCooldown] = useState(stored ? 60 : 0);
+
+  const gate = useHumanGate(siteKey, "code", send);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -48,16 +52,13 @@ export function VerifyCode() {
     router.refresh();
   }
 
-  async function resend() {
-    if (!email) {
-      setState({ error: "Enter your email." });
-      return;
-    }
+  async function send(token: string) {
     setState("busy");
-    const res = await authClient.emailOtp.sendVerificationOtp({
-      email,
-      type: "email-verification",
-    });
+    const res = await authClient.emailOtp.sendVerificationOtp(
+      { email, type: "email-verification" },
+      { headers: { [HUMAN_TOKEN_HEADER]: token } },
+    );
+    gate.hide();
     setState(res.error ? { error: authErrorMessage(res.error) } : "sent");
     setCooldown(60);
   }
@@ -100,11 +101,12 @@ export function VerifyCode() {
       <Button type="submit" disabled={state === "busy"}>
         Verify email
       </Button>
+      {gate.check}
       <Button
         type="button"
         variant="glass"
         disabled={state === "busy" || cooldown > 0}
-        onClick={resend}
+        onClick={() => (email ? gate.ask() : setState({ error: "Enter your email." }))}
       >
         {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
       </Button>

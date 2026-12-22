@@ -6,6 +6,7 @@ import { REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { usernameSchema } from "@/lib/validation/username";
 import { ContactForm } from "./contact-form";
 import { siteHost } from "@/config/site";
+import { humanCheckKey } from "@/server/turnstile";
 import { getPublicProfile } from "@/server/profiles";
 
 export const metadata: Metadata = {
@@ -58,6 +59,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
       }
     >
       <ContactForm
+        siteKey={humanCheckKey()}
         profile={profile}
         links={links}
         initialLink={one(params.link)}

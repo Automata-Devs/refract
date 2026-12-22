@@ -9,8 +9,8 @@ import { EMBED_FRAME_HOSTS } from "./embed-hosts";
  *   of what's in them instead (worker/csp.ts). Nothing a visitor typed is ever in those pages.
  *
  * Nothing third-party runs, loads or connects except the click-to-load embed hosts and
- * Cloudflare's bot check (Turnstile), which only sign-up pages load. It's allowed everywhere because
- * moving to sign-up inside the app keeps the first page's policy.
+ * Cloudflare's bot check (Turnstile), which only forms that need it load. It's allowed everywhere because
+ * moving to such a form inside the app keeps the first page's policy.
  */
 
 const TURNSTILE = "https://challenges.cloudflare.com";
@@ -88,13 +88,11 @@ const PREBUILT = new Set([
   "/cookies",
   "/design",
   "/design/looks",
-  "/forgot-password",
   "/pricing",
   "/privacy",
   "/reset-password",
   "/rules",
   "/terms",
-  "/verify-email",
 ]);
 
 export const isPrebuilt = (path: string) => PREBUILT.has(path);

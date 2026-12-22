@@ -129,8 +129,10 @@ export default function CookiesPage() {
       </p>
       <p>
         The waitlist and sign-up forms load Cloudflare Turnstile, which checks that you&apos;re not
-        a bot. It&apos;s needed to keep fake accounts out, isn&apos;t used for advertising and only
-        loads on those forms.
+        a bot. So do password resets, new verification codes and contact messages sent without
+        logging in, and logins or password-protected pages after several wrong passwords. It keeps
+        fake accounts, spam and password guessing out, isn&apos;t used for advertising and only
+        loads when one of these needs it.
       </p>
 
       <h2>Analytics without cookies</h2>

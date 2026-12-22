@@ -27,6 +27,7 @@ import { usernameSchema } from "@/lib/validation/username";
 import { refreshStaleCards } from "@/server/cards";
 import { getPageLock, lockCookie, unlocked } from "@/server/page-lock";
 import { getPublicProfile } from "@/server/profiles";
+import { humanCheckKey } from "@/server/turnstile";
 import { UnlockPageForm } from "./unlock/unlock-page-form";
 
 // The default font of members' pages. Called here as well as in the root layout so it's preloaded
@@ -117,7 +118,7 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
               <p className="mt-1.5 mb-6 text-sm text-(--p-muted)">
                 This page needs a password. Ask the owner for it.
               </p>
-              <UnlockPageForm slug={p.slug} />
+              <UnlockPageForm slug={p.slug} siteKey={humanCheckKey()} />
             </div>
           </main>
         </div>

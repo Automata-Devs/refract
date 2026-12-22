@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { limitReached, readLinkAccess } from "@/lib/validation/link-access";
 import { idSchema } from "@/lib/validation/profile";
 import { getLinkTarget } from "@/server/profiles";
+import { humanCheckKey } from "@/server/turnstile";
 import { UnlockForm } from "./unlock-form";
 
 export const metadata: Metadata = {
@@ -42,7 +43,7 @@ export default async function OpenLinkPage({ params }: PageProps<"/go/[id]/open"
       </Link>
     );
   } else {
-    body = <UnlockForm id={id.data!} lock={access.lock} />;
+    body = <UnlockForm id={id.data!} lock={access.lock} siteKey={humanCheckKey()} />;
   }
 
   return (

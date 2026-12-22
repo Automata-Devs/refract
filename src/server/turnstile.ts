@@ -28,7 +28,7 @@ export async function isHuman(token: unknown, action: HumanAction, ip?: string |
 
   const secret = env().TURNSTILE_SECRET_KEY;
   if (!secret) {
-    console.error("turnstile: TURNSTILE_SECRET_KEY is not set, so sign-ups are blocked");
+    console.error("turnstile: TURNSTILE_SECRET_KEY is not set, so checked forms are blocked");
     return false;
   }
   try {

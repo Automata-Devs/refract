@@ -136,8 +136,16 @@ describe.skipIf(!hasDb)("link access controls", async () => {
 
   it("limits password attempts per visitor and link", async () => {
     const ip = `198.51.100.${run.length}`;
-    for (let i = 0; i < 8; i++) expect(await access.unlockAttemptAllowed(ip, linkB)).toBe(true);
-    expect(await access.unlockAttemptAllowed(ip, linkB)).toBe(false);
-    expect(await access.unlockAttemptAllowed(ip, linkA)).toBe(true);
+    const attempt = (id: string, human = false) =>
+      access.passwordTry("unlock", ip, id, async () => human);
+    expect(await attempt(linkB)).toEqual({ ok: true, askNext: false });
+    expect(await attempt(linkB)).toEqual({ ok: true, askNext: false });
+    expect(await attempt(linkB)).toEqual({ ok: true, askNext: true });
+    // From the fourth on, only with the bot check; being refused doesn't use up a try.
+    for (let i = 0; i < 9; i++)
+      expect(await attempt(linkB)).toEqual({ ok: false, reason: "check" });
+    for (let i = 0; i < 5; i++) expect(await attempt(linkB, true)).toMatchObject({ ok: true });
+    expect(await attempt(linkB, true)).toEqual({ ok: false, reason: "limit" });
+    expect(await attempt(linkA)).toMatchObject({ ok: true });
   });
 });

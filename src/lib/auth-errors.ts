@@ -22,6 +22,7 @@ const messages: Record<string, string> = {
   SESSION_EXPIRED: "For your security, log in again before doing this.",
   BANNED_USER: "This account has been suspended.",
   HUMAN_CHECK_FAILED,
+  HUMAN_CHECK_NEEDED: HUMAN_CHECK_FAILED,
   INVITE_REQUIRED: "Refract is in closed beta. You need an invite to create an account.",
 };
 

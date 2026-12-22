@@ -190,6 +190,11 @@ describe.skipIf(!hasDb)("direct messages", async () => {
       block: false,
     });
     reports.push(id);
+    // The queue lists the 100 oldest: put it in front of whatever other tests left behind.
+    await db()
+      .update(report)
+      .set({ createdAt: new Date(0) })
+      .where(eq(report.id, id));
     const listed = (await moderation.listReports("open")).find((r) => r.id === id)!;
     expect(listed).toMatchObject({ senderId: cara, senderUsername: `chat2_${run}` });
     await expect(

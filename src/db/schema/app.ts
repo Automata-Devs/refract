@@ -12,6 +12,8 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  check,
+  smallint,
 } from "drizzle-orm/pg-core";
 import type { Theme } from "@/lib/validation/theme";
 import { user } from "./auth";
@@ -508,3 +510,19 @@ export const signupSource = pgTable("signup_source", {
   source: text().notNull(),
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 });
+
+/** What members think of Refract itself: one rating each, which they can change or take back. */
+export const siteRating = pgTable(
+  "site_rating",
+  {
+    userId: text()
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stars: smallint().notNull(),
+    /** Only the team reads it. */
+    comment: text().notNull().default(""),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [check("site_rating_stars", sql`${t.stars} between 1 and 5`)],
+);

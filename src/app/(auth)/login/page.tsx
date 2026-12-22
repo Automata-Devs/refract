@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { safeNext } from "@/lib/safe-next";
 import { enabledProviders } from "@/server/oauth";
 import { getSession } from "@/server/session";
+import { humanCheckKey } from "@/server/turnstile";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
@@ -55,7 +56,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </Alert>
       ) : null}
       <OAuthButtons providers={enabledProviders()} next={next} errorURL="/login" />
-      <LoginForm next={next} />
+      <LoginForm next={next} siteKey={humanCheckKey()} />
     </AuthCard>
   );
 }

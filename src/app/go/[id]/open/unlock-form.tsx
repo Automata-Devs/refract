@@ -1,12 +1,21 @@
 "use client";
 
 import { useActionState } from "react";
+import { UnlockCheck } from "@/components/unlock-check";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { unlockLink } from "./actions";
 
-export function UnlockForm({ id, lock }: { id: string; lock: "password" | "age" }) {
+export function UnlockForm({
+  id,
+  lock,
+  siteKey,
+}: {
+  id: string;
+  lock: "password" | "age";
+  siteKey: string | null;
+}) {
   const [state, action, pending] = useActionState(unlockLink, null);
   return (
     <form action={action} className="grid gap-4">
@@ -29,6 +38,7 @@ export function UnlockForm({ id, lock }: { id: string; lock: "password" | "age" 
           </p>
         </>
       )}
+      {state?.check ? <UnlockCheck key={state.tries} siteKey={siteKey} /> : null}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
         {lock === "password" ? "Unlock" : "I'm 18 or older, continue"}
       </Button>

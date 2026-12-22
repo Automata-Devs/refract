@@ -14,16 +14,43 @@ import { deleteShareImages } from "./share-image";
 import { createProfileForUser, isExtraPageSlug } from "./profiles";
 import { authEmails } from "./auth-emails";
 import { inClosedBeta } from "@/config/early-access";
-import { HEARD_FROM_HEADER, HUMAN_CHECK_FAILED, HUMAN_TOKEN_HEADER } from "@/lib/human-check";
+import {
+  HEARD_FROM_HEADER,
+  HUMAN_CHECK_FAILED,
+  HUMAN_CHECK_NEEDED,
+  HUMAN_TOKEN_HEADER,
+  type HumanAction,
+} from "@/lib/human-check";
 import { saveHeardFrom } from "./heard-from";
+import { loginFailed, loginNeedsCheck, loginWorked } from "./login-guard";
 import { isHuman } from "./turnstile";
 import { consumeInvite, INVITE_COOKIE } from "./invites";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { user as userTable } from "@/db/schema";
 
 /** Resend (our own templates) wins once configured; Firebase is the interim carrier. */
 const viaFirebase = () => !env().RESEND_API_KEY && firebaseConfigured();
+
+/** Throws unless the request carries a solved check. "Needed" tells the form to show one. */
+async function requireHuman(headers: Headers | undefined, action: HumanAction) {
+  const token = headers?.get(HUMAN_TOKEN_HEADER);
+  if (await isHuman(token, action, headers?.get("cf-connecting-ip"))) return;
+  throw new APIError("BAD_REQUEST", {
+    code: token || action === "signup" ? "HUMAN_CHECK_FAILED" : HUMAN_CHECK_NEEDED,
+    message: HUMAN_CHECK_FAILED,
+  });
+}
+
+/** What someone typed to log in, for the two password routes. Null on every other route. */
+function loginName(path: string, body: unknown): string | null {
+  const b = body as { email?: unknown; username?: unknown } | undefined;
+  const name =
+    path === "/sign-in/email" ? b?.email : path === "/sign-in/username" ? b?.username : null;
+  return typeof name === "string" && name ? name.slice(0, 320) : null;
+}
+
+const WRONG_LOGIN = new Set(["INVALID_EMAIL_OR_PASSWORD", "INVALID_USERNAME_OR_PASSWORD"]);
 
 function createAuth() {
   const e = env();
@@ -73,18 +100,22 @@ function createAuth() {
           (ctx.path === "/email-otp/send-verification-otp" &&
             (ctx.body as { type?: unknown })?.type === "email-verification");
         if (otpRoute && !allowed) throw new APIError("NOT_FOUND");
+        // These two send an email to whatever address they're given. Staff sending a reset link
+        // from the console, and codes sent by signing up or in, don't come through here.
+        if (ctx.request && ctx.path === "/request-password-reset")
+          await requireHuman(ctx.headers, "reset");
+        if (
+          ctx.request &&
+          (ctx.path === "/email-otp/send-verification-otp" ||
+            ctx.path === "/send-verification-email")
+        )
+          await requireHuman(ctx.headers, "code");
+        const name = loginName(ctx.path, ctx.body);
+        if (name && (await loginNeedsCheck(name, ctx.headers?.get("cf-connecting-ip") ?? null)))
+          await requireHuman(ctx.headers, "login");
         if (ctx.path !== "/sign-up/email") return;
         // First, so bots can't use sign-up to find out which emails have an account.
-        const human = await isHuman(
-          ctx.headers?.get(HUMAN_TOKEN_HEADER),
-          "signup",
-          ctx.headers?.get("cf-connecting-ip"),
-        );
-        if (!human)
-          throw new APIError("BAD_REQUEST", {
-            code: "HUMAN_CHECK_FAILED",
-            message: HUMAN_CHECK_FAILED,
-          });
+        await requireHuman(ctx.headers, "signup");
         // Usernames: the plan's length (a new account is on the free plan). Checked here, not in
         // the username plugin, which also runs on sign-in and would lock out longer older names.
         const { lengthProblem } = await import("./usernames");
@@ -103,6 +134,14 @@ function createAuth() {
             code: "EMAIL_ALREADY_IN_USE",
             message: "This email is already used by another account.",
           });
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const name = loginName(ctx.path, ctx.body);
+        if (!name) return;
+        const res = ctx.context.returned;
+        if (!isAPIError(res)) await loginWorked(name);
+        else if (WRONG_LOGIN.has(String(res.body?.code)))
+          await loginFailed(name, ctx.headers?.get("cf-connecting-ip") ?? null);
       }),
     },
     databaseHooks: {
@@ -191,7 +230,9 @@ function createAuth() {
       enabled: true,
       storage: "database",
       customRules: {
-        "/sign-in/*": { window: 60, max: 5 },
+        // From the third wrong password on, server/login-guard.ts also asks for a bot check, and
+        // that extra round trip counts here too.
+        "/sign-in/*": { window: 60, max: 8 },
         "/sign-up/*": { window: 60, max: 3 },
         "/request-password-reset": { window: 300, max: 3 },
         "/send-verification-email": { window: 300, max: 3 },

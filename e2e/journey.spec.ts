@@ -393,9 +393,17 @@ test("register → verify → build page → publish → visit → click → del
   await expect(op).toHaveURL(/\/go\/[^/]+\/open$/);
   await expect(op.getByRole("heading", { name: "Locked link" })).toBeVisible();
   await expect(op.getByText("First link")).toBeVisible();
-  await op.getByLabel("Password").fill("wrong one");
-  await op.getByRole("button", { name: "Unlock" }).click();
-  await expect(op.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
+  // After the third wrong password, the next try also takes Cloudflare's check.
+  const proof = op.locator('input[name="human"]');
+  for (let i = 0; i < 3; i++) {
+    await expect(proof).toHaveCount(0);
+    const answer = op.waitForResponse((r) => r.request().method() === "POST");
+    await op.getByLabel("Password").fill(`wrong one ${i}`);
+    await op.getByRole("button", { name: "Unlock" }).click();
+    await answer;
+    await expect(op.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
+  }
+  await expect(proof).toHaveValue(/.+/);
   await op.getByLabel("Password").fill("hunter22");
   await op.getByRole("button", { name: "Unlock" }).click();
   await op.waitForURL(/^https:\/\/github\.com\/refract-e2e/);

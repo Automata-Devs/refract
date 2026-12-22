@@ -3,32 +3,43 @@
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { useHumanGate } from "@/components/use-human-gate";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { HUMAN_CHECK_NEEDED, HUMAN_TOKEN_HEADER } from "@/lib/human-check";
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, siteKey }: { next: string; siteKey: string | null }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Only after several wrong passwords (server/login-guard.ts).
+  const gate = useHumanGate(siteKey, "login", logIn);
+
+  async function logIn(token: string) {
+    if (!formRef.current) return;
+    const form = new FormData(formRef.current);
     const identifier = String(form.get("identifier")).trim();
     const password = String(form.get("password"));
     setError(null);
     setPending(true);
+    const options = token ? { headers: { [HUMAN_TOKEN_HEADER]: token } } : undefined;
     const res = identifier.includes("@")
-      ? await authClient.signIn.email({ email: identifier, password, callbackURL: next })
-      : await authClient.signIn.username({
-          username: identifier.toLowerCase(),
-          password,
-          callbackURL: next,
-        });
+      ? await authClient.signIn.email({ email: identifier, password, callbackURL: next }, options)
+      : await authClient.signIn.username(
+          { username: identifier.toLowerCase(), password, callbackURL: next },
+          options,
+        );
+    if (res.error?.code === HUMAN_CHECK_NEEDED) {
+      setPending(false);
+      gate.ask();
+      return;
+    }
     if (res.error?.code === "EMAIL_NOT_VERIFIED") {
       // A new code was just sent: finish verifying on the code page.
       if (identifier.includes("@")) sessionStorage.setItem("refract:pending-email", identifier);
@@ -48,6 +59,7 @@ export function LoginForm({ next }: { next: string }) {
           .replace(" and password", ""),
       );
       setPending(false);
+      if (token) gate.spent();
       return;
     }
     if (res.data && "twoFactorRedirect" in res.data && res.data.twoFactorRedirect) {
@@ -59,7 +71,15 @@ export function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+    <form
+      ref={formRef}
+      onSubmit={(e) => {
+        e.preventDefault();
+        gate.submit();
+      }}
+      className="grid gap-4"
+      noValidate
+    >
       {error ? <Alert>{error}</Alert> : null}
       <Field
         label="Email or username"
@@ -84,6 +104,7 @@ export function LoginForm({ next }: { next: string }) {
           Forgot password?
         </Link>
       </div>
+      {gate.check}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
         {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
         Log in

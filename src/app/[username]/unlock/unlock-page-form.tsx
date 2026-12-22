@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
+import { UnlockCheck } from "@/components/unlock-check";
 import { unlockPage } from "./actions";
 
 /** The password form on a locked page, in the page's own colours. */
-export function UnlockPageForm({ slug }: { slug: string }) {
+export function UnlockPageForm({ slug, siteKey }: { slug: string; siteKey: string | null }) {
   const [state, action, pending] = useActionState(unlockPage, null);
   return (
     <form action={action} className="grid gap-3">
@@ -28,6 +29,7 @@ export function UnlockPageForm({ slug }: { slug: string }) {
           {state.error}
         </p>
       ) : null}
+      {state?.check ? <UnlockCheck key={state.tries} siteKey={siteKey} /> : null}
       <button
         type="submit"
         disabled={pending}

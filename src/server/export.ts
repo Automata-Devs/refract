@@ -4,6 +4,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { heardFromLabel } from "@/config/heard-from";
 import { heardFromOf } from "./heard-from";
+import { myRating } from "./ratings";
 import { withoutSecrets } from "@/lib/validation/link-access";
 import {
   account,
@@ -169,8 +170,9 @@ export async function exportUserData(userId: string) {
     .where(eq(appeal.userId, userId))
     .orderBy(asc(appeal.createdAt));
 
-  const [heardFrom, purchases] = await Promise.all([
+  const [heardFrom, rating, purchases] = await Promise.all([
     heardFromOf(userId),
+    myRating(userId),
     db()
       .select({
         id: subscription.id,
@@ -190,6 +192,7 @@ export async function exportUserData(userId: string) {
     exportedAt: new Date().toISOString(),
     user: u ?? null,
     howYouFoundRefract: heardFrom && heardFromLabel(heardFrom),
+    yourRatingOfRefract: rating ?? null,
     linkedAccounts: accounts,
     sessions,
     profiles: profiles.map((p) => ({
