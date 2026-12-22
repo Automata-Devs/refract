@@ -93,7 +93,7 @@ export default function CookiesPage() {
       </p>
       <h2>Other storage</h2>
       <p>
-        While you wait for a verification email, your browser&apos;s session storage remembers the
+        While you wait for a verification code, your browser&apos;s session storage remembers the
         address so the &ldquo;resend&rdquo; button works. It&apos;s cleared when you close the tab.
       </p>
       <p>

@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test } from "@playwright/test";
-import { expectAccessible, latestEmailLink, signupUrl } from "./helpers";
+import { expectAccessible, signupUrl, verifyByCode } from "./helpers";
 
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 test.skip(({ isMobile }) => isMobile, "one sign-up per run");
@@ -19,7 +19,7 @@ test("a new member is asked once to join the Discord server", async ({ page }) =
   await sql.query(`delete from rate_limit where key = 'no-trusted-ip|/sign-up/email'`);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
-  await page.goto(await latestEmailLink(email, /verify/i));
+  await verifyByCode(page, email);
 
   const prompt = page.getByRole("dialog", { name: "Join our Discord" });
   await expect(prompt).toBeVisible();

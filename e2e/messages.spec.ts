@@ -1,13 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import {
-  cspViolations,
-  expectAccessible,
-  latestEmailLink,
-  verifyByCode,
-  saveChanges,
-  signupUrl,
-} from "./helpers";
+import { cspViolations, expectAccessible, verifyByCode, saveChanges, signupUrl } from "./helpers";
 
 test.skip(!process.env.DATABASE_URL, "requires DATABASE_URL");
 // Two sign-ups per run, so this runs once, on desktop; the phone layout is checked at 360px below.

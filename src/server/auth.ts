@@ -183,6 +183,8 @@ function createAuth() {
         "/sign-up/*": { window: 60, max: 3 },
         "/request-password-reset": { window: 300, max: 3 },
         "/send-verification-email": { window: 300, max: 3 },
+        "/email-otp/send-verification-otp": { window: 300, max: 3 },
+        "/email-otp/verify-email": { window: 60, max: 5 },
         // Six-digit codes: few tries per minute, on top of the plugin's own lockout.
         "/two-factor/*": { window: 60, max: 5 },
       },
@@ -210,6 +212,7 @@ function createAuth() {
         otpLength: 6,
         expiresIn: 15 * 60,
         allowedAttempts: 5,
+        storeOTP: "hashed",
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type !== "email-verification") return;
           await sendEmail({ to: email, ...authEmails.code(otp) });
