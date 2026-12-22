@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DidYouMean } from "@/components/did-you-mean";
 import { Logo } from "@/components/logo";
 import { MiniFooter } from "@/components/site/mini-footer";
 import { buttonClass } from "@/components/ui/button";
@@ -44,7 +45,10 @@ export function MissingPage({
           <h1 className="font-display text-[clamp(2.5rem,6vw,4.25rem)] leading-[0.98] tracking-tight text-balance [overflow-wrap:anywhere]">
             {title}
           </h1>
-          <div className="mt-5 max-w-[46ch] text-ink-300">{children}</div>
+          <div className="mt-5 max-w-[46ch] text-ink-300">
+            <DidYouMean />
+            {children}
+          </div>
           <div className="mt-8 flex flex-wrap gap-3">
             {action}
             <Link href="/" className={buttonClass({ variant: action ? "glass" : "primary" })}>
