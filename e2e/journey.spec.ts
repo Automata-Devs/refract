@@ -141,8 +141,11 @@ test("register → verify → build page → publish → visit → click → del
   await handle.focus();
   await page.keyboard.press("Space");
   await expect(handle).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("ArrowUp");
-  await expect(page.getByText("Second link is over First link.")).toBeAttached();
+  // The list is measured a moment after the pick-up; an arrow pressed before that does nothing.
+  await expect(async () => {
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByText("Second link is over First link.")).toBeAttached({ timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Space");
   await expect(
     page.getByRole("list", { name: "Your links" }).getByRole("listitem").first(),
@@ -202,7 +205,7 @@ test("register → verify → build page → publish → visit → click → del
   // Appearance: picking a look shows it in the preview and saves it.
   await go(page, "Appearance");
   const themes = page.getByRole("region", { name: "Themes" });
-  await themes.getByRole("radio", { name: "Everyone" }).click();
+  await themes.getByRole("radio", { name: "All", exact: true }).click();
   await themes.getByRole("button", { name: "Paper", exact: true }).click();
   await autosaved(page);
 
@@ -230,7 +233,7 @@ test("register → verify → build page → publish → visit → click → del
   await go(page, "Overview");
   expect((await request.get(`/${username}`)).status()).toBe(404);
   await page.getByRole("button", { name: `Publish localhost:3100/${username}` }).click();
-  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your page is live" })).toBeVisible();
 
   // A second page: its own address, content and draft state; the first page is untouched.
   const second = `${username}_b`;
@@ -420,7 +423,7 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByText("they/them")).toBeVisible();
   await expect(page.getByText("Testing things")).toBeVisible();
   const items = page.getByRole("list", { name: "Links" }).getByRole("link");
-  await expect(items).toHaveText([/Second link/, /Featured\s*First link/]);
+  await expect(items).toHaveText([/Second link/, /Featured:\s*First link/]);
   await expect(page.getByRole("list", { name: "Links" })).toContainText("Elsewhere");
   // Light "Paper" theme was saved.
   await expect(page.locator("main").locator("..")).toHaveCSS("color-scheme", "light");
@@ -453,7 +456,7 @@ test("register → verify → build page → publish → visit → click → del
   const enter = page.getByRole("switch", { name: "Show an enter screen" });
   await enter.dispatchEvent("click");
   await expect(enter).toBeChecked();
-  await page.getByLabel("Text", { exact: true }).fill("Come on in");
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Come on in");
   await autosaved(page);
   const guest = await browser.newPage();
   await guest.goto(`/${username}`);

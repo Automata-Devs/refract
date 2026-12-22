@@ -243,6 +243,16 @@ function partsOf(b: ProfileViewBlock) {
   return { lock, lockNote, look, sub: lockNote || look.note || hostOf(b.url) };
 }
 
+/** Being featured shows as a colour, so it's said too. */
+function Title({ block: b }: Pick<LinkProps, "block">) {
+  return (
+    <>
+      {b.featured ? <span className="sr-only">Featured: </span> : null}
+      {b.title}
+    </>
+  );
+}
+
 function TileLink({ block: b, theme, preview, size }: LinkProps & { size: Placed }) {
   const { lock, look, sub } = partsOf(b);
   const row = size === "wide" && !look.image;
@@ -307,7 +317,7 @@ function TileLink({ block: b, theme, preview, size }: LinkProps & { size: Placed
             size === "large" && "text-lg",
           )}
         >
-          {b.title}
+          <Title block={b} />
         </span>
         <span
           className={cn(
@@ -369,7 +379,7 @@ function ButtonLink({
               : "truncate",
           )}
         >
-          {b.title}
+          <Title block={b} />
         </span>
         {!quiet && (!b.featured || look.note) ? (
           <span
@@ -412,7 +422,7 @@ function RuledLink({ block: b, preview }: LinkProps) {
         : null}
       <span className="min-w-0 flex-1">
         <span className="p-headline block text-[clamp(1.5rem,7.5cqw,2.5rem)] leading-[1.02] break-words">
-          {b.title}
+          <Title block={b} />
         </span>
         <span className="mt-1 block truncate text-sm opacity-85">{sub}</span>
       </span>
@@ -446,7 +456,7 @@ function IndexLink({ block: b, preview }: LinkProps) {
       )}
       <span className="min-w-0 @lg:flex @lg:items-baseline @lg:gap-3">
         <span className="block min-w-0 truncate font-medium underline-offset-4 group-hover:underline @lg:shrink-0">
-          {b.title}
+          <Title block={b} />
         </span>
         {look.note ? (
           <span className="block min-w-0 truncate text-[0.875em] text-(--p-muted)">

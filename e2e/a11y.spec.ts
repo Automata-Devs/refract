@@ -180,6 +180,7 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     // Tall enough that nothing is half under the phone's fixed bars, which the
     // tap-size rule would count as a small button.
     await page.setViewportSize({ width, height: 3000 });
+    await page.evaluate(() => scrollTo(0, 0));
     await expectAccessible(page, `link access @${width}`);
     await page.setViewportSize({ width, height: 800 });
     expect(

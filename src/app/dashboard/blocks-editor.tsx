@@ -699,7 +699,11 @@ function SortableBlock({
         {block.startsAt || block.endsAt ? (
           <CalendarClock className="size-3.5 shrink-0 text-signal" aria-label="Scheduled" />
         ) : null}
-        <span className="truncate font-medium text-ink-100">{heading}</span>
+        <span className="truncate font-medium text-ink-100">
+          {/* Not an aria-label, which would leave out the address that's on the button too. */}
+          {editable ? <span className="sr-only">Edit </span> : null}
+          {heading}
+        </span>
       </span>
       {line ? <span className="block truncate text-xs text-ink-400">{line}</span> : null}
       <span className="flex flex-wrap gap-1 empty:hidden [&>*]:mt-1.5">
@@ -738,7 +742,6 @@ function SortableBlock({
           <button
             type="button"
             id={`edit-${block.id}`}
-            aria-label={`Edit ${name}`}
             aria-expanded={editing}
             onClick={() => onEdit(!editing)}
             className={cn(

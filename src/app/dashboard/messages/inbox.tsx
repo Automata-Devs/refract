@@ -20,7 +20,7 @@ function Preview({ item }: { item: InboxItem }) {
   const text = item.last.deleted ? "Message unsent" : item.last.body.replace(/\s+/g, " ");
   return (
     <>
-      {item.last.mine ? <span className="text-ink-500">You: </span> : null}
+      {item.last.mine ? <span className="text-ink-400">You: </span> : null}
       {text}
     </>
   );
@@ -71,7 +71,7 @@ function List({
                       c.last?.deleted && "italic",
                     )}
                   >
-                    {c.pending ? <span className="text-ink-500">Request sent · </span> : null}
+                    {c.pending ? <span className="text-ink-400">Request sent · </span> : null}
                     <Preview item={c} />
                   </span>
                   {unread ? (

@@ -27,6 +27,7 @@ async function signUp(browser: Browser, username: string): Promise<Page> {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await verifyByCode(page, email);
+  await page.goto("/dashboard"); // past the guided setup
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
   return page;
 }

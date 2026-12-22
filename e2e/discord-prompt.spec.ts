@@ -21,7 +21,11 @@ test("a new member is asked once to join the Discord server", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await verifyByCode(page, email);
 
+  // Not during the guided setup, only once they reach the dashboard.
   const prompt = page.getByRole("dialog", { name: "Join our Discord" });
+  await expect(page.getByRole("heading", { name: "Start with you" })).toBeVisible();
+  await expect(prompt).toBeHidden();
+  await page.goto("/dashboard");
   await expect(prompt).toBeVisible();
   await expect(prompt.getByRole("link", { name: /Join the server/ })).toHaveAttribute(
     "href",

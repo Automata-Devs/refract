@@ -804,7 +804,7 @@ export function ThreadView({ initial }: { initial: ThreadData }) {
                 {!joinNext && mounted ? (
                   <p
                     className={cn(
-                      "mt-1 px-1 text-[0.6875rem] text-ink-500",
+                      "mt-1 px-1 text-[0.6875rem] text-ink-400",
                       m.mine ? "text-right" : "text-left",
                     )}
                     aria-hidden

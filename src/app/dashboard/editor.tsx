@@ -156,24 +156,26 @@ export function Editor(props: EditorData) {
         {screen === "appearance" ? (
           // On a phone the page stays in view while its look changes.
           <div className="sticky top-14 z-20 -mx-4 border-b border-white/10 bg-ink-950 px-4 pb-3 sm:-mx-6 sm:px-6 lg:hidden">
-            <button
-              type="button"
-              onClick={openPreview}
-              aria-label="Open the full preview"
-              className="relative mx-auto block h-[30dvh] w-full max-w-sm overflow-hidden rounded-2xl"
-            >
-              <span inert className="absolute inset-0 block">
+            <div className="relative mx-auto h-[30dvh] w-full max-w-sm overflow-hidden rounded-2xl">
+              <div inert className="absolute inset-0">
                 <Preview
                   {...previewProps}
                   onPick={undefined}
                   scroll={false}
                   className="h-full rounded-2xl ring-0 ring-offset-0"
                 />
-              </span>
-              <span className="absolute right-2 bottom-2 grid size-9 place-items-center rounded-lg bg-black/70 text-white">
-                <Maximize2 className="size-4" aria-hidden />
-              </span>
-            </button>
+              </div>
+              <button
+                type="button"
+                onClick={openPreview}
+                aria-label="Open the full preview"
+                className="absolute inset-0 rounded-2xl outline-offset-[-3px]"
+              >
+                <span className="absolute right-2 bottom-2 grid size-9 place-items-center rounded-lg bg-black/70 text-white">
+                  <Maximize2 className="size-4" aria-hidden />
+                </span>
+              </button>
+            </div>
           </div>
         ) : null}
 
