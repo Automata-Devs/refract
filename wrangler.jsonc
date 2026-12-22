@@ -42,6 +42,8 @@
   "vars": {
     "NEXT_PUBLIC_APP_URL": "https://refractbio.cc",
     "POLAR_SERVER": "production",
+    // Public half of the bot check on sign-up; the secret half is TURNSTILE_SECRET_KEY.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAG8Dy1HCC0P9SI81",
     "EMAIL_FROM": "Refract Support <support@refractbio.cc>",
   },
 }
