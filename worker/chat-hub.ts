@@ -24,6 +24,17 @@ export class ChatHub extends DurableObject<Record<string, never>> {
       }
       return new Response(null, { status: 204 });
     }
+    // Someone was banned or signed out: their tabs must ask for a new ticket.
+    if (url.pathname === "/close" && request.method === "POST") {
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.close(4001, "Signed out");
+        } catch {
+          // Already closed.
+        }
+      }
+      return new Response(null, { status: 204 });
+    }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("Expected a WebSocket", { status: 426 });
     }

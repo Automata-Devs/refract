@@ -1,4 +1,5 @@
 import "server-only";
+import { disconnect } from "./realtime";
 import { heardFromOf } from "./heard-from";
 import { tellOnDiscord } from "./discord-notice";
 import { EnforcementError, issueAction, notifyOutcome, reverse, syncBan } from "./enforcement";
@@ -276,7 +277,7 @@ export type Actor = { id: string; role?: string | null };
  * Staff can't suspend or delete themselves or other staff: remove the staff role first.
  * The owner can act on staff directly.
  */
-async function guardTarget(adminId: string, targetId: string): Promise<Guard> {
+export async function guardTarget(adminId: string, targetId: string): Promise<Guard> {
   if (adminId === targetId) return { ok: false, error: "You can't do this to your own account." };
   const [t] = await db().select({ role: user.role }).from(user).where(eq(user.id, targetId));
   if (!t) return { ok: false, error: "User not found." };
@@ -386,10 +387,53 @@ export async function removeAction(actor: Actor, actionId: string, note: string)
   return { ok: true };
 }
 
+/**
+ * For what staff do to a page, a link or a file: nobody decides about their own, and other staff's
+ * are for the owner. The owner may handle their own page (there is nobody above them).
+ */
+export async function guardContent(actor: Actor, ownerId: string | undefined): Promise<Guard> {
+  if (!ownerId || (ownerId === actor.id && isOwner(actor.role))) return { ok: true };
+  return guardTarget(actor.id, ownerId);
+}
+
+/** Who a page, a block or an uploaded file belongs to. */
+export async function ownerOfContent(
+  what: { profileId: string } | { blockId: string } | { mediaKey: string },
+): Promise<string | undefined> {
+  if ("profileId" in what) {
+    const [p] = await db()
+      .select({ userId: profile.userId })
+      .from(profile)
+      .where(eq(profile.id, what.profileId));
+    return p?.userId;
+  }
+  if ("blockId" in what) {
+    const [b] = await db()
+      .select({ userId: profile.userId })
+      .from(block)
+      .innerJoin(profile, eq(profile.id, block.profileId))
+      .where(eq(block.id, what.blockId));
+    return b?.userId;
+  }
+  const [up] = await db()
+    .select({ userId: auditLog.actorId })
+    .from(auditLog)
+    .where(
+      and(
+        inArray(auditLog.action, ["media.upload", "avatar.upload"]),
+        eq(auditLog.targetId, what.mediaKey),
+      ),
+    )
+    .limit(1);
+  return up?.userId ?? undefined;
+}
+
 /** Lifts every ban in force: each is reversed (so it stops counting as a strike) with the note. */
-export async function unbanUser(adminId: string, userId: string, note: string) {
+export async function unbanUser(actor: Actor, userId: string, note: string): Promise<Guard> {
+  const adminId = actor.id;
+  if (userId === adminId) return { ok: false, error: "This is about you." };
   const bans = await db()
-    .select({ id: modAction.id })
+    .select({ id: modAction.id, endsAt: modAction.endsAt })
     .from(modAction)
     .where(
       and(
@@ -399,6 +443,8 @@ export async function unbanUser(adminId: string, userId: string, note: string) {
         or(isNull(modAction.endsAt), gt(modAction.endsAt, new Date())),
       ),
     );
+  if (bans.some((b) => !b.endsAt) && !isAdmin(actor.role))
+    return { ok: false, error: "Only an admin can remove a permanent ban." };
   for (const b of bans) await reverse(adminId, b.id, note || "Lifted by staff");
   // Older bans made before account actions existed have no record: clear the flag directly.
   await syncBan(userId);
@@ -410,6 +456,7 @@ export async function unbanUser(adminId: string, userId: string, note: string) {
       tone: "info",
       button: { label: "Open your dashboard", path: "/dashboard" },
     });
+  return { ok: true };
 }
 
 export async function revokeSessions(actor: Actor, userId: string): Promise<Guard> {
@@ -423,6 +470,7 @@ export async function revokeSessions(actor: Actor, userId: string): Promise<Guar
     db().delete(session).where(eq(session.userId, userId)),
     log(actor.id, "admin.revoke_sessions", "user", userId),
   ]);
+  await disconnect(userId);
   return { ok: true };
 }
 
@@ -484,6 +532,7 @@ export async function forcePasswordReset(
     db().delete(session).where(eq(session.userId, userId)),
     log(actor.id, "admin.password_force_reset", "user", userId, { note }),
   ]);
+  await disconnect(userId);
   await mailResetLink(acct.email);
   return { ok: true };
 }
@@ -504,6 +553,7 @@ export async function disableTwoFactor(actor: Actor, userId: string, note: strin
     db().delete(session).where(eq(session.userId, userId)),
     log(actor.id, "admin.two_factor_disable", "user", userId, { note }),
   ]);
+  await disconnect(userId);
   return { ok: true };
 }
 

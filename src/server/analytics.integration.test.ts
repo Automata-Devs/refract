@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const hasDb = !!process.env.DATABASE_URL;
@@ -15,18 +15,20 @@ const visitor = (ip: string, extra: Record<string, string> = {}) =>
 
 describe.skipIf(!hasDb)("analytics", async () => {
   const { db } = await import("@/db");
-  const { user } = await import("@/db/schema");
+  const { event, user } = await import("@/db/schema");
   const profiles = await import("./profiles");
   const analytics = await import("./analytics");
   const run = Date.now().toString(36);
   const owner = { id: `test-an-${run}`, username: `an_${run}` };
   const other = { id: `test-an2-${run}`, username: `an2_${run}` };
+  const spam = { id: `test-an3-${run}`, username: `an3_${run}` };
   let profileId = "";
   let otherProfileId = "";
+  let spamProfileId = "";
   let linkId = "";
 
   beforeAll(async () => {
-    for (const u of [owner, other]) {
+    for (const u of [owner, other, spam]) {
       await db()
         .insert(user)
         .values({
@@ -51,12 +53,13 @@ describe.skipIf(!hasDb)("analytics", async () => {
     profileId = own.id;
     linkId = own.blocks[0].id;
     otherProfileId = (await profiles.getOwnProfile(other.id))!.id;
+    spamProfileId = (await profiles.getOwnProfile(spam.id))!.id;
   });
 
   afterAll(async () => {
     await db()
       .delete(user)
-      .where(inArray(user.id, [owner.id, other.id]));
+      .where(inArray(user.id, [owner.id, other.id, spam.id]));
   });
 
   const view = (headers: Headers, referrer?: string, pid = profileId) =>
@@ -93,6 +96,34 @@ describe.skipIf(!hasDb)("analytics", async () => {
     ).toBe(false);
     expect(await view(visitor("10.0.0.4", { "sec-purpose": "prefetch" }))).toBe(false);
     expect((await analytics.getStats(profileId, 7)).views).toBe(2);
+  });
+
+  it("stops counting one connection that keeps changing browser", async () => {
+    const page = (n: number) =>
+      analytics.recordEvent({
+        type: "view",
+        headers: visitor("10.9.9.9", {
+          "user-agent": `Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/${n}.0 Safari/537.36`,
+        }),
+        profileId: spamProfileId,
+        ownerId: other.id,
+      });
+    expect(await page(1)).toBe(true);
+    // Fill the day's allowance without a hundred round trips.
+    const [first] = await db().select().from(event).where(eq(event.profileId, spamProfileId));
+    const network = first!.visitorHash.split(".")[0];
+    await db()
+      .insert(event)
+      .values(
+        Array.from({ length: analytics.EVENTS_PER_IP - 1 }, (_, i) => ({
+          profileId: spamProfileId,
+          type: "view" as const,
+          visitorHash: `${network}.${i}`,
+        })),
+      );
+    expect(await page(2)).toBe(false);
+    // Someone else, elsewhere, still counts.
+    expect(await view(visitor("10.9.9.10"), undefined, spamProfileId)).toBe(true);
   });
 
   it("keeps each profile's numbers separate", async () => {

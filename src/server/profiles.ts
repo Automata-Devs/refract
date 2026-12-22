@@ -542,7 +542,8 @@ export async function updateLink(
   const rows = await db()
     .update(block)
     .set({ ...data, safety: "unchecked", safetyCheckedAt: null })
-    .where(and(ownsBlock(userId, blockId), ne(block.safety, "flagged")))
+    // Links only: a GitHub or Discord card shows details looked up for its own address.
+    .where(and(ownsBlock(userId, blockId), eq(block.type, "link"), ne(block.safety, "flagged")))
     .returning({ id: block.id });
   scan(rows.map((r) => r.id));
   return rows.length > 0;

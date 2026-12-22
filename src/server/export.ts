@@ -20,6 +20,7 @@ import {
   report,
   savedTheme,
   session,
+  subscription,
   user,
   userBlock,
 } from "@/db/schema";
@@ -39,6 +40,9 @@ export async function exportUserData(userId: string) {
       username: user.username,
       plan: user.plan,
       createdAt: user.createdAt,
+      twoStepLogin: user.twoFactorEnabled,
+      role: user.role,
+      memberNumber: user.uid,
     })
     .from(user)
     .where(eq(user.id, userId));
@@ -49,7 +53,11 @@ export async function exportUserData(userId: string) {
 
   const [accounts, sessions, blocks, analytics, decisions, activity, themes] = await Promise.all([
     db()
-      .select({ provider: account.providerId, createdAt: account.createdAt })
+      .select({
+        provider: account.providerId,
+        accountId: account.accountId,
+        createdAt: account.createdAt,
+      })
       .from(account)
       .where(eq(account.userId, userId)),
     db()
@@ -161,7 +169,22 @@ export async function exportUserData(userId: string) {
     .where(eq(appeal.userId, userId))
     .orderBy(asc(appeal.createdAt));
 
-  const heardFrom = await heardFromOf(userId);
+  const [heardFrom, purchases] = await Promise.all([
+    heardFromOf(userId),
+    db()
+      .select({
+        id: subscription.id,
+        productId: subscription.productId,
+        status: subscription.status,
+        interval: subscription.interval,
+        currentPeriodEnd: subscription.currentPeriodEnd,
+        endedAt: subscription.endedAt,
+        createdAt: subscription.createdAt,
+      })
+      .from(subscription)
+      .where(eq(subscription.userId, userId))
+      .orderBy(asc(subscription.createdAt)),
+  ]);
 
   return {
     exportedAt: new Date().toISOString(),
@@ -175,11 +198,18 @@ export async function exportUserData(userId: string) {
       displayName: p.displayName,
       bio: p.bio,
       theme: p.theme,
+      details: p.details,
       avatarKey: p.avatarKey,
+      bannerKey: p.bannerKey,
+      badges: p.badges,
+      verifiedDomain: p.verifiedDomain,
+      viewCount: p.viewCount,
       published: p.published,
       suspended: p.suspendedAt !== null,
       createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
     })),
+    purchases,
     // The password hash of a locked link is a secret even from its owner: it isn't exported.
     blocks: blocks.map((b) => ({ ...b, data: withoutSecrets(b.data) })),
     savedThemes: themes,

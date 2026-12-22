@@ -127,6 +127,9 @@ describe.skipIf(!hasDb)("direct messages", async () => {
       block: true,
     });
     reports.push(id);
+    await expect(
+      chat.reportMessage(alice, { messageId: m.id, reason: "spam", details: "", block: false }),
+    ).rejects.toThrow(/already reported/);
     const [r] = await db().select().from(report).where(eq(report.id, id));
     expect(r).toMatchObject({ messageId: m.id, status: "open", profileId: null });
     expect(r!.evidence).toContain(`@chat1_${run}`);

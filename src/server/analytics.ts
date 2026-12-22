@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, countDistinct, desc, eq, gt, gte, sql } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gt, gte, like, sql } from "drizzle-orm";
 import { PLANS, limit } from "@/config/plans";
 import { db } from "@/db";
 import { block, event, profile } from "@/db/schema";
@@ -33,6 +33,8 @@ export async function dailySalt() {
 
 const VIEW_DEDUPE_MS = 30 * 60_000;
 const CLICK_DEDUPE_MS = 10_000;
+/** Events counted per connection and page in a day, whatever browser it says it is. */
+export const EVENTS_PER_IP = 100;
 
 type Input = {
   type: "view" | "click";
@@ -56,22 +58,29 @@ export async function recordEvent({ type, headers, profileId, ownerId, blockId, 
   }
 
   const ip = headers.get("cf-connecting-ip") ?? "local";
-  const hash = await visitorHash([await dailySalt(), ip, ua!, profileId]);
+  const salt = await dailySalt();
+  // The first part is the same for every browser behind one connection today, so changing the
+  // user agent can't add endless views. It's salted and dies with the salt, like the rest.
+  const network = (await visitorHash([salt, ip, profileId])).slice(0, 12);
+  const hash = `${network}.${await visitorHash([salt, ip, ua!, profileId])}`;
   const since = new Date(Date.now() - (type === "view" ? VIEW_DEDUPE_MS : CLICK_DEDUPE_MS));
-  const [seen] = await db()
-    .select({ id: event.id })
+  const repeat = and(
+    eq(event.visitorHash, hash),
+    eq(event.type, type),
+    blockId ? eq(event.blockId, blockId) : undefined,
+    gt(event.createdAt, since),
+  );
+  const [{ seen, total }] = await db()
+    .select({ seen: sql<number>`(count(*) filter (where ${repeat}))::int`, total: count() })
     .from(event)
     .where(
       and(
         eq(event.profileId, profileId),
-        eq(event.visitorHash, hash),
-        eq(event.type, type),
-        blockId ? eq(event.blockId, blockId) : undefined,
-        gt(event.createdAt, since),
+        gt(event.createdAt, new Date(Date.now() - 86_400_000)),
+        like(event.visitorHash, `${network}.%`),
       ),
-    )
-    .limit(1);
-  if (seen) return false;
+    );
+  if (seen || total >= EVENTS_PER_IP) return false;
 
   const host = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost").hostname;
   const insert = db()
@@ -120,7 +129,10 @@ export async function purgeExpired() {
     db().execute(
       sql`delete from report where status <> 'open' and handled_at < now() - interval '12 months'`,
     ),
-    db().execute(sql`delete from audit_log where created_at < now() - interval '12 months'`),
+    // Upload records stay as long as the account: they're what proves a file is the owner's.
+    db().execute(
+      sql`delete from audit_log where created_at < now() - interval '12 months' and action not in ('media.upload', 'avatar.upload', 'media.delete', 'admin.media.delete')`,
+    ),
     // Invited waitlist entries: 30 days to use the invite, then the email goes.
     db().execute(sql`delete from waitlist where invited_at < now() - interval '30 days'`),
   ]);

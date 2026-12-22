@@ -355,7 +355,7 @@ describe.skipIf(!hasDb)("auto-mod and enforcement", { timeout: 20_000 }, async (
       expect(sent[1]!.text).toContain("Our mistake");
 
       await act("ban_1d");
-      await admin.unbanUser(boss.id, u.id, "Fine now");
+      await admin.unbanUser({ id: boss.id, role: "admin" }, u.id, "Fine now");
       expect(sent).toHaveLength(4);
       expect(sent[3]!.text).toContain("Your ban was lifted");
 

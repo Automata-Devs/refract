@@ -5,12 +5,22 @@ import { readBadges, readExtras, type Badge } from "@/lib/validation/details";
 import { bannedNow } from "./bans";
 import { and, asc, count, desc, eq, gt, gte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { chatSettings, conversation, message, profile, report, user, userBlock } from "@/db/schema";
+import {
+  auditLog,
+  chatSettings,
+  conversation,
+  message,
+  profile,
+  report,
+  user,
+  userBlock,
+} from "@/db/schema";
 import type { ChatEvent, ChatMessage, ChatSettings } from "@/lib/validation/chat";
 import type { ReportReason } from "@/lib/validation/report";
 import type { Hit } from "@/lib/automod/text";
 import * as automod from "./automod";
 import { mutedUntil } from "./enforcement";
+import { audit, recentActions } from "./audit";
 import { publish } from "./realtime";
 
 /** New chat requests a person can send per day, and messages per minute. */
@@ -19,6 +29,9 @@ export const MESSAGES_PER_MINUTE = 30;
 /** The same text in this many chats within 10 minutes is mass messaging. */
 export const SPAM_COPIES = 4;
 export const PAGE = 50;
+/** Reports of chat messages one person can send per day. */
+export const REPORTS_PER_DAY = 10;
+const REPORT_ACTION = "chat.report";
 
 export class ChatError extends Error {}
 
@@ -628,6 +641,21 @@ export async function reportMessage(
     .where(eq(message.id, input.messageId));
   if (!m || m.senderId === me) throw new ChatError("You can only report messages sent to you.");
   await loadConversation(me, m.conversationId);
+  // Once per message, and a daily cap: every report means staff time and an AI check.
+  const [before] = await db()
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.actorId, me),
+        eq(auditLog.action, REPORT_ACTION),
+        eq(auditLog.targetId, String(m.id)),
+      ),
+    )
+    .limit(1);
+  if (before) throw new ChatError("You've already reported this message.");
+  if ((await recentActions(me, REPORT_ACTION, 86_400_000)) >= REPORTS_PER_DAY)
+    throw new ChatError("You've sent several reports today. Please try again tomorrow.");
   const [[sender], [page]] = await Promise.all([
     db().select({ username: user.username }).from(user).where(eq(user.id, m.senderId)),
     db()
@@ -649,6 +677,7 @@ export async function reportMessage(
       }`,
     })
     .returning({ id: report.id });
+  await audit(me, REPORT_ACTION, { type: "message", id: String(m.id) });
   if (input.block) await blockUser(me, m.senderId);
   return row.id;
 }

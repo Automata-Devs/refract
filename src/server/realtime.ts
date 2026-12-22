@@ -27,6 +27,21 @@ export async function publish(userId: string, event: ChatEvent): Promise<void> {
   }
 }
 
+/**
+ * Closes every open chat connection of a user: they were banned, or a session of theirs ended.
+ * Tabs that are still signed in ask for a new ticket and reconnect by themselves; the rest can't.
+ */
+export async function disconnect(userId: string): Promise<void> {
+  if (process.env.KV_FS_FALLBACK === "1") return;
+  try {
+    const { env: bindings } = await getCloudflareContext({ async: true });
+    const hub = (bindings as { CHAT_HUB?: Hub }).CHAT_HUB;
+    await hub?.getByName(userId).fetch("https://hub/close", { method: "POST" });
+  } catch (e) {
+    console.error("chat disconnect", e);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Socket tickets. The browser can't send its session cookie in a way the worker can check
 // cheaply, so it asks the app for a ticket: "user X, valid for 60 seconds", signed with a key

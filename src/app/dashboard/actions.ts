@@ -397,7 +397,7 @@ export async function reorderLinks(pageId: unknown, ids: unknown): Promise<Actio
  * accepted (the hash must match), which also means one upload per change at most.
  */
 export async function uploadShareImage(form: FormData): Promise<ActionResult> {
-  const { profile: p } = await ownerOf(form.get("page"));
+  const { user, profile: p } = await ownerOf(form.get("page"));
   const file = form.get("image");
   const hash = form.get("hash");
   if (!p || !(file instanceof File) || typeof hash !== "string" || !SHARE_HASH.test(hash)) {
@@ -423,6 +423,13 @@ export async function uploadShareImage(form: FormData): Promise<ActionResult> {
   ) {
     return { ok: false, error: "Invalid share image" };
   }
-  await putShareImage(p.id, stripJpegMetadata(raw), hash);
+  // Drawn by the editor, but nothing proves that: check it like any other upload.
+  const clean = stripJpegMetadata(raw);
+  const refused = await screenImage(user, new Uint8Array(clean), "image/jpeg", {
+    profileId: p.id,
+  });
+  if (refused) return { ok: false, error: refused };
+  await putShareImage(p.id, clean, hash);
+  await audit(user.id, "share_image.upload", { type: "profile", id: p.id });
   return { ok: true };
 }
