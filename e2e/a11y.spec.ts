@@ -153,7 +153,11 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await form.getByRole("button", { name: "Generate" }).click();
     await form.getByRole("radio", { name: "Symbol" }).click();
     await expect(form.getByRole("radiogroup", { name: "Symbol" })).toBeVisible();
+    // Tall enough that nothing is half under the phone's fixed top bar or the save bar, which the
+    // tap-size rule would count as a small button.
+    await page.setViewportSize({ width, height: 3000 });
     await expectAccessible(page, `link access @${width}`);
+    await page.setViewportSize({ width, height: 800 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
       `link access @${width} overflows`,

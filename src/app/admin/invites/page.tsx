@@ -52,7 +52,7 @@ export default async function InvitesPage() {
                     {i.expiresAt ? ` · expires ${dateOnly.format(i.expiresAt)}` : ""}
                   </p>
                 </div>
-                <span className="font-mono text-xs text-ink-300 tabular-nums">
+                <span className="text-xs text-ink-300 tabular-nums">
                   {num.format(i.uses)} / {num.format(i.maxUses)} used
                 </span>
                 <Pill tone={status.tone}>{status.label}</Pill>

@@ -147,7 +147,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
                 )}
               </Row>
               <Row label="UID">
-                <span className="font-mono text-xs tabular-nums">#{u.uid}</span>
+                <span className="text-xs tabular-nums">#{u.uid}</span>
               </Row>
               <Row label="User ID">
                 <span className="font-mono text-xs">{u.id}</span>
@@ -295,7 +295,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               <ul className="mt-2 divide-y divide-white/[0.06]">
                 {history.map((h) => (
                   <li key={h.id} className="flex flex-wrap gap-x-3 py-2 text-sm">
-                    <span className="min-w-0 flex-1 font-mono text-xs break-words text-ink-200">
+                    <span className="min-w-0 flex-1 text-xs break-words text-ink-200">
                       {describe(h.action, h.metadata)}
                     </span>
                     <span className="text-xs text-ink-400">

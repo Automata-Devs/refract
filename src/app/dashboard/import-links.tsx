@@ -103,7 +103,7 @@ export function ImportLinks({ onDone }: { onDone: (message?: string) => void }) 
               />
               <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
                 <span className="block truncate text-sm text-ink-100">{r.title}</span>
-                <span className="block truncate font-mono text-[0.6875rem] text-ink-400">
+                <span className="block truncate text-xs text-ink-400">
                   {r.url.replace(/^https?:\/\/(www\.)?/, "").replace(/^mailto:|^tel:/, "")}
                 </span>
               </label>

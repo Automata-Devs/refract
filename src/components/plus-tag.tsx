@@ -6,7 +6,7 @@ export function PlusTag({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full border border-(--accent)/40 bg-(--accent)/10 px-1.5 py-px text-[0.65rem] font-semibold tracking-wide text-(--accent) uppercase",
+        "inline-flex shrink-0 items-center rounded-full border border-(--accent)/40 bg-(--accent)/10 px-1.5 py-px text-[0.6875rem] font-semibold text-(--accent)",
         className,
       )}
     >

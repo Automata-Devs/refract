@@ -158,9 +158,7 @@ export default async function AdminOverview() {
               <ul className="mt-3 divide-y divide-white/[0.06]">
                 {recentActions.rows.slice(0, 6).map((a) => (
                   <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm">
-                    <span className="min-w-0 truncate font-mono text-xs text-ink-200">
-                      {a.action}
-                    </span>
+                    <span className="min-w-0 truncate text-xs text-ink-200">{a.action}</span>
                     <span className="min-w-0 flex-1 truncate text-ink-400">
                       by @{a.actor ?? "deleted"}
                     </span>

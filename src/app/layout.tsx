@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import {
   Bricolage_Grotesque,
   Caveat,
+  Host_Grotesk,
   Geist,
   Geist_Mono,
   Instrument_Serif,
@@ -20,8 +21,9 @@ import { site } from "@/config/site";
 import { discordBannerScript } from "@/lib/discord-banner";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// The site itself: Instrument Serif for headings, Host Grotesk for everything else, and
+// Geist Mono only for codes, keys and logs.
+const hostGrotesk = Host_Grotesk({ variable: "--font-host", subsets: ["latin"] });
 const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   subsets: ["latin"],
@@ -29,7 +31,14 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
 });
 
-// Profile-only fonts: declared everywhere, but not preloaded. Browsers fetch them only when a page uses them.
+// Not preloaded: browsers fetch these only when a page uses them. All but Geist Mono are for
+// members' pages only.
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+  preload: false,
+});
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], preload: false });
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
@@ -82,7 +91,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       // The script below may add data-discord-banner before React starts.
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${bricolage.variable} ${nunito.variable} ${pixelify.variable} ${profileFonts} h-full antialiased`}
+      className={`${hostGrotesk.variable} ${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${bricolage.variable} ${nunito.variable} ${pixelify.variable} ${profileFonts} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
         <script dangerouslySetInnerHTML={{ __html: discordBannerScript }} />

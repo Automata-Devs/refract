@@ -150,7 +150,7 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={6}
-            className="w-40 [&_input]:font-mono [&_input]:tracking-[0.3em]"
+            className="w-40 [&_input]:tracking-[0.3em] [&_input]:tabular-nums"
             required
           />
           <Button type="submit" disabled={pending}>

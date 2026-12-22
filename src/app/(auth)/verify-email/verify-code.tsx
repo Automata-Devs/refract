@@ -90,7 +90,7 @@ export function VerifyCode() {
         autoComplete="one-time-code"
         pattern="[0-9]*"
         placeholder="123456"
-        className="[&_input]:text-center [&_input]:font-mono [&_input]:text-2xl [&_input]:tracking-[0.5em]"
+        className="[&_input]:text-center [&_input]:text-2xl [&_input]:tracking-[0.5em] [&_input]:tabular-nums"
         value={code}
         // No maxLength: it would cut a pasted "123 456" before the space is taken out.
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}

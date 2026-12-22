@@ -90,13 +90,13 @@ function Header({ person, menu }: { person: Person; menu?: React.ReactNode }) {
           <Link
             href={`/${person.slug}`}
             target="_blank"
-            className="block truncate font-mono text-xs text-ink-400 hover:text-ink-200"
+            className="block truncate text-xs text-ink-400 hover:text-ink-200"
           >
             @{person.username}
             <span className="sr-only"> (page opens in a new tab)</span>
           </Link>
         ) : (
-          <p className="truncate font-mono text-xs text-ink-400">@{person.username}</p>
+          <p className="truncate text-xs text-ink-400">@{person.username}</p>
         )}
       </div>
       {menu}
@@ -266,7 +266,7 @@ function ReportDialog({
           </h2>
           <p className="text-sm text-ink-300">
             Thanks. Our team will look at this message. Your reference is{" "}
-            <span className="font-mono text-ink-100">{sent}</span>.
+            <span className="text-ink-100">{sent}</span>.
           </p>
           <Button size="sm" className="justify-self-end" onClick={() => dialog.current?.close()}>
             Done
@@ -430,7 +430,7 @@ function Composer({
         </button>
       </div>
       {left < 200 ? (
-        <p className="pr-2 text-right font-mono text-xs text-ink-400" aria-live="polite">
+        <p className="pr-2 text-right text-xs text-ink-400" aria-live="polite">
           {left} left
         </p>
       ) : null}
@@ -686,7 +686,7 @@ export function ThreadView({ initial }: { initial: ThreadData }) {
             <p className="font-medium text-ink-100">
               <PersonName person={t.person} size="md" className="justify-center" />
             </p>
-            <p className="font-mono text-xs text-ink-400">@{t.person.username} on Refract</p>
+            <p className="text-xs text-ink-400">@{t.person.username} on Refract</p>
           </div>
         )}
 
@@ -712,9 +712,7 @@ export function ThreadView({ initial }: { initial: ThreadData }) {
             return (
               <li key={m.id} className={cn(!joinPrev && i > 0 && "mt-3")}>
                 {newDay ? (
-                  <p className="my-4 text-center font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">
-                    {dayLabel(m.createdAt)}
-                  </p>
+                  <p className="my-4 text-center text-xs text-ink-400">{dayLabel(m.createdAt)}</p>
                 ) : null}
                 <div
                   className={cn(
@@ -806,7 +804,7 @@ export function ThreadView({ initial }: { initial: ThreadData }) {
                 {!joinNext && mounted ? (
                   <p
                     className={cn(
-                      "mt-1 px-1 font-mono text-[0.625rem] text-ink-500",
+                      "mt-1 px-1 text-[0.6875rem] text-ink-500",
                       m.mine ? "text-right" : "text-left",
                     )}
                     aria-hidden

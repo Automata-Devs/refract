@@ -62,7 +62,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <span className="font-medium text-ink-100">@{u.username ?? "–"}</span>{" "}
                 <span className="text-ink-300">{u.name}</span>
                 <span className="block truncate text-xs text-ink-400">
-                  <span className="font-mono tabular-nums">#{u.uid}</span> · {u.email}
+                  <span className="tabular-nums">#{u.uid}</span> · {u.email}
                 </span>
               </Link>
               <span className="flex flex-wrap gap-1">

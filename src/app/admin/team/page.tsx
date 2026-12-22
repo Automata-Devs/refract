@@ -46,7 +46,7 @@ export default async function TeamPage() {
             {team.map((t) => (
               <tr key={t.id} className="border-b border-white/[0.06] last:border-0">
                 <td className="px-4 py-3">
-                  <Link href={`/admin/users/${t.id}`} className="font-mono text-ink-100 underline">
+                  <Link href={`/admin/users/${t.id}`} className="text-ink-100 underline">
                     @{t.username ?? "unknown"}
                   </Link>
                 </td>

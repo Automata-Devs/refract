@@ -60,10 +60,7 @@ function List({
                     <PersonName person={c.person} />
                   </span>
                   {c.last ? (
-                    <ShortTime
-                      iso={c.last.createdAt}
-                      className="shrink-0 font-mono text-[0.6875rem] text-ink-400"
-                    />
+                    <ShortTime iso={c.last.createdAt} className="shrink-0 text-xs text-ink-400" />
                   ) : null}
                 </span>
                 <span className="flex items-center gap-2">

@@ -111,7 +111,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           label: "Pages",
           icon: <GlassIcon icon={NAV_ICONS.pages} />,
           badge: (
-            <span className="font-mono text-xs text-ink-400 tabular-nums">
+            <span className="text-xs text-ink-400 tabular-nums">
               {pages.length}
               <span className="sr-only"> pages</span>
             </span>
@@ -183,9 +183,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
               <span className="sr-only">(opens in a new tab)</span>
             </Link>
             <div className="flex min-w-0 items-center gap-2 pl-1">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-300">
-                @{user.username}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-ink-300">@{user.username}</span>
               <SignOutButton />
             </div>
             <SocialLinks size="sm" className="pl-0.5" />
@@ -195,7 +193,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           <Link
             href={`/${profile.slug}`}
             target="_blank"
-            className="flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 font-mono text-xs text-ink-300 hover:bg-white/[0.06] hover:text-ink-100"
+            className="flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-ink-300 hover:bg-white/[0.06] hover:text-ink-100"
           >
             <span className="truncate">@{profile.slug}</span>
             <ExternalLink className="size-3.5 shrink-0" aria-hidden />

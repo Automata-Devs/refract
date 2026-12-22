@@ -196,11 +196,11 @@ function ClaimForm({ id, hero = false }: { id: string; hero?: boolean }) {
         {/* The address and name share a row; the button drops below them on narrow screens. */}
         <div className="flex min-w-[min(100%,15rem)] flex-1 items-center">
           {hero ? (
-            <label htmlFor={id} className="pl-3 font-mono text-sm text-ink-300">
+            <label htmlFor={id} className="pl-3 text-sm text-ink-300">
               {siteHost}/
             </label>
           ) : (
-            <span aria-hidden className="pl-3 font-mono text-sm text-ink-300">
+            <span aria-hidden className="pl-3 text-sm text-ink-300">
               {siteHost}/
             </span>
           )}
@@ -212,7 +212,7 @@ function ClaimForm({ id, hero = false }: { id: string; hero?: boolean }) {
             autoComplete="username"
             spellCheck={false}
             maxLength={USERNAME_MAX}
-            className="h-11 min-w-0 flex-1 bg-transparent font-mono text-sm text-ink-100 outline-none placeholder:text-ink-400"
+            className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink-100 outline-none placeholder:text-ink-400"
           />
         </div>
         <button type="submit" className={buttonClass({ size: "md" }, "grow sm:grow-0")}>
@@ -226,9 +226,7 @@ function ClaimForm({ id, hero = false }: { id: string; hero?: boolean }) {
 function SectionHead({ eyebrow, title, text }: { eyebrow: string; title: string; text?: string }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
-      <p className="font-mono text-[0.6875rem] tracking-[0.2em] text-(--accent) uppercase">
-        {eyebrow}
-      </p>
+      <p className="text-xs text-(--accent)">{eyebrow}</p>
       <h2 className="mt-3 font-display text-4xl leading-[1.05] tracking-tight text-balance sm:text-5xl">
         {title}
       </h2>
@@ -250,14 +248,14 @@ export default function Home() {
           {inEarlyAccess() ? (
             <Link
               href="/badges"
-              className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[0.6875rem] tracking-[0.16em] text-ink-300 uppercase transition-colors hover:border-white/20 hover:text-ink-100"
+              className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-ink-300 transition-colors hover:border-white/20 hover:text-ink-100"
             >
               {inClosedBeta()
                 ? "Closed beta · join the waitlist"
                 : "Early access · join now for the Early supporter badge"}
             </Link>
           ) : (
-            <p className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[0.6875rem] tracking-[0.16em] text-ink-300 uppercase">
+            <p className="animate-rise rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-ink-300">
               Link-in-bio for people who make things
             </p>
           )}
@@ -284,19 +282,19 @@ export default function Home() {
           <div className="mx-auto flex max-w-5xl items-end justify-center gap-6 lg:gap-10">
             <figure className="hidden -rotate-[4deg] md:block">
               <PhoneFrame data={left.data} scale={0.62} />
-              <figcaption className="mt-3 text-center font-mono text-xs text-ink-400">
+              <figcaption className="mt-3 text-center text-xs text-ink-400">
                 {left.label}
               </figcaption>
             </figure>
             <figure className="relative z-10">
               <PhoneFrame data={center.data} scale={0.76} />
-              <figcaption className="mt-3 text-center font-mono text-xs text-ink-400">
+              <figcaption className="mt-3 text-center text-xs text-ink-400">
                 {center.label}
               </figcaption>
             </figure>
             <figure className="hidden rotate-[4deg] md:block">
               <PhoneFrame data={right.data} scale={0.62} />
-              <figcaption className="mt-3 text-center font-mono text-xs text-ink-400">
+              <figcaption className="mt-3 text-center text-xs text-ink-400">
                 {right.label}
               </figcaption>
             </figure>
@@ -386,9 +384,7 @@ export default function Home() {
             className="grid gap-8 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center"
           >
             <div>
-              <p className="font-mono text-[0.6875rem] tracking-[0.2em] text-(--accent) uppercase">
-                Privacy
-              </p>
+              <p className="text-xs text-(--accent)">Privacy</p>
               <h2 className="mt-3 font-display text-4xl leading-[1.05] tracking-tight text-balance sm:text-5xl">
                 Your visitors are guests, not data
               </h2>

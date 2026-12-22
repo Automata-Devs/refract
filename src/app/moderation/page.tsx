@@ -84,9 +84,7 @@ function Notice({ a, strikes }: { a: ActionView; strikes: number }) {
   return (
     <Glass prism as="section" aria-labelledby="notice-title" className="grid gap-6 p-6 sm:p-8">
       <div className="grid gap-2">
-        <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">
-          Account moderation
-        </p>
+        <p className="text-xs text-ink-400">Account moderation</p>
         <h1 id="notice-title" className="font-display text-4xl tracking-tight sm:text-5xl">
           {a.title}
         </h1>
@@ -180,16 +178,7 @@ function StatusChip({ a }: { a: ActionView }) {
       : a.kind === "note"
         ? ["No strike", "text-ink-300 border-white/15"]
         : ["Strike", "text-[#ffc24d] border-[#ffc24d]/40"];
-  return (
-    <span
-      className={cn(
-        "rounded-full border px-2 py-0.5 font-mono text-[0.6875rem] tracking-wide uppercase",
-        tone,
-      )}
-    >
-      {label}
-    </span>
-  );
+  return <span className={cn("rounded-full border px-2 py-0.5 text-xs", tone)}>{label}</span>;
 }
 
 export default async function ModerationPage({ searchParams }: PageProps<"/moderation">) {

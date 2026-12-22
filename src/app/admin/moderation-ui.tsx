@@ -24,7 +24,7 @@ export function ActionSummary({
         {a.rule ? <Badge>{REPORT_REASONS[a.rule]}</Badge> : null}
         {a.source === "auto" ? <Badge className="text-(--accent)">Auto-mod</Badge> : null}
         {a.reversedAt ? <Badge>Reversed</Badge> : null}
-        <Link href={`/admin/users/${a.userId}`} className="font-mono text-ink-200 underline">
+        <Link href={`/admin/users/${a.userId}`} className="text-ink-200 underline">
           @{username ?? "deleted"}
         </Link>
         <span className="text-ink-400">

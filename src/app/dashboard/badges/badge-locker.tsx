@@ -34,7 +34,7 @@ export function BadgeLocker({ owned, hidden }: { owned: Badge[]; hidden: Badge[]
         <h2 id="your-badges" className="font-medium">
           Your badges
         </h2>
-        <p className="font-mono text-xs text-ink-400 tabular-nums" aria-live="polite">
+        <p className="text-xs text-ink-400 tabular-nums" aria-live="polite">
           {equipped.length} of {owned.length} equipped
         </p>
       </div>

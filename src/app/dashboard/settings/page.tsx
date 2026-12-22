@@ -81,12 +81,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             </div>
             <div>
               <dt className="text-ink-400">Username</dt>
-              <dd className="mt-0.5 font-mono text-ink-100">@{user.username}</dd>
+              <dd className="mt-0.5 text-ink-100">@{user.username}</dd>
             </div>
             {facts.uid !== undefined ? (
               <div>
                 <dt className="text-ink-400">Account number</dt>
-                <dd className="mt-0.5 font-mono text-ink-100 tabular-nums">UID #{facts.uid}</dd>
+                <dd className="mt-0.5 text-ink-100 tabular-nums">UID #{facts.uid}</dd>
               </div>
             ) : null}
           </dl>

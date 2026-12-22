@@ -60,18 +60,18 @@ function ReportCard({ r, ctx }: { r: Report; ctx: Ctx }) {
         {r.source === "auto" ? <Badge title={r.autoRule}>Auto-mod · {r.autoRule}</Badge> : null}
         {r.escalated ? <Badge className="text-(--accent)">Escalated</Badge> : null}
         <Badge>{REPORT_REASONS[r.reason]}</Badge>
-        <span className="font-mono text-xs text-ink-400">{r.id.slice(0, 8).toUpperCase()}</span>
+        <span className="text-xs text-ink-400">{r.id.slice(0, 8).toUpperCase()}</span>
         <span className="text-ink-400">{date.format(r.createdAt)} UTC</span>
         {r.messageId || (r.evidence && r.source === "user") ? <Badge>Message</Badge> : null}
         {r.senderId ? (
-          <Link href={`/admin/users/${r.senderId}`} className="font-mono text-ink-200 underline">
+          <Link href={`/admin/users/${r.senderId}`} className="text-ink-200 underline">
             @{r.senderUsername ?? "unknown"}
           </Link>
         ) : null}
         {r.senderBanned ? <Badge className="text-danger">Sender suspended</Badge> : null}
         {r.slug ? (
           <>
-            <Link href={`/${r.slug}`} target="_blank" className="font-mono text-ink-200 underline">
+            <Link href={`/${r.slug}`} target="_blank" className="text-ink-200 underline">
               /{r.slug}
             </Link>
             {r.ownerId ? (
@@ -86,10 +86,7 @@ function ReportCard({ r, ctx }: { r: Report; ctx: Ctx }) {
         {r.suspended ? <Badge className="text-danger">Page hidden</Badge> : null}
         {r.ownerBanned ? <Badge className="text-danger">Account suspended</Badge> : null}
         {r.subjectUserId && !r.senderId && !r.ownerId ? (
-          <Link
-            href={`/admin/users/${r.subjectUserId}`}
-            className="font-mono text-ink-200 underline"
-          >
+          <Link href={`/admin/users/${r.subjectUserId}`} className="text-ink-200 underline">
             @{r.subjectUsername ?? "unknown"}
           </Link>
         ) : null}
@@ -103,7 +100,7 @@ function ReportCard({ r, ctx }: { r: Report; ctx: Ctx }) {
       {r.blockId ? (
         <p className="text-sm text-ink-300">
           Link: <span className="text-ink-100">{r.blockTitle ?? "deleted"}</span>{" "}
-          <span className="font-mono text-xs break-all text-ink-400">{r.blockUrl}</span>
+          <span className="text-xs break-all text-ink-400">{r.blockUrl}</span>
           {r.blockSafety === "flagged" ? (
             <Badge className="ml-2 text-danger">Disabled</Badge>
           ) : null}
@@ -143,7 +140,7 @@ function ReportCard({ r, ctx }: { r: Report; ctx: Ctx }) {
         >
           {r.notes.map((n, i) => (
             <li key={i}>
-              <span className="font-mono text-xs text-ink-400">
+              <span className="text-xs text-ink-400">
                 @{n.by} · {date.format(new Date(n.at))}
               </span>
               <p className="whitespace-pre-line text-ink-200">{n.body}</p>

@@ -31,9 +31,7 @@ export default async function AppealPage({ params }: PageProps<"/moderation/appe
       <main className="mx-auto grid w-full max-w-2xl flex-1 gap-6 px-5 py-10">
         <Glass prism as="section" aria-labelledby="appeal-title" className="grid gap-6 p-6 sm:p-8">
           <div className="grid gap-2">
-            <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">
-              Appeal
-            </p>
+            <p className="text-xs text-ink-400">Appeal</p>
             <h1 id="appeal-title" className="font-display text-4xl tracking-tight">
               Appeal a decision
             </h1>

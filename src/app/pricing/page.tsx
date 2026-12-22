@@ -78,7 +78,7 @@ export default function PricingPage() {
               </h2>
               <p className="mt-2 font-display text-5xl leading-none tracking-tight">
                 {formatPrice(billing.price)}
-                <span className="ml-1 font-sans text-base text-ink-400">once</span>
+                <span className="ml-1 font-sans text-base tracking-normal text-ink-400">once</span>
               </p>
               <p className="mt-2 text-sm text-ink-400">
                 Pay once, keep it for good. No subscription, nothing renews.

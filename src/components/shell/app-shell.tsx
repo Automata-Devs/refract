@@ -33,9 +33,7 @@ function Nav({ groups, label }: { groups: NavGroup[]; label: string }) {
     <nav aria-label={label} className="grid gap-4">
       {groups.map((g) => (
         <div key={g.label} className="grid gap-0.5">
-          <p className="px-2.5 pb-1 font-mono text-[0.625rem] tracking-[0.16em] text-ink-400 uppercase">
-            {g.label}
-          </p>
+          <p className="px-2.5 pb-1 text-[0.6875rem] text-ink-400">{g.label}</p>
           <ul className="grid gap-0.5">
             {g.items.map((item) => {
               const active = isActive(path, item);
@@ -111,7 +109,7 @@ function SearchButton({ onClick, label }: { onClick: () => void; label: string }
       <span className="flex-1 text-left">
         Search<span className="sr-only"> {label}</span>
       </span>
-      <kbd className="font-mono text-[0.625rem] tracking-wide text-ink-400" aria-hidden>
+      <kbd className="font-sans text-[0.6875rem] tracking-wide text-ink-400" aria-hidden>
         {shortcut}
       </kbd>
     </button>

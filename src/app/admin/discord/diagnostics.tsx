@@ -93,9 +93,7 @@ export function Diagnostics({ data, expected }: { data: BotDiagnostics; expected
         <ActionButton label="Send test messages" busy="Sending…" action={testChannels} />
       </div>
       <div>
-        <h3 className="text-xs font-medium tracking-wider text-ink-400 uppercase">
-          Recent problems
-        </h3>
+        <h3 className="text-xs font-medium text-ink-400">Recent problems</h3>
         {data.problems.length ? (
           <ul className="mt-2 grid gap-1.5 text-sm">
             {data.problems.map((p, n) => (

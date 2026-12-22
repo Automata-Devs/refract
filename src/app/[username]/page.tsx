@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Geist } from "next/font/google";
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/cookie-consent";
 import { notFound } from "next/navigation";
@@ -21,6 +22,10 @@ import { readTheme } from "@/lib/validation/theme";
 import { usernameSchema } from "@/lib/validation/username";
 import { refreshStaleCards } from "@/server/cards";
 import { getPublicProfile } from "@/server/profiles";
+
+// The default font of members' pages. Called here as well as in the root layout so it's preloaded
+// on these pages only; the rest of the site doesn't use it.
+const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 const load = cache(async (raw: string) => {
   const slug = usernameSchema.safeParse(decodeURIComponent(raw));
@@ -64,7 +69,7 @@ export default async function PublicProfile({ params }: PageProps<"/[username]">
     after(() => refreshStaleCards(p.blocks).catch((e) => console.error("card refresh", e)));
   }
   const page = (
-    <div style={themeVars(theme)} className="flex flex-1 flex-col">
+    <div style={themeVars(theme)} className={`${geist.variable} flex flex-1 flex-col`}>
       <ProfileBackground theme={theme} />
       {theme.motion ? <ProfileEffects effects={theme.effects} accent={theme.accent} /> : null}
       <ViewBeacon profileId={p.id} />

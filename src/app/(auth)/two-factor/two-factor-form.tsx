@@ -61,7 +61,7 @@ export function TwoFactorForm({ next }: { next: string }) {
         spellCheck={false}
         maxLength={backup ? 24 : 6}
         pattern={backup ? undefined : "[0-9]*"}
-        className="[&_input]:font-mono [&_input]:tracking-[0.3em]"
+        className="[&_input]:tracking-[0.3em] [&_input]:tabular-nums"
         autoFocus
         required
       />

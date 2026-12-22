@@ -32,7 +32,7 @@ const fmt = (n: number) => n.toLocaleString("en");
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <Glass role="group" aria-label={label} className="grid content-between gap-4 p-4">
-      <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">{label}</p>
+      <p className="text-xs text-ink-400">{label}</p>
       <div>
         <p className="font-display text-4xl leading-none tracking-tight tabular-nums">{value}</p>
         <p className="mt-1.5 text-xs text-ink-400">{hint}</p>
@@ -175,7 +175,7 @@ export default async function OverviewPage() {
         <div className="grid min-w-0 content-center gap-4">
           <h2
             id="page-status"
-            className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs font-normal tracking-wider text-ink-200 uppercase"
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-normal text-ink-200"
           >
             <span
               aria-hidden
@@ -268,7 +268,7 @@ export default async function OverviewPage() {
             <h2 id="setup-heading" className="font-medium">
               Setup
             </h2>
-            <p className="font-mono text-xs text-ink-300 tabular-nums">
+            <p className="text-xs text-ink-300 tabular-nums">
               {done}/{steps.length}
             </p>
           </div>
@@ -324,10 +324,7 @@ export default async function OverviewPage() {
       </div>
 
       <section aria-labelledby="actions-heading" className="grid gap-2">
-        <h2
-          id="actions-heading"
-          className="font-mono text-[0.6875rem] tracking-[0.16em] text-ink-400 uppercase"
-        >
+        <h2 id="actions-heading" className="text-xs text-ink-400">
           Jump to
         </h2>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 xl:grid-cols-3">

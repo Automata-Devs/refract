@@ -31,8 +31,8 @@ export function ContactForm({
         <CheckCircle2 className="size-8 text-success" aria-hidden />
         <h2 className="font-display text-3xl tracking-tight">Thanks, we&apos;ve received it</h2>
         <p className="text-ink-300">
-          Your reference is <strong className="font-mono text-ink-100">{reference}</strong>. A
-          person will review it. If you gave an email address, we may contact you about it.
+          Your reference is <strong className="text-ink-100">{reference}</strong>. A person will
+          review it. If you gave an email address, we may contact you about it.
         </p>
       </div>
     );

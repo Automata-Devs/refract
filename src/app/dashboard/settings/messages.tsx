@@ -92,9 +92,7 @@ export function MessageSettings({
                 key={b.id}
                 className="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/3 px-3 py-2"
               >
-                <span className="truncate font-mono text-sm text-ink-200">
-                  @{b.username ?? "deleted"}
-                </span>
+                <span className="truncate text-sm text-ink-200">@{b.username ?? "deleted"}</span>
                 <Button
                   size="sm"
                   variant="glass"

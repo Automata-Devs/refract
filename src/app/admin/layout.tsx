@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 const tag = (
-  <span className="rounded-md border border-(--accent)/40 px-1.5 py-0.5 font-mono text-[0.625rem] tracking-wider text-(--accent) uppercase">
+  <span className="rounded-md border border-(--accent)/40 px-1.5 py-0.5 text-[0.6875rem] text-(--accent)">
     Admin
   </span>
 );
@@ -268,7 +268,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               <ArrowLeft className="size-3.5" aria-hidden />
               Back to dashboard
             </Link>
-            <p className="truncate pl-1 font-mono text-xs text-ink-400">
+            <p className="truncate pl-1 text-xs text-ink-400">
               <span className="text-ink-200">@{me.username}</span> · {roleLabel(me.role)}
             </p>
             <SocialLinks size="sm" className="pl-0.5" />

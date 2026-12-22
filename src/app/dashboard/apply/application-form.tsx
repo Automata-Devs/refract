@@ -215,7 +215,7 @@ function PagePicker({ pages, error }: { pages: Page[]; error?: string }) {
       <div className="grid gap-1.5">
         <p className="text-sm font-medium text-ink-200">Page</p>
         <p className="text-sm text-ink-300">
-          {pages[0]!.displayName} <span className="font-mono text-ink-400">/{pages[0]!.slug}</span>
+          {pages[0]!.displayName} <span className="text-ink-400">/{pages[0]!.slug}</span>
         </p>
         <input type="hidden" name="profileId" value={pages[0]!.id} />
       </div>
@@ -262,7 +262,7 @@ function Documents({ error }: { error?: string }) {
             <li key={f.name} className="flex items-center gap-2 text-sm text-ink-300">
               <FileText className="size-4 shrink-0 text-ink-400" aria-hidden />
               <span className="truncate">{f.name}</span>
-              <span className="shrink-0 font-mono text-xs text-ink-400">
+              <span className="shrink-0 text-xs text-ink-400">
                 {(f.size / 2 ** 20).toFixed(1)} MB
               </span>
             </li>

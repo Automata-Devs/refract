@@ -18,7 +18,7 @@ const swatches = ["950", "900", "800", "700", "600", "500", "400", "300", "200",
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-5 border-t border-white/[0.06] py-10 md:grid-cols-[12rem_1fr]">
-      <h2 className="font-mono text-xs tracking-wider text-ink-400 uppercase">{title}</h2>
+      <h2 className="text-sm text-ink-400">{title}</h2>
       <div>{children}</div>
     </section>
   );
@@ -60,15 +60,15 @@ export default function DesignSystem() {
         </Section>
 
         <Section title="Type">
-          <p className="font-display text-5xl tracking-tight">Instrument Serif — display</p>
+          <p className="font-display text-5xl tracking-tight">Instrument Serif: headings</p>
           <p className="mt-3 text-xl font-semibold tracking-tight">
-            Geist Sans — headings &amp; interface
+            Host Grotesk: subheadings and interface
           </p>
           <p className="mt-2 text-ink-300">
             Body copy sits at 15–17px with relaxed leading for comfortable reading on glass.
           </p>
           <p className="mt-2 font-mono text-sm text-ink-400">
-            Geist Mono — data, handles, labels · 12,480 views
+            Geist Mono: only codes, keys and logs
           </p>
         </Section>
 

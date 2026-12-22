@@ -9,7 +9,7 @@ export function BetaTag({ className }: { className?: string }) {
       title="Refract is in early access"
       className={cn("inline-flex shrink-0 rounded-full bg-white/25 p-px", className)}
     >
-      <span className="rounded-full bg-ink-950 px-1.5 py-px font-mono text-[0.625rem] leading-4 font-medium tracking-[0.12em] text-ink-100 uppercase">
+      <span className="rounded-full bg-ink-950 px-1.5 py-px text-[0.6875rem] leading-4 font-medium text-ink-100">
         Beta
       </span>
     </span>

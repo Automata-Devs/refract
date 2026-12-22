@@ -62,7 +62,7 @@ export function PageCard({
             <span className="truncate font-medium">{page.displayName}</span>
             <Status page={page} />
           </p>
-          <p className="mt-0.5 truncate font-mono text-xs text-ink-400">
+          <p className="mt-0.5 truncate text-xs text-ink-400">
             {siteHost}/{page.slug}
             {primary ? " · your username" : ""}
             {current ? " · editing now" : ""}

@@ -119,15 +119,13 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
               </div>
               {c.either ? (
                 <div className="grid gap-2 text-sm">
-                  <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">
-                    You need one of
-                  </p>
+                  <p className="text-xs text-ink-400">You need one of</p>
                   <ul className="grid gap-2">
                     {c.either.map((r, i) => (
                       <li key={r} className="grid grid-cols-[auto_1fr] gap-2.5 text-ink-200">
                         <span
                           aria-hidden
-                          className="mt-0.5 grid size-5 place-items-center rounded-full border border-white/15 font-mono text-[0.625rem] text-ink-300"
+                          className="mt-0.5 grid size-5 place-items-center rounded-full border border-white/15 text-[0.6875rem] text-ink-300"
                         >
                           {i === 0 ? "A" : "B"}
                         </span>
@@ -138,9 +136,7 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
                 </div>
               ) : null}
               <div className="grid gap-2 text-sm">
-                <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">
-                  {c.either ? "And" : "What it takes"}
-                </p>
+                <p className="text-xs text-ink-400">{c.either ? "And" : "What it takes"}</p>
                 <ul className="grid gap-1.5 text-ink-300">
                   {c.also.map((r) => (
                     <li key={r} className="grid grid-cols-[auto_1fr] gap-2.5">
@@ -192,15 +188,8 @@ export default async function ApplyPage({ searchParams }: PageProps<"/dashboard/
                         ? `${STAFF_POSITIONS[a.position].label} application`
                         : APPLICATION_LABELS[a.kind]}
                     </span>
-                    {a.slug ? (
-                      <span className="font-mono text-xs text-ink-400">/{a.slug}</span>
-                    ) : null}
-                    <span
-                      className={cn(
-                        "rounded-full border px-2 py-0.5 font-mono text-[0.6875rem] tracking-wide uppercase",
-                        s.className,
-                      )}
-                    >
+                    {a.slug ? <span className="text-xs text-ink-400">/{a.slug}</span> : null}
+                    <span className={cn("rounded-full border px-2 py-0.5 text-xs", s.className)}>
                       {s.label}
                     </span>
                     <span className="ml-auto text-xs text-ink-400">

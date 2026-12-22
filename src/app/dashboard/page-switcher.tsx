@@ -71,7 +71,7 @@ export function PageSwitcher({ pages, current }: { pages: SwitcherPage[]; curren
         <span className="min-w-0 flex-1">
           <span className="sr-only">Editing page: </span>
           <span className="block truncate text-[0.8125rem] text-ink-100">{active.displayName}</span>
-          <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-300">
+          <span className="flex items-center gap-1.5 text-xs text-ink-300">
             <span
               aria-hidden
               className={cn(
@@ -105,7 +105,7 @@ export function PageSwitcher({ pages, current }: { pages: SwitcherPage[]; curren
                     <PageAvatar page={p} className="size-7 text-sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-ink-100">{p.displayName}</span>
-                      <span className="block truncate font-mono text-xs text-ink-300">
+                      <span className="block truncate text-xs text-ink-300">
                         @{p.slug}
                         {p.published ? "" : " · draft"}
                       </span>

@@ -71,7 +71,7 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                   )}
                   {!l.visible ? <Pill>Hidden by owner</Pill> : null}
                 </div>
-                <p className="mt-0.5 font-mono text-xs break-all text-ink-300">{l.url}</p>
+                <p className="mt-0.5 text-xs break-all text-ink-300">{l.url}</p>
                 <p className="mt-0.5 text-xs text-ink-400">
                   on{" "}
                   <Link href={`/admin/users/${l.ownerId}`} className="underline hover:text-ink-100">

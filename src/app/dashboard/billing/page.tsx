@@ -94,9 +94,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
       <Glass as="section" aria-labelledby="plan-heading" className="grid gap-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">
-              Your plan
-            </p>
+            <p className="text-xs text-ink-400">Your plan</p>
             <h2 id="plan-heading" className="mt-1 font-display text-3xl tracking-tight">
               {plan === "plus" ? billing.name : "Free"}
             </h2>

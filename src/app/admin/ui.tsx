@@ -33,9 +33,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] pb-4">
       <div>
-        <p className="font-mono text-[0.6875rem] tracking-[0.16em] text-(--accent) uppercase">
-          Admin
-        </p>
+        <p className="text-xs text-(--accent)">Admin</p>
         <h1 className="mt-1 font-display text-3xl tracking-tight sm:text-4xl">{title}</h1>
         {description ? <p className="mt-1 text-sm text-ink-400">{description}</p> : null}
       </div>

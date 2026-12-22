@@ -24,7 +24,7 @@
   --color-success: #5ee6a0;
   --color-danger: #ff5c6c;
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-host), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
 
@@ -60,6 +60,12 @@
 }
 
 @layer base {
+  /* The glows are bright enough to wash out the usual greys, so text over them is a step lighter. */
+  body:has([data-scene]) {
+    --color-ink-400: #abb1bb;
+    --color-ink-300: #bfc4cb;
+  }
+
   :root {
     color-scheme: dark;
     --accent: var(--color-lumen);
@@ -314,8 +320,6 @@
       display: block;
       color: var(--color-ink-400);
       font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
     }
     & td:nth-child(2)::before {
       content: var(--c2);

@@ -106,9 +106,7 @@ function AnswerList({ a }: { a: App }) {
                   >
                     <Download className="size-3.5" aria-hidden />
                     {f.name}
-                    <span className="font-mono text-xs text-ink-400">
-                      {(f.size / 2 ** 20).toFixed(1)} MB
-                    </span>
+                    <span className="text-xs text-ink-400">{(f.size / 2 ** 20).toFixed(1)} MB</span>
                   </a>
                 </li>
               ))}
@@ -161,12 +159,12 @@ function Card({ a }: { a: App }) {
             ? `${STAFF_POSITIONS[a.position ?? "support"].label} application`
             : APPLICATION_LABELS[a.kind]}
         </span>
-        <Link href={`/admin/users/${a.userId}`} className="font-mono text-ink-200 underline">
+        <Link href={`/admin/users/${a.userId}`} className="text-ink-200 underline">
           @{a.username}
         </Link>
         {roleLabel(a.role) ? <Pill tone="accent">{roleLabel(a.role)}</Pill> : null}
         {a.slug ? (
-          <Link href={`/${a.slug}`} target="_blank" className="font-mono text-ink-300 underline">
+          <Link href={`/${a.slug}`} target="_blank" className="text-ink-300 underline">
             /{a.slug}
           </Link>
         ) : a.kind !== "staff" ? (

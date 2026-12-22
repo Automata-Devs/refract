@@ -178,7 +178,7 @@ export function CommandMenu({
               }}
               className="h-14 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink-100 outline-none placeholder:text-ink-400"
             />
-            <kbd className="hidden rounded-md border border-white/10 px-1.5 py-0.5 font-mono text-[0.625rem] text-ink-400 sm:block">
+            <kbd className="hidden rounded-md border border-white/10 px-1.5 py-0.5 font-sans text-[0.6875rem] text-ink-400 sm:block">
               Esc
             </kbd>
           </div>
@@ -213,7 +213,7 @@ export function CommandMenu({
                 </span>
                 <span className="min-w-0 flex-1 truncate">{entry.title}</span>
                 {entry.find ? (
-                  <span className="shrink-0 font-mono text-[0.6875rem] text-ink-400">
+                  <span className="shrink-0 text-xs text-ink-400">
                     <span className="sr-only">in </span>
                     {entry.screen}
                   </span>

@@ -96,7 +96,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
                   )}
                 </span>
                 {r.targetType ? (
-                  <span className="font-mono text-xs text-ink-400">
+                  <span className="text-xs text-ink-400">
                     {r.targetType === "user" && r.targetId ? (
                       <Link href={`/admin/users/${r.targetId}`} className="hover:underline">
                         user:{r.targetId.slice(0, 12)}

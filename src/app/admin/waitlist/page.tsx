@@ -54,7 +54,7 @@ export default async function WaitlistPage({ searchParams }: PageProps<"/admin/w
             >
               <div className="min-w-0 flex-1 basis-56">
                 <p className="truncate text-ink-100">{w.email}</p>
-                <p className="truncate font-mono text-xs text-ink-400">
+                <p className="truncate text-xs text-ink-400">
                   {w.username ? `wants @${w.username} · ` : ""}joined {ago(w.createdAt)}
                 </p>
               </div>

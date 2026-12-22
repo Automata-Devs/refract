@@ -473,7 +473,7 @@ function AccessBadges({ data }: { data: unknown }) {
   return tags.map((t) => (
     <span
       key={t}
-      className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[0.6875rem] text-ink-300"
+      className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-xs text-ink-300"
     >
       {t}
     </span>
@@ -583,7 +583,7 @@ function SortableBlock({
           </IconButton>
           <div className="min-w-0 flex-1 px-1">
             {isHeader ? (
-              <p className="truncate text-xs font-medium tracking-wider text-ink-300 uppercase">
+              <p className="truncate text-xs font-medium text-ink-300">
                 <Heading className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />
                 {block.title}
               </p>
@@ -609,7 +609,7 @@ function SortableBlock({
                   <MonitorPlay className="size-3.5 shrink-0 text-ink-400" aria-label="Embed" />
                   <span className="truncate">{block.title || "Embedded media"}</span>
                 </p>
-                <p className="truncate font-mono text-xs text-ink-400">{block.url}</p>
+                <p className="truncate text-xs text-ink-400">{block.url}</p>
               </>
             ) : (
               <>
@@ -634,7 +634,7 @@ function SortableBlock({
                     </span>
                   ) : null}
                 </p>
-                <p className="truncate font-mono text-xs text-ink-400">{block.url}</p>
+                <p className="truncate text-xs text-ink-400">{block.url}</p>
               </>
             )}
           </div>

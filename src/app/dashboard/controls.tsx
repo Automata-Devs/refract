@@ -168,7 +168,7 @@ export function Select<T extends string>({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-xs font-medium tracking-wider text-ink-400 uppercase">{children}</h3>;
+  return <h3 className="text-xs font-medium text-ink-400">{children}</h3>;
 }
 
 /** Labelled range input showing its current value. */
@@ -193,7 +193,7 @@ export function Slider({
     <label className="grid gap-1.5">
       <span className="flex justify-between text-sm font-medium text-ink-200">
         {label}
-        <span className="font-mono text-xs text-ink-400 tabular-nums">
+        <span className="text-xs text-ink-400 tabular-nums">
           {value}
           {unit}
         </span>

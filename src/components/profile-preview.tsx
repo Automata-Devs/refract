@@ -25,7 +25,7 @@ export function ProfilePreview({ className }: { className?: string }) {
         <p className="mt-4 flex items-center gap-1.5 text-lg font-semibold tracking-tight">
           Nova Lin <BadgeCheck className="size-4.5 text-(--accent)" aria-label="Verified" />
         </p>
-        <p className="font-mono text-xs text-ink-400">{siteHost}/nova</p>
+        <p className="text-xs text-ink-400">{siteHost}/nova</p>
         <p className="mt-3 max-w-[17rem] text-sm leading-relaxed text-ink-300">
           Shader artist &amp; indie dev. Building weird little worlds in WebGPU.
         </p>
@@ -43,9 +43,7 @@ export function ProfilePreview({ className }: { className?: string }) {
 
       <div className="mt-6 grid gap-2.5">
         <div className="relative overflow-hidden rounded-(--radius-control) bg-(--accent) p-3.5 text-ink-950">
-          <p className="text-[0.6875rem] font-semibold tracking-wider uppercase opacity-70">
-            Featured
-          </p>
+          <p className="text-xs font-semibold opacity-70">Featured</p>
           <p className="mt-0.5 flex items-center justify-between font-medium">
             Playtest my new game — Driftlight <ArrowUpRight className="size-4" aria-hidden />
           </p>
@@ -60,7 +58,7 @@ export function ProfilePreview({ className }: { className?: string }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium text-ink-100">{title}</span>
-              <span className="block font-mono text-[0.6875rem] text-ink-400">{meta}</span>
+              <span className="block text-xs text-ink-400">{meta}</span>
             </span>
             <ArrowUpRight className="size-4 text-ink-400" aria-hidden />
           </div>

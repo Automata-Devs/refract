@@ -45,7 +45,7 @@ const fmt = (n: number) => n.toLocaleString("en");
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <Glass role="group" aria-label={label} className="grid content-between gap-4 p-4">
-      <p className="font-mono text-[0.6875rem] tracking-[0.14em] text-ink-400 uppercase">{label}</p>
+      <p className="text-xs text-ink-400">{label}</p>
       <div>
         <p className="font-display text-4xl leading-none tracking-tight tabular-nums">{value}</p>
         {hint ? <p className="mt-1.5 text-xs text-ink-400">{hint}</p> : null}

@@ -224,9 +224,7 @@ export default async function DiscordBotPage() {
             <div className="grid gap-5 sm:grid-cols-2">
               {COMMAND_GROUPS.map((g) => (
                 <div key={g.title}>
-                  <h3 className="text-xs font-medium tracking-wider text-ink-400 uppercase">
-                    {g.title}
-                  </h3>
+                  <h3 className="text-xs font-medium text-ink-400">{g.title}</h3>
                   <ul className="mt-2 grid gap-1 text-sm">
                     {g.names.map((n) => {
                       const c = SERVER_COMMANDS.find((x) => x.name === n);

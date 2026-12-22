@@ -57,7 +57,7 @@ export default async function DecisionsPage({ searchParams }: PageProps<"/admin/
               <ActionSummary a={a} username={username} by={by} />
               {appealStatus ? (
                 <p className="text-sm text-ink-300">
-                  Appeal: <Badge>{appealStatus}</Badge>{" "}
+                  Appeal: <Badge>{appealStatus[0]!.toUpperCase() + appealStatus.slice(1)}</Badge>{" "}
                   <Link href="/admin/appeals" className="underline">
                     see appeals
                   </Link>

@@ -197,9 +197,7 @@ export function Editor(props: Props) {
 
       <aside className="hidden xl:block" aria-label="Preview">
         <div className="sticky top-7">
-          <p className="mb-2 font-mono text-[0.6875rem] tracking-[0.16em] text-ink-400 uppercase">
-            Live preview
-          </p>
+          <p className="mb-2 text-xs text-ink-400">Live preview</p>
           <Preview data={previewData} />
         </div>
       </aside>
@@ -220,7 +218,7 @@ export function Editor(props: Props) {
       >
         <div className="mx-auto flex h-full max-w-md flex-col gap-3">
           <div className="flex items-center justify-between">
-            <p className="font-mono text-xs tracking-wider text-ink-400 uppercase">Live preview</p>
+            <p className="text-xs text-ink-400">Live preview</p>
             <Button variant="ghost" size="sm" onClick={() => dialog.current?.close()}>
               <X className="size-4" aria-hidden />
               Close
