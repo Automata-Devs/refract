@@ -1,4 +1,4 @@
-// Proposal, not used by the bot yet: solid white icons in the way Discord draws its own. One chunky
+// Proposal, not used by the bot yet: solid icons in the way Discord draws its own, lit through a prism. One chunky
 // shape on a 24 grid with the detail cut out of it. Under each sits the same outline in dark grey,
 // so the cut-outs and edge stay clear in the light theme and disappear into the dark one.
 //
@@ -45,6 +45,7 @@ export const ICONS = {
     c: [["M8.200 12l2.700 2.700 5-5.400", 2.4]],
   },
   ban: {
+    x: -1.6,
     // The hammer: a flat face, a curved claw, and the handle set off by a gap.
     f: [
       "M5 2.600h7.600c4 0 7 1.800 8.300 5.300.200.600-.400 1.100-.950.850-1.750-.850-3.400-1.100-5.150-1.050v.300a1.400 1.400 0 0 1-1.400 1.400H5A1.800 1.800 0 0 1 3.200 7.600V4.400A1.800 1.800 0 0 1 5 2.600Z",
@@ -53,6 +54,7 @@ export const ICONS = {
     t: "rotate(-38 12 12) translate(1.200 -.300)",
   },
   kick: {
+    x: 3.6,
     f: [
       "M5.500 2.400h5.300a1.500 1.500 0 0 1 1.500 1.500v4H11a4.100 4.100 0 0 0 0 8.200h1.300v4a1.500 1.500 0 0 1-1.500 1.500H5.500a3 3 0 0 1-3-3V5.400a3 3 0 0 1 3-3Z",
     ],
@@ -60,7 +62,7 @@ export const ICONS = {
   },
   timeout: {
     f: [
-      "M6.700 5.200h10.600c0 3.300-1.300 5-3.300 6.800 2 1.800 3.300 3.500 3.300 6.800H6.700c0-3.300 1.300-5 3.300-6.800-2-1.800-3.300-3.500-3.300-6.800Z",
+      "M6.700 4.200h10.600v1c0 3.300-1.300 5-3.300 6.800 2 1.800 3.300 3.500 3.300 6.800v1H6.700v-1c0-3.300 1.300-5 3.300-6.800-2-1.800-3.300-3.500-3.300-6.800Z",
     ],
     k: [["M5.600 3.600h12.800M5.600 20.400h12.800", 2.7]],
     cf: ["M9.300 17.900c.200-1.500 1.300-2.500 2.700-3.700 1.400 1.200 2.500 2.200 2.700 3.700Z"],
@@ -85,8 +87,8 @@ export const ICONS = {
   },
   add: { f: [DISC], c: [["M12 7.400v9.200M7.400 12h9.200", 2.5]] },
   remove: { f: [DISC], c: [["M7.400 12h9.200", 2.5]] },
-  join: { f: [HEAD, BODY], k: [["M18.700 14v7M15.200 17.500h7", 2.5]] },
-  leave: { f: [HEAD, BODY], k: [["M15.200 17.500h7", 2.5]] },
+  join: { x: -2.4, f: [HEAD, BODY], k: [["M18.700 14v7M15.200 17.500h7", 2.5]] },
+  leave: { x: -2.4, f: [HEAD, BODY], k: [["M15.200 17.500h7", 2.5]] },
   ticket: {
     f: [
       "M4.700 4.700h14.600a2.700 2.700 0 0 1 2.700 2.700v1.700a.8.8 0 0 1-.6.770 2.200 2.200 0 0 0 0 4.260.8.8 0 0 1 .6.770v1.700a2.700 2.700 0 0 1-2.700 2.700H4.700A2.700 2.700 0 0 1 2 16.600v-1.700a.8.8 0 0 1 .6-.770 2.200 2.200 0 0 0 0-4.260A.8.8 0 0 1 2 9.100V7.400a2.700 2.700 0 0 1 2.700-2.700Z",
@@ -140,17 +142,24 @@ const EDGE = "#2b2d31";
 const stroke = ([d, w], color, extra = 0) =>
   `<path d="${d}" stroke="${color}" stroke-width="${w + extra}"/>`;
 
+/** Refract's violet, a step lighter so it stays bright on Discord's dark theme and on its buttons. */
+const VIOLET = "#b3a6ff";
+
+/**
+ * The twist: every icon is lit through a prism. Past one slanted line, at the same angle in all of
+ * them, white turns to violet. `x` moves the line where the middle isn't the best place for it.
+ */
 export function svg(name, icon) {
-  const { f = [], k = [], c = [], cf = [], t = "" } = icon;
+  const { f = [], k = [], c = [], cf = [], t = "", x = 0 } = icon;
   const E = 1.5;
+  const place = `translate(12 12) scale(.96) translate(-12 -12) ${t}`;
   const under =
     f.map((d) => `<path d="${d}" fill="${EDGE}" stroke="${EDGE}" stroke-width="${E}"/>`).join("") +
     k.map((s) => stroke(s, EDGE, E)).join("");
-  const solid =
+  const shape =
     f.map((d) => `<path d="${d}" fill="#fff"/>`).join("") +
-    k.map((s) => stroke(s, "#fff")).join("");
-  const cut =
+    k.map((s) => stroke(s, "#fff")).join("") +
     c.map((s) => stroke(s, "#000")).join("") +
     cf.map((d) => `<path d="${d}" fill="#000"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><mask id="${name}" maskUnits="userSpaceOnUse" x="-6" y="-6" width="36" height="36"><rect x="-6" y="-6" width="36" height="36" fill="#fff"/>${cut}</mask><g transform="translate(12 12) scale(.96) translate(-12 -12) ${t}">${under}<g mask="url(#${name})">${solid}</g></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><mask id="${name}" maskUnits="userSpaceOnUse" x="-6" y="-6" width="36" height="36"><g transform="${place}">${shape}</g></mask><g transform="${place}">${under}</g><g mask="url(#${name})"><path d="M-6 -6H30V30H-6Z" fill="#fff"/><path d="M${17.1 + x} -6H40V30H${6.9 + x}Z" fill="${VIOLET}"/></g></svg>`;
 }
