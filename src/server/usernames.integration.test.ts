@@ -21,7 +21,7 @@ vi.mock("@/server/session", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
-describe("username length by plan", async () => {
+describe.skipIf(!hasDb)("username length by plan", async () => {
   const { lengthProblem, usernameMax } = await import("./usernames");
 
   it("gives free accounts 20 characters and Refract Prism 50", () => {
