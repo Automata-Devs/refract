@@ -18,7 +18,9 @@ const live = {
   TURNSTILE_SECRET_KEY: "secret",
 };
 const answer = (body: unknown, status = 200) =>
-  vi.fn(async (_url: string, _init: RequestInit) => Response.json(body, { status }));
+  vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+    Response.json(body, { status }),
+  );
 
 describe("isHuman", () => {
   beforeEach(() => {
