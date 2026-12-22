@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, mix, readableOn } from "./color";
+import { contrast, mix, readableOn, readableQuiet } from "./color";
 
 describe("colours", () => {
   it("measures contrast the WCAG way", () => {
@@ -20,5 +20,15 @@ describe("colours", () => {
   it("mixes", () => {
     expect(mix("#000000", "#ffffff", 0.5)).toBe("#808080");
     expect(mix("#102030", "#ffffff", 0)).toBe("#102030");
+  });
+
+  it("keeps quiet text as it is where it's readable, and strengthens it where it isn't", () => {
+    expect(readableQuiet("#a0a7b1", "#ebecee", ["#0b0c0e"])).toBe("#a0a7b1");
+    expect(readableQuiet("#a0a7b1", "#ebecee", [])).toBe("#a0a7b1");
+    const tone = readableQuiet("#a0a7b1", "#ebecee", ["#7c2d12", "#3b0764"]);
+    expect(tone).not.toBe("#a0a7b1");
+    expect(contrast(tone, "#7c2d12")).toBeGreaterThanOrEqual(4.6);
+    // Nothing between the two is enough: the full text colour is the best there is.
+    expect(readableQuiet("#888888", "#999999", ["#808080"])).toBe("#999999");
   });
 });

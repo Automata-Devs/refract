@@ -517,7 +517,7 @@ test("register → verify → build page → publish → visit → click → del
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log in" }).first()).toBeVisible();
   await page.goto("/login");
   await page.getByLabel("Email or username").fill(username);
   await page.getByLabel("Password").fill(password);

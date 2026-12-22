@@ -322,7 +322,7 @@ function TileLink({ block: b, theme, preview, size }: LinkProps & { size: Placed
         <span
           className={cn(
             "mt-0.5 block truncate text-xs",
-            look.image ? "text-white/85" : filled ? "opacity-85" : "text-(--p-faint)",
+            look.image ? "text-white/85" : filled ? "opacity-(--p-dim)" : "text-(--p-faint)",
           )}
         >
           {sub}
@@ -376,7 +376,7 @@ function ButtonLink({
             "block font-medium",
             big
               ? "p-headline text-[clamp(1.25rem,5.5cqw,1.75rem)] leading-tight break-words"
-              : "truncate",
+              : "line-clamp-2 leading-snug break-words",
           )}
         >
           <Title block={b} />
@@ -384,8 +384,10 @@ function ButtonLink({
         {!quiet && (!b.featured || look.note) ? (
           <span
             className={cn(
-              "block truncate text-xs",
-              filled ? "opacity-85" : "text-(--p-faint)",
+              "text-xs",
+              // A line they wrote may wrap; an address is recognisable from its start.
+              look.note && !lock ? "line-clamp-2 break-words" : "block truncate",
+              filled ? "opacity-(--p-dim)" : "text-(--p-faint)",
               big && "mt-0.5",
             )}
           >
@@ -424,7 +426,7 @@ function RuledLink({ block: b, preview }: LinkProps) {
         <span className="p-headline block text-[clamp(1.5rem,7.5cqw,2.5rem)] leading-[1.02] break-words">
           <Title block={b} />
         </span>
-        <span className="mt-1 block truncate text-sm opacity-85">{sub}</span>
+        <span className="mt-1 block truncate text-sm opacity-(--p-dim)">{sub}</span>
       </span>
       {lock ? (
         <Lock className="size-5 shrink-0" aria-hidden />

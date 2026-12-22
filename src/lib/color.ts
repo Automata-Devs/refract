@@ -28,3 +28,12 @@ export function mix(a: string, b: string, amount: number) {
     )
     .join("")}`;
 }
+
+/** `quiet`, moved towards `text` just far enough to be readable as small text on all `grounds`. */
+export function readableQuiet(quiet: string, text: string, grounds: string[]) {
+  for (let step = 0; step < 10; step++) {
+    const tone = mix(quiet, text, step / 10);
+    if (grounds.every((g) => contrast(tone, g) >= 4.6)) return tone;
+  }
+  return text;
+}

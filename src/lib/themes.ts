@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { patternSwatch } from "./pattern";
-import { readableOn } from "./color";
+import { contrast, mix, readableOn, readableQuiet } from "./color";
 import { themeSchema, type Theme } from "./validation/theme";
 
 /** Starting points. Picking a preset copies its values; users can then tweak any of them. */
@@ -833,6 +833,14 @@ export function nameEms(name: string, theme: Theme) {
 }
 
 /** Layouts where the name is the picture: always set in the heading font's own weight. */
+/** The colours text can end up on, as far as they're known: scenes, images and videos aren't. */
+function groundsOf({ background: b, button, accent }: Theme) {
+  const page = b.type === "solid" || b.type === "pattern" ? [b.color] : [];
+  if (b.type === "gradient") page.push(b.from, b.to);
+  // Tinted buttons sit on the page with a little of the accent mixed in.
+  return button === "solid" ? page.flatMap((c) => [c, mix(c, accent, 0.14)]) : page;
+}
+
 const POSTERS = new Set<Theme["style"]["layout"]>(["poster", "cover"]);
 
 /**
@@ -848,13 +856,23 @@ export function themeVars(theme: Theme): CSSProperties {
   const own = style.text;
   const tint = (n: number) => `color-mix(in oklab, ${own} ${n}%, transparent)`;
   const text = own ?? (light ? "#111418" : "#ebecee");
+  const grounds = groundsOf(theme);
+  const quiet = (tone: string, share: number) => {
+    if (!own) return readableQuiet(tone, text, grounds);
+    let n = share;
+    while (n < 100 && grounds.some((g) => contrast(mix(g, own, n / 100), g) < 4.6)) n += 4;
+    return tint(Math.min(n, 100));
+  };
+  const onAccent = readableOn(theme.accent);
   return {
     "--accent": theme.accent,
-    "--on-accent": readableOn(theme.accent),
+    "--on-accent": onAccent,
+    // The second line on a filled button steps back only where it stays readable.
+    "--p-dim": contrast(mix(theme.accent, onAccent, 0.85), theme.accent) >= 4.5 ? 0.85 : 1,
     "--p-text": text,
     "--p-inverse": readableOn(text),
-    "--p-muted": own ? tint(84) : light ? "#454d58" : "#b1b7c0",
-    "--p-faint": own ? tint(72) : light ? "#535a64" : "#a0a7b1",
+    "--p-muted": quiet(light ? "#454d58" : "#b1b7c0", 84),
+    "--p-faint": quiet(light ? "#535a64" : "#a0a7b1", 72),
     "--p-surface": light ? `rgb(255 255 255 / ${alpha + 0.17})` : `rgb(12 14 17 / ${alpha})`,
     "--p-item": own ? tint(8) : light ? "rgb(255 255 255 / 0.7)" : "rgb(255 255 255 / 0.045)",
     "--p-item-hover": own
