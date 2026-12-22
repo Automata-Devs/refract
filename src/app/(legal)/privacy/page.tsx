@@ -69,15 +69,6 @@ export default function PrivacyPage() {
             <td>Until you delete your account</td>
           </tr>
           <tr>
-            <td>Your rating of Refract and the comment with it, if you give one</td>
-            <td>
-              Improving Refract. The stars count in the average on our homepage, without your name;
-              only our team reads the comment
-            </td>
-            <td>Legitimate interest in improving Refract; rating is optional</td>
-            <td>Until you remove the rating or delete your account</td>
-          </tr>
-          <tr>
             <td>
               Bot check when you join the waitlist, create an account, ask for a reset link or a new
               code, write to us without logging in, or enter several wrong passwords: your IP

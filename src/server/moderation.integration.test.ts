@@ -70,6 +70,11 @@ describe.skipIf(!hasDb)("moderation", async () => {
 
   it("files a report against a page and one of its links", async () => {
     const id = await file(linkId);
+    // The queue lists the 100 oldest: put it in front of whatever other tests left behind.
+    await db()
+      .update(report)
+      .set({ createdAt: new Date(0) })
+      .where(eq(report.id, id));
     const open = await moderation.listReports("open");
     expect(open.find((r) => r.id === id)).toMatchObject({
       slug: owner.username,

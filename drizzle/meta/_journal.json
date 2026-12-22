@@ -85,13 +85,6 @@
       "when": 1797931473572,
       "tag": "0011_signup_source",
       "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1797966642350,
-      "tag": "0012_site_rating",
-      "breakpoints": true
     }
   ]
 }

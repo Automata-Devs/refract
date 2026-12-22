@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, QrCode } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ExternalLink, QrCode } from "lucide-react";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { feedbackHref, inEarlyAccess } from "@/config/early-access";
@@ -6,8 +6,8 @@ import { siteHost } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { defaultTheme } from "@/lib/validation/theme";
 import { getStats, type Stats } from "@/server/analytics";
+import { REVIEWS } from "@/config/reviews";
 import { isStaff } from "@/lib/roles";
-import { myRating } from "@/server/ratings";
 import { requireUser } from "@/server/session";
 import { Breakdown, referrerLabel } from "./analytics/breakdown";
 import { TrafficChart } from "./analytics/traffic-chart";
@@ -16,7 +16,6 @@ import { loadEditor } from "./editor-data";
 import { OverviewPreview } from "./overview-preview";
 import { pageData } from "./page-data";
 import { PublishToggle } from "./publish-toggle";
-import { RateRefract } from "./rate-refract";
 
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
@@ -47,7 +46,7 @@ function week(series: Stats["series"]) {
 export default async function OverviewPage() {
   const user = await requireUser();
   const { profile, props } = await loadEditor(user);
-  const [stats, rating] = await Promise.all([getStats(profile.id, 30), myRating(user.id)]);
+  const stats = await getStats(profile.id, 30);
 
   const links = props.blocks.filter((b) => b.type !== "social");
   const steps = [
@@ -222,7 +221,30 @@ export default async function OverviewPage() {
           )}
         </section>
 
-        {rating === undefined ? null : <RateRefract saved={rating} team={isStaff(user.role)} />}
+        {REVIEWS.ask && !isStaff(user.role) ? (
+          <section
+            aria-labelledby="review-heading"
+            className="grid justify-items-start gap-3 border-t border-white/[0.08] pt-6"
+          >
+            <h2 id="review-heading" className="font-medium">
+              How do you like Refract?
+            </h2>
+            <p className="max-w-lg text-sm text-ink-300">
+              Good or bad, tell others on Trustpilot. Reviews are published there under the name you
+              use on Trustpilot, and we can&apos;t change them.
+            </p>
+            <a
+              href={REVIEWS.writeUrl}
+              target="_blank"
+              rel="noopener"
+              className={buttonClass({ variant: "glass", size: "sm" })}
+            >
+              Write a review
+              <ArrowUpRight className="size-3.5" aria-hidden />
+              <span className="sr-only">on Trustpilot (opens in a new tab)</span>
+            </a>
+          </section>
+        ) : null}
 
         {inEarlyAccess() ? (
           <p className="border-t border-white/[0.08] pt-5 text-sm text-ink-300">
