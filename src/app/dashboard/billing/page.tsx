@@ -1,6 +1,7 @@
 import { Check, CircleAlert, PartyPopper } from "lucide-react";
 import type { Metadata } from "next";
 import { BadgeArt } from "@/components/profile/badges";
+import { PrismCompare } from "@/components/site/prism-demo";
 import { PlusTag } from "@/components/plus-tag";
 import { site } from "@/config/site";
 import { billing, formatPrice, PLUS_PERKS } from "@/config/billing";
@@ -132,6 +133,9 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                 {formatPrice(billing.price)}, paid once. No subscription, nothing renews: it&rsquo;s
                 yours for good.
               </p>
+            </div>
+            <div className="max-w-xl py-3">
+              <PrismCompare name={billing.name} />
             </div>
             <Perks />
             <CheckoutButton label={`Get it for ${formatPrice(billing.price)}`} />
