@@ -10,7 +10,6 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -62,8 +61,6 @@ import {
   addEmbed,
   addHeader,
   addLink,
-  reorderLinks,
-  setLinkVisible,
   updateHeader,
   updateLink,
   updateLinkAccess,
@@ -823,10 +820,7 @@ function SortableBlock({
   );
 }
 
-/**
- * The page's blocks. `blocks` is owned by the parent so the live preview sees optimistic changes;
- * on failure the parent's copy is dropped and the server's version shows again.
- */
+/** The page's blocks. The parent owns them, so the live preview shows changes right away. */
 export function BlocksEditor({
   blocks,
   slug,
@@ -835,8 +829,8 @@ export function BlocksEditor({
   onEdit,
   onDraft,
   onDelete,
-  onOptimistic,
-  onRollback,
+  onToggle,
+  onReorder,
 }: {
   blocks: EditorBlock[];
   slug: string;
@@ -846,37 +840,14 @@ export function BlocksEditor({
   onEdit: (id: string | null) => void;
   onDraft: (id: string, patch: Partial<EditorBlock>) => void;
   onDelete: (block: EditorBlock, name: string) => void;
-  onOptimistic: (next: EditorBlock[]) => void;
-  onRollback: () => void;
+  onToggle: (block: EditorBlock) => void;
+  /** `id` goes where `to` is now. */
+  onReorder: (id: string, to: string) => void;
 }) {
-  const pageId = usePageId();
-  const [, start] = useTransition();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-
-  const run = (next: EditorBlock[], fn: () => Promise<ActionResult>) => {
-    onOptimistic(next);
-    start(async () => {
-      const res = await fn();
-      if (!res.ok) {
-        toast.error(res.error);
-        onRollback();
-      }
-    });
-  };
-
-  const reorder = (from: number, to: number) => {
-    if (to < 0 || to >= blocks.length || from === to) return;
-    const next = arrayMove(blocks, from, to);
-    run(next, () =>
-      reorderLinks(
-        pageId,
-        next.map((b) => b.id),
-      ),
-    );
-  };
 
   const title = (id: unknown) => blocks.find((b) => b.id === id)?.title ?? "item";
 
@@ -897,11 +868,7 @@ export function BlocksEditor({
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragEnd={({ active, over }: DragEndEvent) =>
-            over &&
-            reorder(
-              blocks.findIndex((b) => b.id === active.id),
-              blocks.findIndex((b) => b.id === over.id),
-            )
+            over && active.id !== over.id && onReorder(String(active.id), String(over.id))
           }
           accessibility={{
             screenReaderInstructions: {
@@ -931,13 +898,8 @@ export function BlocksEditor({
                   last={i === blocks.length - 1}
                   onEdit={(open) => onEdit(open ? block.id : null)}
                   onDraft={(patch) => onDraft(block.id, patch)}
-                  onToggle={() =>
-                    run(
-                      blocks.map((b) => (b.id === block.id ? { ...b, visible: !b.visible } : b)),
-                      () => setLinkVisible(block.id, !block.visible),
-                    )
-                  }
-                  onMove={(by) => reorder(i, i + by)}
+                  onToggle={() => onToggle(block)}
+                  onMove={(by) => onReorder(block.id, blocks[i + by].id)}
                   onDelete={() => onDelete(block, block.title || "this block")}
                 />
               ))}

@@ -5,7 +5,7 @@ import {
   expectAccessible,
   latestEmailLink,
   verifyByCode,
-  saveChanges,
+  autosaved,
   signupUrl,
 } from "./helpers";
 
@@ -53,12 +53,11 @@ test("auto-mod blocks → report → ban notice → appeal → another moderator
 
     // Auto-mod refuses a clear rule break, on the field, with the reason.
     await me.goto("/dashboard/profile");
-    const bar = me.getByRole("region", { name: "Unsaved changes" });
     await me.getByLabel("Bio").fill("haters can kys");
-    await bar.getByRole("button", { name: "Save changes" }).click();
+    await me.getByLabel("Bio").blur();
     await expect(me.getByText(/aren't allowed|isn't allowed|not allowed/i).first()).toBeVisible();
     await me.getByLabel("Bio").fill("I make music.");
-    await saveChanges(me);
+    await autosaved(me);
 
     // Someone reports the page; a moderator claims it and bans for 3 days.
     await mod2.goto(`/contact?profile=${name}`);

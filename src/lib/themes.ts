@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { patternSwatch } from "./pattern";
-import { luminance, readableOn } from "./color";
+import { readableOn } from "./color";
 import { themeSchema, type Theme } from "./validation/theme";
 
 /** Starting points. Picking a preset copies its values; users can then tweak any of them. */

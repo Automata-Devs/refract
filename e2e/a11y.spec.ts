@@ -5,7 +5,9 @@ import {
   expectAccessible,
   latestEmailLink,
   verifyByCode,
+  autosaved,
   saveChanges,
+  addElse,
   signupUrl,
   toastOf,
 } from "./helpers";
@@ -28,6 +30,7 @@ const PUBLIC_PAGES = [
   "/contact",
   "/contact?profile=someone",
   "/this-page-does-not-exist",
+  "/nor/does/this-one",
 ];
 
 for (const path of PUBLIC_PAGES) {
@@ -55,6 +58,22 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await expectAccessible(page, "check your inbox");
   await verifyByCode(page, email);
+  // Guided setup, step by step.
+  await expect(page).toHaveURL(/\/onboarding\/setup/);
+  await expectAccessible(page, "setup: you");
+  await page.getByLabel("Display name").fill("Ada");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Paste a link").fill("github.com/refract-e2e");
+  await page.getByLabel("Paste a link").press("Enter");
+  await expect(page.getByRole("list", { name: "Your links" })).toContainText("GitHub");
+  await expectAccessible(page, "setup: links");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Pick a look" })).toBeVisible();
+  await expectAccessible(page, "setup: look");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Ready to publish?" })).toBeVisible();
+  await expectAccessible(page, "setup: publish");
+  await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
 
   await page.goto("/dashboard/links");
@@ -88,6 +107,10 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     }
     await page.getByRole("radio", { name: /My themes/ }).click();
     await expectAccessible(page, `my themes @${width}`);
+    for (const tab of ["Colour", "Text", "Layout", "Buttons", "Motion", "Extras"]) {
+      await page.getByRole("tab", { name: tab }).click();
+      await expectAccessible(page, `appearance: ${tab} @${width}`);
+    }
     if (width < 1024) {
       await page.getByRole("button", { name: "Open menu" }).click();
       await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
@@ -120,14 +143,14 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await expect(palette.getByRole("option", { selected: true })).toContainText("Cursor trail");
   await box.press("Enter");
   await expect(page).toHaveURL(/\/dashboard\/appearance$/);
-  await expect(page.getByRole("tab", { name: "Effects" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Motion" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("[data-search-hit]")).toBeVisible();
   await expect(page.locator("[data-search-hit]")).toContainText("Cursor trail");
   const trail = page.getByRole("combobox", { name: "Cursor trail" });
   await expect(trail).toBeInViewport();
   await expect(trail).toBeFocused();
   await trail.selectOption("Comet");
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await autosaved(page);
   await page.keyboard.press("Control+k");
   await box.fill("nothing like this");
   await expect(palette).toContainText("Nothing matches");
@@ -145,15 +168,16 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
     await page.goto("/dashboard/links");
     await page.getByRole("button", { name: "Edit Portfolio" }).click();
     const form = page.getByRole("region", { name: "Links" });
+    await form.getByText("Schedule, protect and track").click();
     await form.getByRole("radio", { name: "Password" }).click();
-    // The save bar can sit over the switches, so click them directly rather than by position.
+    // The phone's bottom bar can sit over the switches, so click them directly.
     await form.getByRole("switch", { name: /Click limit/ }).dispatchEvent("click");
     await form.getByRole("switch", { name: /Campaign tags/ }).dispatchEvent("click");
     await expect(form.getByRole("switch", { name: /Campaign tags/ })).toBeChecked();
     await form.getByRole("button", { name: "Generate" }).click();
     await form.getByRole("radio", { name: "Symbol" }).click();
     await expect(form.getByRole("radiogroup", { name: "Symbol" })).toBeVisible();
-    // Tall enough that nothing is half under the phone's fixed top bar or the save bar, which the
+    // Tall enough that nothing is half under the phone's fixed bars, which the
     // tap-size rule would count as a small button.
     await page.setViewportSize({ width, height: 3000 });
     await expectAccessible(page, `link access @${width}`);
@@ -167,19 +191,19 @@ test("signed-in screens have no detectable accessibility violations", async ({ p
   await page.getByRole("region", { name: "Links" }).getByRole("radio", { name: "Emoji" }).click();
   await page.getByLabel("Emoji").fill("🎧");
   await page.getByRole("region", { name: "Links" }).getByLabel("Password").fill("hunter22");
-  await saveChanges(page);
+  await page.getByRole("button", { name: "Save link" }).click();
+  await expect(toastOf(page, "Link saved.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Password");
-  await page.getByRole("button", { name: "Import links" }).click();
+  await addElse(page, "Import links");
   await page.getByLabel("Your page on another service").fill("example.com/me");
   await page.getByRole("button", { name: "Find links" }).click();
   await expect(page.getByText(/one of the services listed below/)).toBeVisible();
   await expectAccessible(page, "link import");
   await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
+  await details.getByText("View count, UID, 18+ and branding").click();
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
-  await expectAccessible(page, "unsaved changes bar");
-  await saveChanges(page);
-  await expectAccessible(page, "toast");
+  await autosaved(page);
   await page.goto(`/${username}`);
   await expect(page.getByRole("dialog", { name: "Sensitive content" })).toBeVisible();
   await expectAccessible(page, "sensitive content screen");

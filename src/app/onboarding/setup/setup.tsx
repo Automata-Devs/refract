@@ -49,9 +49,10 @@ export function Setup({
     { details: page.details, extras: page.extras, theme: page.theme },
     pageId,
     page.plus,
+    page.blocks,
   );
   const { details, theme } = draft;
-  const { content, shown, remove } = useBlocks(page);
+  const { content, shown, remove } = useBlocks(page, draft.order);
   const [audience, setAudience] = useState<Audience | "all">("all");
   const [unnamed, setUnnamed] = useState(false);
   const [publishing, startPublish] = useTransition();

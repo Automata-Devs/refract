@@ -58,7 +58,7 @@ export async function verifyByCode(page: Page, email: string, after = 0) {
   await page.getByRole("button", { name: "Verify email" }).click();
   // Fail with the page's own message if the code was refused.
   await Promise.race([
-    page.waitForURL(/\/dashboard/),
+    page.waitForURL(/\/(dashboard|onboarding)/),
     page
       .locator("form [role=alert]")
       .first()
@@ -115,6 +115,18 @@ export function totp(key: string, now = Date.now()) {
   const h = createHmac("sha1", secret).update(counter).digest();
   const o = h[h.length - 1] & 15;
   return ((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
+}
+
+/** The page editor saves by itself: leaves the field being typed in, then waits for "Saved". */
+export async function autosaved(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(page.locator("header").getByRole("status")).toHaveText("Saved");
+}
+
+/** Opens one of the things that can be added besides a link. */
+export async function addElse(page: Page, what: string) {
+  await page.getByRole("button", { name: /add something else|start with something else/i }).click();
+  await page.getByRole("button", { name: new RegExp(`^${what}`) }).click();
 }
 
 /** Saves from the unsaved-changes bar and waits for it to go away. */

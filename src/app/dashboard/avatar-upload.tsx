@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageUp, Trash2 } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { removeAvatar, uploadAvatar } from "./actions";

@@ -7,6 +7,8 @@ import {
   latestEmailLink,
   verifyByCode,
   signupUrl,
+  autosaved,
+  addElse,
   saveChanges,
   toastOf,
   totp,
@@ -32,7 +34,7 @@ async function go(page: Page, screen: "Overview" | "Profile" | "Links" | "Appear
     .getByRole("link", { name: screen, exact: true })
     .click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    screen === "Overview" ? "Hi," : screen,
+    screen === "Overview" ? "Hi," : screen === "Share" ? /share/i : screen,
   );
 }
 
@@ -82,9 +84,12 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByRole("button", { name: "Verify email" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /code isn't right/i })).toBeVisible();
   await verifyByCode(page, email);
+  // New accounts start in the guided setup; it can be skipped.
+  await expect(page).toHaveURL(/\/onboarding\/setup$/);
+  await expect(page.getByRole("heading", { name: "Start with you" })).toBeVisible();
+  await page.getByRole("link", { name: "Skip setup" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Hi,");
-  await expect(page.getByRole("region", { name: "Setup" })).toContainText("0/6");
 
   // Signing up again with the same email says it's taken. (Sign-ups are limited to 3 a minute.)
   await neon(process.env.DATABASE_URL!).query(
@@ -108,9 +113,13 @@ test("register → verify → build page → publish → visit → click → del
   await extras.getByLabel("Pronouns").fill("they/them");
   await extras.getByRole("button", { name: "Use 🎧" }).click();
   await extras.getByLabel("Status text").fill("Testing things");
-  // Both cards are saved together from the bar.
-  await saveChanges(page);
-  await expect(toastOf(page, "Changes saved.")).toBeVisible();
+  await autosaved(page);
+  // Undo takes the last change back, and redo returns it.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(extras.getByLabel("Status text")).not.toHaveValue("Testing things");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(extras.getByLabel("Status text")).toHaveValue("Testing things");
+  await autosaved(page);
 
   await go(page, "Links");
   // Add two links back to back without waiting: the second must not be lost to the first's refresh.
@@ -139,31 +148,39 @@ test("register → verify → build page → publish → visit → click → del
     page.getByRole("list", { name: "Your links" }).getByRole("listitem").first(),
   ).toContainText("Second link");
 
+  // Moving a link can be undone too.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    page.getByRole("list", { name: "Your links" }).getByRole("listitem").first(),
+  ).toContainText("First link");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await autosaved(page);
+
   // Section header, then feature a link.
-  await page.getByRole("button", { name: "Add section header" }).click();
+  await addElse(page, "Section title");
   await page.getByLabel("Header text").fill("Elsewhere");
   await page.getByRole("button", { name: "Add header" }).click();
   await expect(page.getByRole("list", { name: "Your links" }).getByRole("listitem")).toHaveCount(3);
   await page.getByRole("button", { name: "Edit First link" }).click();
   await page.getByRole("switch", { name: /Feature this link/ }).check({ force: true });
-  await saveChanges(page);
+  await page.getByRole("button", { name: "Save link" }).click();
   await expect(page.getByLabel("Featured")).toBeVisible();
 
   // Creator tools: a password, a click limit, a short link and campaign tags on one link.
   const code = `e2e-${Date.now().toString(36)}`;
   await page.getByRole("button", { name: "Edit First link" }).click();
   const linkForm = page.getByRole("region", { name: "Links" });
+  await linkForm.getByText("Schedule, protect and track").click();
   await linkForm.getByRole("radio", { name: "Password" }).click();
   await linkForm.getByLabel("Password").fill("abc");
   await linkForm.getByRole("switch", { name: /Click limit/ }).check({ force: true });
   await linkForm.getByLabel("Clicks allowed").fill("5");
   await linkForm.getByLabel("Short link").fill(code);
   await linkForm.getByRole("switch", { name: /Campaign tags/ }).check({ force: true });
-  const bar = page.getByRole("region", { name: "Unsaved changes" });
-  await bar.getByRole("button", { name: "Save changes" }).click();
+  await linkForm.getByRole("button", { name: "Save link" }).click();
   await expect(linkForm.getByText("Use at least 4 characters")).toBeVisible();
   await linkForm.getByLabel("Password").fill("hunter22");
-  await saveChanges(page);
+  await linkForm.getByRole("button", { name: "Save link" }).click();
   const firstRow = page.getByRole("list", { name: "Your links" }).getByRole("listitem").filter({
     hasText: "First link",
   });
@@ -182,24 +199,25 @@ test("register → verify → build page → publish → visit → click → del
   expect(media.headers()["content-type"]).toMatch(/^image\/(webp|jpeg)$/);
   expect(media.headers()["content-security-policy"]).toContain("sandbox");
 
-  // Appearance: preview updates before saving; the public page only after.
+  // Appearance: picking a look shows it in the preview and saves it.
   await go(page, "Appearance");
-  await page.getByRole("button", { name: /Paper/ }).click();
-  await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeVisible();
-  await saveChanges(page);
+  const themes = page.getByRole("region", { name: "Themes" });
+  await themes.getByRole("radio", { name: "Everyone" }).click();
+  await themes.getByRole("button", { name: "Paper", exact: true }).click();
+  await autosaved(page);
 
   // Keep the look as a named theme, switch away, then bring it back.
-  const themes = page.getByRole("region", { name: "Themes" });
   await themes.getByRole("radio", { name: /My themes/ }).click();
   await themes.getByLabel("Save the current look").fill("Paper days");
   await themes.getByRole("button", { name: "Save theme" }).click();
   await expect(themes.getByRole("button", { name: "Apply Paper days" })).toBeVisible();
   await themes.getByRole("radio", { name: /Templates/ }).click();
-  await themes.getByRole("button", { name: "Neon" }).click();
-  await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeVisible();
+  const neonLook = themes.getByRole("button", { name: "Neon", exact: true });
+  await neonLook.click();
+  await expect(neonLook).toHaveAttribute("aria-pressed", "true");
   await themes.getByRole("radio", { name: /My themes/ }).click();
   await themes.getByRole("button", { name: "Apply Paper days" }).click();
-  await expect(page.getByRole("region", { name: "Unsaved changes" })).toBeHidden();
+  await autosaved(page);
 
   // The Share screen shows the share card and a QR code.
   await go(page, "Share");
@@ -272,7 +290,7 @@ test("register → verify → build page → publish → visit → click → del
   await page.getByLabel("Profile link").fill("github.com/refract-e2e");
   await page.getByRole("button", { name: "Add icon" }).click();
   await expect(page.getByRole("list", { name: "Your social icons" })).toContainText("GitHub");
-  await page.getByRole("button", { name: "Add video or music" }).click();
+  await addElse(page, "Video or music");
   await page.getByLabel("Video or music link").fill("https://example.com/not-a-video");
   await page.getByRole("button", { name: "Add embed" }).click();
   await expect(page.getByText(/Paste a link to a YouTube/)).toBeVisible();
@@ -282,17 +300,17 @@ test("register → verify → build page → publish → visit → click → del
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Trailer");
 
   // Content blocks: formatted text, an uploaded image and an FAQ.
-  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await addElse(page, "Text");
   await page.getByLabel("Text", { exact: true }).fill("Made with **care**");
   await page.getByRole("button", { name: "Add block" }).click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("Made with");
-  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await addElse(page, "Image");
   await page.getByLabel("Image file").setInputFiles("e2e/fixtures/avatar.png");
   await expect(page.getByRole("button", { name: "Replace" })).toBeVisible();
   await page.getByLabel("Description for screen readers").fill("A test pattern");
   await page.getByRole("button", { name: "Add block" }).click();
   await expect(page.getByRole("list", { name: "Your links" })).toContainText("A test pattern");
-  await page.getByRole("button", { name: "FAQ", exact: true }).click();
+  await addElse(page, "FAQ");
   await page.getByLabel("Question 1", { exact: true }).fill("Is this a test?");
   await page.getByLabel("Answer 1", { exact: true }).fill("Yes, *very* much.");
   await page.getByRole("button", { name: "Add block" }).click();
@@ -431,13 +449,12 @@ test("register → verify → build page → publish → visit → click → del
   await page.goto("/dashboard/appearance");
   await page.getByRole("tab", { name: "Layout" }).click();
   await page.getByRole("radio", { name: /Bento/ }).click();
-  await page.getByRole("tab", { name: "Media & entry" }).click();
-  // The save bar can sit over the switch, so click it directly rather than by position.
+  await page.getByRole("tab", { name: "Extras" }).click();
   const enter = page.getByRole("switch", { name: "Show an enter screen" });
   await enter.dispatchEvent("click");
   await expect(enter).toBeChecked();
   await page.getByLabel("Text", { exact: true }).fill("Come on in");
-  await saveChanges(page);
+  await autosaved(page);
   const guest = await browser.newPage();
   await guest.goto(`/${username}`);
   await expect(guest.locator("[data-layout=bento]")).toBeVisible();
@@ -464,8 +481,9 @@ test("register → verify → build page → publish → visit → click → del
   // A page marked sensitive asks visitors to confirm their age first.
   await page.goto("/dashboard/profile");
   const details = page.getByRole("region", { name: "Details and live status" });
+  await details.getByText("View count, UID, 18+ and branding").click();
   await details.getByRole("switch", { name: /Sensitive content/ }).check({ force: true });
-  await saveChanges(page);
+  await autosaved(page);
   const adult = await browser.newPage();
   await adult.goto(`/${username}`);
   const warning = adult.getByRole("dialog", { name: "Sensitive content" });
@@ -528,6 +546,7 @@ test("password reset and two-step login", async ({ page }, info) => {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await verifyByCode(page, email);
+  await page.getByRole("link", { name: "Skip setup" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/$/);

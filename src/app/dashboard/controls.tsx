@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { onRadioKeys } from "@/components/ui/radio-keys";
 import { cn } from "@/lib/cn";
@@ -292,7 +292,7 @@ export function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="accent-(--accent)"
+        className="h-6 accent-(--accent)"
       />
     </label>
   );

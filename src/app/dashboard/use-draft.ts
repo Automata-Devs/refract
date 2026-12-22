@@ -2,16 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/lib/action-result";
+import { inOrder } from "@/lib/in-order";
 import { withoutPlus } from "@/lib/plus";
 import type { ProfileExtras } from "@/lib/validation/details";
 import type { Theme } from "@/lib/validation/theme";
 import { toast } from "@/components/ui/toast";
-import { saveExtras, saveProfileDetails, saveTheme } from "./actions";
+import { reorderLinks, saveExtras, saveProfileDetails, saveTheme } from "./actions";
 import type { Details } from "./profile-details-form";
 
-export type Draft = { details: Details; extras: ProfileExtras; theme: Theme };
+export type Draft = {
+  details: Details;
+  extras: ProfileExtras;
+  theme: Theme;
+  /** Ids of the links and other blocks, top to bottom. Social icons aren't in it. */
+  order: string[];
+};
 type Part = keyof Draft;
-const PARTS: Part[] = ["details", "extras", "theme"];
+const PARTS: Part[] = ["details", "extras", "theme", "order"];
 
 /** What the page's owner sees about their changes. */
 export type SaveStatus = "saved" | "typing" | "saving" | "failed";
@@ -48,13 +55,20 @@ function changed(a: object, b: object, path = "", depth = 0): string {
  * itself. Looks and switches save a moment after the last change. Text saves once the field is
  * left, because half-typed words would be checked by moderation as if they were meant.
  */
-export function useDraft(initial: Draft, pageId: string, plus: boolean) {
+export function useDraft(
+  initial: Omit<Draft, "order">,
+  pageId: string,
+  plus: boolean,
+  /** The page's blocks as the server has them now, links added since the editor opened included. */
+  stored: { id: string; type: string }[],
+) {
+  const listed = stored.filter((b) => b.type !== "social");
   const [history, setHistory] = useState({
     past: [] as Draft[],
-    now: initial,
+    now: { ...initial, order: listed.map((b) => b.id) } as Draft,
     future: [] as Draft[],
   });
-  const [saved, setSaved] = useState(initial);
+  const [saved, setSaved] = useState(history.now);
   const [typing, setTyping] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<Draft | null>(null);
@@ -81,7 +95,7 @@ export function useDraft(initial: Draft, pageId: string, plus: boolean) {
       const at = Date.now();
       const join = !how.step && key === step.current.key && at - step.current.at < SAME_STEP_MS;
       step.current = { key, at };
-      setTyping(isText(document.activeElement));
+      setTyping(!how.step && isText(document.activeElement));
       setHistory((h) => ({
         past: join ? h.past : [...h.past, h.now].slice(-HISTORY),
         now: { ...h.now, ...patch },
@@ -111,6 +125,11 @@ export function useDraft(initial: Draft, pageId: string, plus: boolean) {
       details: () => saveProfileDetails(pageId, draft.details),
       extras: () => saveExtras(pageId, draft.extras),
       theme: () => saveTheme(pageId, draft.theme),
+      order: () =>
+        reorderLinks(
+          pageId,
+          inOrder(listed, draft.order).map((b) => b.id),
+        ),
     };
     setSaving(true);
     const results = await Promise.all(
@@ -136,7 +155,7 @@ export function useDraft(initial: Draft, pageId: string, plus: boolean) {
     setFailed(problem ? now : null);
     setSaving(false);
     if (problem) toast.error(problem);
-  }, [now, pageId, pending, savable]);
+  }, [now, pageId, pending, savable, listed]);
 
   // The newest save, for the timers and page events below.
   const latest = useRef({ save, dirty });

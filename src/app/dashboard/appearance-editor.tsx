@@ -790,7 +790,7 @@ export function AppearanceEditor({
             <button
               type="button"
               onClick={onEntrance}
-              className="rounded text-sm text-ink-300 underline decoration-white/25 underline-offset-4 hover:text-ink-100"
+              className="min-h-9 rounded text-sm text-ink-300 underline decoration-white/25 underline-offset-4 hover:text-ink-100"
             >
               Play again
             </button>

@@ -59,6 +59,7 @@ export function Editor(props: EditorData) {
     { details: props.details, extras: props.extras, theme: props.theme },
     pageId,
     props.plus,
+    props.blocks,
   );
   const { details, extras, theme } = draft;
 
@@ -68,7 +69,10 @@ export function Editor(props: EditorData) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
 
-  const { content, socials, shown, editing, setEditing, remove, list } = useBlocks(props);
+  const { content, socials, shown, editing, setEditing, remove, moved, list } = useBlocks(
+    props,
+    draft.order,
+  );
 
   function changeTheme(next: Theme, how?: { step?: boolean }) {
     const change = () => edit({ theme: next }, how);
@@ -203,6 +207,7 @@ export function Editor(props: EditorData) {
           <>
             <BlocksEditor
               {...list}
+              onReorder={(id, to) => edit({ order: moved(id, to) }, { step: true })}
               blocks={content}
               slug={props.slug}
               tiles={theme.style.layout === "bento"}
