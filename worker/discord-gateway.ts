@@ -14,6 +14,7 @@ import {
   type Payload,
   type Session,
 } from "../src/lib/discord-gateway";
+import { relay, type Back } from "../src/lib/gateway-relay";
 import { Bot, type BotEnv } from "./bot/bot";
 import { syncAutomod } from "./bot/automod";
 import { ticketPanel } from "./bot/tickets";
@@ -182,6 +183,11 @@ export class DiscordGateway extends DurableObject<Env> {
   /** A button, form or server command from the site's interactions endpoint. */
   async interaction(i: unknown): Promise<Reply> {
     return this.bot.interaction(i as Interaction);
+  }
+
+  /** Another bot's connection, which only shares this object's time in memory (gateway-relay.ts). */
+  async relay(discord: string, back: Back): Promise<void> {
+    await relay(discord, back);
   }
 
   /** The watchdog: re-arms itself, reconnects when the connection is gone, and runs timers. */
