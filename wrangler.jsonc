@@ -35,6 +35,7 @@
   // One DiscordGateway keeps the Discord app online (see worker/discord-gateway.ts). Its outgoing
   // connection can't hibernate, so it's in memory around the clock: about 11,000 of the Free
   // plan's 13,000 Durable Object GB-seconds a day. The cron makes sure it's running.
+  // It also carries the connection of the account's Nova AI bot (see worker/gateway-relay.ts).
   "triggers": { "crons": ["*/5 * * * *"] },
   // Workers AI for auto-moderation (Llama Guard for text, a vision model for uploads). Billed per
   // use beyond the free daily allowance; nothing is kept by Cloudflare.

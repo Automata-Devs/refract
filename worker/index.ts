@@ -4,10 +4,11 @@ import { default as nextHandler } from "../.open-next/worker.js";
 import { ChatHub } from "./chat-hub";
 import { securePrebuilt } from "./csp";
 import { DiscordGateway } from "./discord-gateway";
+import { GatewayRelay } from "./gateway-relay";
 import { MailQueue } from "./mail-queue";
 import { signCron } from "../src/lib/cron";
 
-export { ChatHub, DiscordGateway, MailQueue };
+export { ChatHub, DiscordGateway, GatewayRelay, MailQueue };
 
 type Env = {
   CHAT_HUB: DurableObjectNamespace<ChatHub>;
